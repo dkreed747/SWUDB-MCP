@@ -74,7 +74,8 @@ export function formatCard(c: Card, withText = true): string {
   let out = bits.join(" | ");
   if (withText) {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
-    if (c.EpicAction) out += `\n    Epic Action: ${c.EpicAction.replace(/\s*\n\s*/g, " / ")}`;
+    // swu-db's EpicAction text already starts with "Epic Action:".
+    if (c.EpicAction) out += `\n    Epic Action: ${c.EpicAction.replace(/^\s*Epic Action:\s*/i, "").replace(/\s*\n\s*/g, " / ")}`;
     if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
   }
   return out;
@@ -88,10 +89,17 @@ export function parseDeckJson(text: string): DeckInput {
   } catch {
     throw new Error("deck_json is not valid JSON.");
   }
+  if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("deck_json must be a JSON object.");
   const one = (x: any) => (typeof x === "string" ? x : x?.id);
   const list = (x: any): Entry[] =>
     Array.isArray(x)
-      ? x.map((e) => ({ id: String(e.id), count: Number(e.count ?? 1) }))
+      ? x.map((e) => {
+          const id = e?.id;
+          const count = Number(e?.count ?? 1);
+          if (typeof id !== "string" || !id.trim() || !Number.isInteger(count) || count < 1)
+            throw new Error(`deck_json has an invalid card entry: ${JSON.stringify(e)} (need {"id": "SET_NUM", "count": 1+}).`);
+          return { id, count };
+        })
       : [];
   const leader = one(j.leader);
   const base = one(j.base);

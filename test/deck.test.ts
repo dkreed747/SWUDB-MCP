@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeDeck, aspectPenalty, normId, parseDeckJson, parseId, type Card } from "../src/deck.ts";
+import { analyzeDeck, aspectPenalty, formatCard, normId, parseDeckJson, parseId, type Card } from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
   Set: set, Number: num, Name: name, Type: type, Aspects: aspects, Cost: "2", ...extra,
@@ -56,4 +56,30 @@ test("legal 50-card deck passes; SWUDB json parses", () => {
   const report = analyzeDeck(input, cards);
   assert.match(report, /LEGAL by the checks/);
   assert.match(report, /Main deck: 50 cards/);
+});
+
+// Shapes below are copied from live api.swu-db.com responses.
+test("epic action text is not prefixed twice", () => {
+  const vader: Card = {
+    Set: "SOR", Number: "010", Name: "Darth Vader", Subtitle: "Dark Lord of the Sith", Type: "Leader",
+    Aspects: ["Aggression", "Villainy"], Cost: "7", Power: "5", HP: "8", DoubleSided: true,
+    FrontText: "Action [{C=1}, {Exhaust}]: If you played a Villainy card this phase, deal 1 damage to a unit and 1 damage to a base.",
+    EpicAction: "Epic Action: If you control 7 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)",
+    BackText: "On Attack: You may deal 2 damage to a unit.",
+  };
+  const out = formatCard(vader);
+  assert.match(out, /\n {4}Epic Action: If you control 7 or more resources/);
+  assert.doesNotMatch(out, /Epic Action: Epic Action/);
+});
+
+test("deck_json rejects null and bad entries with readable errors", () => {
+  assert.throws(() => parseDeckJson("null"), /must be a JSON object/);
+  assert.throws(() => parseDeckJson("[]"), /must be a JSON object/);
+  const deck = (entries: unknown[]) =>
+    JSON.stringify({ leader: { id: "SOR_010", count: 1 }, base: { id: "SOR_026", count: 1 }, deck: entries });
+  assert.throws(() => parseDeckJson(deck([{ count: 2 }])), /invalid card entry/);
+  assert.throws(() => parseDeckJson(deck([{ id: "SOR_130", count: -5 }])), /invalid card entry/);
+  assert.throws(() => parseDeckJson(deck([{ id: "SOR_130", count: 1.5 }])), /invalid card entry/);
+  const ok = parseDeckJson(deck([{ id: "SOR_128", count: "3" }, { id: "SOR_129" }]));
+  assert.deepEqual(ok.deck, [{ id: "SOR_128", count: 3 }, { id: "SOR_129", count: 1 }]);
 });
