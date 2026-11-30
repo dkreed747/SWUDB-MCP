@@ -23,9 +23,13 @@ Dev Containers extension). `npm install` runs automatically. Then, in the contai
     npx wrangler deploy
     claude                 # Claude Code CLI, log in on first run
 
-Logins are kept in named volumes, so they survive rebuilds. If the browser login
-won't complete, create a Cloudflare API token ("Edit Cloudflare Workers" template)
-and run `export CLOUDFLARE_API_TOKEN=...` before `npx wrangler deploy`.
+Logins are kept in named volumes, so they survive rebuilds.
+
+To skip `wrangler login`, create a Cloudflare API token ("Edit Cloudflare Workers"
+template) and set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as environment
+variables on the host (on Windows: user environment variables). Restart VS Code and
+rebuild the container; `devcontainer.json` passes them through, so they never touch
+a file in the repo.
 
 ## CI/CD (GitHub Actions)
 

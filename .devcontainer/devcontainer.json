@@ -21,6 +21,14 @@
     "source=swu-mcp-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
     "source=swu-mcp-wrangler-state,target=${containerWorkspaceFolder}/.wrangler,type=volume"
   ],
+  // Copied from the host's environment when VS Code connects, so no secret is
+  // ever written to a file. Set these as Windows user environment variables,
+  // restart VS Code, then rebuild. Unset on the host means empty here, and
+  // wrangler falls back to `wrangler login`.
+  "remoteEnv": {
+    "CLOUDFLARE_API_TOKEN": "${localEnv:CLOUDFLARE_API_TOKEN}",
+    "CLOUDFLARE_ACCOUNT_ID": "${localEnv:CLOUDFLARE_ACCOUNT_ID}"
+  },
   "customizations": {
     "vscode": {
       "extensions": ["anthropic.claude-code"]
