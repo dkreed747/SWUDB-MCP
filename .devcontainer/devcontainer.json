@@ -2,7 +2,10 @@
   "name": "swu-mcp",
   "build": { "dockerfile": "Dockerfile" },
   "remoteUser": "node",
-  "postCreateCommand": "npm install",
+  // node_modules lives in a named volume (see mounts): the Windows bind mount
+  // rejects symlinks, so npm cannot create node_modules/.bin links there (EPERM).
+  // A fresh volume is root-owned, so hand it to `node` before installing.
+  "postCreateCommand": "sudo chown node:node node_modules && npm install",
   // 8787: wrangler dev   8976: wrangler login OAuth callback
   "forwardPorts": [8787, 8976],
   "portsAttributes": {
@@ -12,7 +15,8 @@
   // Logins survive container rebuilds
   "mounts": [
     "source=swu-mcp-claude,target=/home/node/.claude,type=volume",
-    "source=swu-mcp-wrangler,target=/home/node/.config/.wrangler,type=volume"
+    "source=swu-mcp-wrangler,target=/home/node/.config/.wrangler,type=volume",
+    "source=swu-mcp-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume"
   ],
   "customizations": {
     "vscode": {
