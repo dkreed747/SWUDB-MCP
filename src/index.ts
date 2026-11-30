@@ -151,6 +151,7 @@ function createServer(ctx?: ExecutionContext) {
         if (!all.length) return text(`No cards matched: ${query}`);
         const start = offset ?? 0;
         const page = all.slice(start, start + (limit ?? 20));
+        if (!page.length) return text(`${all.length} match(es) for "${query}"; offset ${start} is past the end.`);
         const head = `${all.length} match(es) for "${query}", showing ${start + 1}-${start + page.length}`;
         return text([head, ...page.map((c) => formatCard(c, include_text ?? true))].join("\n"));
       } catch (e) {
