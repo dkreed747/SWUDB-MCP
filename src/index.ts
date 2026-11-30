@@ -69,8 +69,11 @@ async function searchCards(q: string, order?: string, dir?: string, ctx?: Execut
   try {
     return asCards(await api(`/cards/search?${p}`, ctx));
   } catch (e) {
-    // The API answers an empty result set with an error status.
+    // No matches is 200 {total_cards: 0, data: []}; an empty q is a 400.
     if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return [];
+    // A query swu-db cannot parse (e.g. unbalanced parentheses) comes back as 502 "Internal server error".
+    if (e instanceof ApiError && e.status >= 500)
+      throw new ApiError(e.status, `${e.message} (swu-db could not run this query; check the query syntax)`);
     throw e;
   }
 }
@@ -172,14 +175,22 @@ function createServer(ctx?: ExecutionContext) {
         if (id) {
           const p = parseId(id);
           if (!p) return fail(new Error(`Could not read card id "${id}". Use SET_NUMBER, e.g. SOR_010.`));
-          cards = asCards(await api(`/cards/${p.set.toLowerCase()}/${p.num}`, ctx));
+          try {
+            cards = asCards(await api(`/cards/${p.set.toLowerCase()}/${p.num}`, ctx));
+          } catch (e) {
+            // Unknown set or number: 404 {"error": "No card found for that set and card number."}
+            if (e instanceof ApiError && e.status === 404) return fail(new Error(`Card ${normId(id)} not found.`));
+            throw e;
+          }
         } else if (name) {
           cards = await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, ctx);
         } else {
           return fail(new Error("Provide id or name."));
         }
-        if (!cards.length) return text("Card not found.");
+        if (!cards.length) return fail(new Error(`Card not found: ${id ?? name}.`));
+        const more = cards.length > 8 ? `${cards.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
         return text(
+          more +
           cards
             .slice(0, 8)
             .map((c) => {
