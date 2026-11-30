@@ -1,0 +1,266 @@
+// Pure deck logic: no network, no Workers APIs, so it can be unit-tested in Node.
+
+export interface Card {
+  Set: string;
+  Number: string;
+  Name: string;
+  Subtitle?: string;
+  Type: string;
+  Aspects?: string[];
+  Traits?: string[];
+  Arenas?: string[];
+  Cost?: string;
+  Power?: string;
+  HP?: string;
+  FrontText?: string;
+  BackText?: string;
+  EpicAction?: string;
+  DoubleSided?: boolean;
+  Rarity?: string;
+  Unique?: boolean;
+  Keywords?: string[];
+  VariantType?: string;
+  MarketPrice?: string;
+  LowPrice?: string;
+  FrontArt?: string;
+  BackArt?: string;
+}
+
+export interface Entry {
+  id: string;
+  count: number;
+}
+
+export interface DeckInput {
+  name?: string;
+  leader: string;
+  base: string;
+  deck: Entry[];
+  sideboard?: Entry[];
+}
+
+export const PREMIER = { minDeck: 50, maxCopies: 3, maxSideboard: 10 };
+
+/** "SOR_005", "sor-5", "SOR 005" -> { set: "SOR", num: 5 } */
+export function parseId(id: string): { set: string; num: number } | null {
+  const m = /^\s*([A-Za-z][A-Za-z0-9]*?)[_\-\s#]*0*(\d+)\s*$/.exec(id);
+  if (!m) return null;
+  return { set: m[1].toUpperCase(), num: parseInt(m[2], 10) };
+}
+
+export function cardId(c: Card): string {
+  return `${c.Set.toUpperCase()}_${String(c.Number).padStart(3, "0")}`;
+}
+
+export function normId(id: string): string {
+  const p = parseId(id);
+  return p ? `${p.set}_${String(p.num).padStart(3, "0")}` : id.trim().toUpperCase();
+}
+
+export function fullName(c: Card): string {
+  return c.Subtitle ? `${c.Name}, ${c.Subtitle}` : c.Name;
+}
+
+export function formatCard(c: Card, withText = true): string {
+  const bits = [cardId(c), fullName(c), c.Type];
+  if (c.Aspects?.length) bits.push(c.Aspects.join("/"));
+  if (c.Cost !== undefined && c.Cost !== "") bits.push(`cost ${c.Cost}`);
+  if (c.Power || c.HP) bits.push(`${c.Power ?? "-"}/${c.HP ?? "-"}`);
+  if (c.Arenas?.length) bits.push(c.Arenas.join("/"));
+  if (c.Traits?.length) bits.push(c.Traits.join(", "));
+  if (c.Rarity) bits.push(c.Rarity);
+  if (c.Unique) bits.push("unique");
+  if (c.MarketPrice) bits.push(`$${c.MarketPrice}`);
+  let out = bits.join(" | ");
+  if (withText) {
+    if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
+    if (c.EpicAction) out += `\n    Epic Action: ${c.EpicAction.replace(/\s*\n\s*/g, " / ")}`;
+    if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
+  }
+  return out;
+}
+
+/** Parse a SWUDB-style JSON export into DeckInput. Throws with a readable message. */
+export function parseDeckJson(text: string): DeckInput {
+  let j: any;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    throw new Error("deck_json is not valid JSON.");
+  }
+  const one = (x: any) => (typeof x === "string" ? x : x?.id);
+  const list = (x: any): Entry[] =>
+    Array.isArray(x)
+      ? x.map((e) => ({ id: String(e.id), count: Number(e.count ?? 1) }))
+      : [];
+  const leader = one(j.leader);
+  const base = one(j.base);
+  if (!leader || !base) throw new Error("deck_json needs leader.id and base.id.");
+  return {
+    name: j.metadata?.name ?? j.name,
+    leader,
+    base,
+    deck: list(j.deck),
+    sideboard: list(j.sideboard),
+  };
+}
+
+/** Aspect icons on a card not covered by leader+base icons (multiset). 2 extra cost per icon. */
+export function aspectPenalty(card: Card, provided: string[]): number {
+  const pool = [...provided];
+  let missing = 0;
+  for (const a of card.Aspects ?? []) {
+    const i = pool.indexOf(a);
+    if (i >= 0) pool.splice(i, 1);
+    else missing++;
+  }
+  return missing * 2;
+}
+
+function mergeEntries(entries: Entry[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const e of entries) {
+    const id = normId(e.id);
+    m.set(id, (m.get(id) ?? 0) + e.count);
+  }
+  return m;
+}
+
+function bump(m: Map<string, number>, k: string, n: number) {
+  m.set(k, (m.get(k) ?? 0) + n);
+}
+
+function table(m: Map<string, number>, sortNumeric = false): string {
+  const rows = [...m.entries()];
+  rows.sort(sortNumeric ? (a, b) => Number(a[0]) - Number(b[0]) : (a, b) => b[1] - a[1]);
+  return rows.map(([k, v]) => `${k}: ${v}`).join(", ") || "none";
+}
+
+/** Build the deck report. `cards` maps normalized id -> Card for everything that resolved. */
+export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const out: string[] = [];
+
+  const leaderId = normId(input.leader);
+  const baseId = normId(input.base);
+  const leader = cards.get(leaderId);
+  const base = cards.get(baseId);
+  const main = mergeEntries(input.deck);
+  const side = mergeEntries(input.sideboard ?? []);
+
+  if (!leader) errors.push(`Leader ${leaderId} not found.`);
+  else if (leader.Type !== "Leader") errors.push(`${fullName(leader)} is a ${leader.Type}, not a Leader.`);
+  if (!base) errors.push(`Base ${baseId} not found.`);
+  else if (base.Type !== "Base") errors.push(`${fullName(base)} is a ${base.Type}, not a Base.`);
+
+  const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
+
+  const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
+  const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
+  if (mainTotal < PREMIER.minDeck)
+    errors.push(`Main deck has ${mainTotal} cards; Premier minimum is ${PREMIER.minDeck} (before any base text that changes it).`);
+  if (sideTotal > PREMIER.maxSideboard)
+    errors.push(`Sideboard has ${sideTotal} cards; Premier maximum is ${PREMIER.maxSideboard}.`);
+
+  // Copy limit counts main + sideboard together, keyed by card name so reprints combine.
+  const copies = new Map<string, { n: number; card: Card }>();
+  const curve = new Map<string, number>();
+  const types = new Map<string, number>();
+  const arenas = new Map<string, number>();
+  const keywords = new Map<string, number>();
+  const traits = new Map<string, number>();
+  const offAspect: string[] = [];
+  const lines: string[] = [];
+  let price = 0;
+  let priced = 0;
+  let penaltyCards = 0;
+
+  const walk = (m: Map<string, number>, isMain: boolean) => {
+    for (const [id, n] of m) {
+      const c = cards.get(id);
+      if (!c) {
+        errors.push(`Card ${id} not found.`);
+        continue;
+      }
+      if (c.Type === "Leader" || c.Type === "Base" || /token/i.test(c.Type))
+        errors.push(`${fullName(c)} (${id}) is a ${c.Type} and cannot be in the ${isMain ? "main deck" : "sideboard"}.`);
+      const key = fullName(c);
+      const prev = copies.get(key);
+      copies.set(key, { n: (prev?.n ?? 0) + n, card: c });
+      if (c.MarketPrice && !Number.isNaN(Number(c.MarketPrice))) {
+        price += Number(c.MarketPrice) * n;
+        priced += n;
+      }
+      if (!isMain) continue;
+      const pen = aspectPenalty(c, provided);
+      bump(curve, c.Cost ?? "?", n);
+      bump(types, c.Type, n);
+      for (const a of c.Arenas ?? []) bump(arenas, a, n);
+      for (const k of c.Keywords ?? []) bump(keywords, k, n);
+      for (const t of c.Traits ?? []) bump(traits, t, n);
+      if (pen > 0) {
+        penaltyCards += n;
+        offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
+      }
+      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}`);
+    }
+  };
+  walk(main, true);
+  walk(side, false);
+
+  for (const [name, { n, card }] of copies) {
+    if (n > PREMIER.maxCopies) {
+      const exempt = /any number of|up to \d+ copies/i.test(card.FrontText ?? "");
+      (exempt ? warnings : errors).push(
+        `${n} copies of ${name} (limit ${PREMIER.maxCopies})${exempt ? " - card text appears to allow extra copies, confirm." : "."}`,
+      );
+    }
+  }
+  if (penaltyCards) warnings.push(`${penaltyCards} main-deck cards pay an aspect penalty.`);
+
+  out.push(`# ${input.name ?? "Deck"} (Premier check)`);
+  out.push(errors.length ? `ILLEGAL: ${errors.length} problem(s)` : "LEGAL by the checks below");
+  for (const e of errors) out.push(`  ERROR: ${e}`);
+  for (const w of warnings) out.push(`  WARN: ${w}`);
+  out.push("");
+  if (leader) out.push(`Leader: ${formatCard(leader)}`);
+  if (base) out.push(`Base: ${formatCard(base)}`);
+  out.push(`Aspects provided: ${provided.join(", ") || "none"}`);
+  out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
+  out.push(`Cost curve: ${table(curve, true)}`);
+  out.push(`Types: ${table(types)}`);
+  out.push(`Arenas: ${table(arenas)}`);
+  out.push(`Keywords: ${table(keywords)}`);
+  out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
+  out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+  if (priced) out.push(`Est. market price (${priced} priced cards, excl. leader/base): $${price.toFixed(2)}`);
+  out.push("");
+  out.push("## Main deck");
+  out.push(...lines);
+  if (side.size) {
+    out.push("");
+    out.push("## Sideboard");
+    for (const [id, n] of side) {
+      const c = cards.get(id);
+      out.push(c ? `${n}x ${formatCard(c, false)}` : `${n}x ${id} (not found)`);
+    }
+  }
+  out.push("");
+  out.push("Not checked: format rotation/suspensions (search with format:premier or suspended:premier), and base or leader text that changes deck-building rules.");
+  out.push("");
+  out.push("## SWUDB import JSON");
+  out.push(JSON.stringify(exportJson(input)));
+  return out.join("\n");
+}
+
+export function exportJson(input: DeckInput) {
+  const list = (m: Map<string, number>) => [...m.entries()].map(([id, count]) => ({ id, count }));
+  return {
+    metadata: { name: input.name ?? "Untitled deck", author: "" },
+    leader: { id: normId(input.leader), count: 1 },
+    base: { id: normId(input.base), count: 1 },
+    deck: list(mergeEntries(input.deck)),
+    sideboard: list(mergeEntries(input.sideboard ?? [])),
+  };
+}

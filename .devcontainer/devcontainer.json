@@ -1,0 +1,22 @@
+{
+  "name": "swu-mcp",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  "postCreateCommand": "npm install",
+  // 8787: wrangler dev   8976: wrangler login OAuth callback
+  "forwardPorts": [8787, 8976],
+  "portsAttributes": {
+    "8787": { "label": "wrangler dev" },
+    "8976": { "label": "wrangler login callback", "onAutoForward": "silent" }
+  },
+  // Logins survive container rebuilds
+  "mounts": [
+    "source=swu-mcp-claude,target=/home/node/.claude,type=volume",
+    "source=swu-mcp-wrangler,target=/home/node/.config/.wrangler,type=volume"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code"]
+    }
+  }
+}
