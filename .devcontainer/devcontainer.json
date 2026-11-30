@@ -2,10 +2,12 @@
   "name": "swu-mcp",
   "build": { "dockerfile": "Dockerfile" },
   "remoteUser": "node",
-  // node_modules lives in a named volume (see mounts): the Windows bind mount
-  // rejects symlinks, so npm cannot create node_modules/.bin links there (EPERM).
-  // A fresh volume is root-owned, so hand it to `node` before installing.
-  "postCreateCommand": "sudo chown node:node node_modules && npm install",
+  // node_modules and .wrangler live in named volumes (see mounts). The Windows
+  // bind mount rejects symlinks, so npm cannot create node_modules/.bin links
+  // there (EPERM), and workerd crashes with a bus error when wrangler dev's
+  // local SQLite state sits on it. Fresh volumes are root-owned, so hand them
+  // to `node` before installing.
+  "postCreateCommand": "sudo chown node:node node_modules .wrangler && npm install",
   // 8787: wrangler dev   8976: wrangler login OAuth callback
   "forwardPorts": [8787, 8976],
   "portsAttributes": {
@@ -16,7 +18,8 @@
   "mounts": [
     "source=swu-mcp-claude,target=/home/node/.claude,type=volume",
     "source=swu-mcp-wrangler,target=/home/node/.config/.wrangler,type=volume",
-    "source=swu-mcp-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume"
+    "source=swu-mcp-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
+    "source=swu-mcp-wrangler-state,target=${containerWorkspaceFolder}/.wrangler,type=volume"
   ],
   "customizations": {
     "vscode": {
