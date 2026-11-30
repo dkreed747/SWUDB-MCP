@@ -16,6 +16,12 @@ jobs:
   secrets:
     name: Secret detection
     runs-on: ubuntu-latest
+    # gitleaks-action lists the PR's commits (and existing review comments)
+    # through the API on pull_request events, outside any error handling.
+    # Job-level permissions replace the top-level block, so repeat contents.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:

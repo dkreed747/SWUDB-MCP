@@ -37,8 +37,13 @@ One-time setup, in the GitHub repo settings:
 
 1. Create a Cloudflare API token with the "Edit Cloudflare Workers" template.
 2. Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-3. Optional: create an environment named `production` and add a required reviewer,
-   to get a manual approval gate before each deploy.
+3. Optional: add a required reviewer to the `production` environment, to get a
+   manual approval gate before each deploy. The first deploy run creates the
+   environment if it doesn't exist; repository secrets work in it as-is.
+
+Secret detection needs no setup for a repo owned by a personal account. If the repo
+is owned by an organization, gitleaks-action also needs a `GITLEAKS_LICENSE` secret
+(free key from gitleaks.io) and the workflow must pass it to the action.
 
 ## Add to Claude
 
