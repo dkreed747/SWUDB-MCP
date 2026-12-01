@@ -1,5 +1,5 @@
 // Client for the swu-db.com card API. All network access goes through the Upstream passed in.
-import { cardId, normId, parseId, type Card } from "./deck.ts";
+import { cardId, normId, parseId, printingKey, type Card } from "./deck.ts";
 import { ApiError, getJson, TimeoutError, type Upstream } from "./upstream.ts";
 
 export { ApiError, TimeoutError, type Upstream } from "./upstream.ts";
@@ -32,6 +32,20 @@ export async function searchCards(q: string, order: string | undefined, dir: str
     if (e instanceof ApiError && e.status >= 500)
       throw new ApiError(e.status, `${e.message} (swu-db could not run this query; check the query syntax)`);
     throw e;
+  }
+}
+
+/**
+ * The card's other normal printings (reprints in other sets), found with one name search.
+ * Best effort: an empty list if the search fails, since the card itself is already in hand.
+ */
+export async function otherPrintings(c: Card, up: Upstream): Promise<Card[]> {
+  try {
+    const same = printingKey(c);
+    const all = await searchCards(`name:"${c.Name.replace(/"/g, "")}"`, "setnumber", undefined, up);
+    return all.filter((o) => printingKey(o) === same && cardId(o) !== cardId(c));
+  } catch {
+    return [];
   }
 }
 

@@ -1,8 +1,20 @@
 // MCP tool registrations. Kept free of Worker-only imports so tests can build the server in Node.
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { analyzeDeck, formatCard, normId, parseDeckJson, parseId, type Card, type DeckInput } from "./deck.ts";
-import { ApiError, api, asCards, resolveCards, searchCards, type Upstream } from "./swudb.ts";
+import {
+  analyzeDeck,
+  formatCard,
+  formatPrintings,
+  groupPrintings,
+  normId,
+  parseDeckJson,
+  parseId,
+  printingLabel,
+  type Card,
+  type DeckInput,
+  type Printings,
+} from "./deck.ts";
+import { ApiError, api, asCards, otherPrintings, resolveCards, searchCards, type Upstream } from "./swudb.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({
@@ -34,17 +46,29 @@ export function createServer(up: Upstream) {
         limit: z.number().int().min(1).max(60).optional().describe("Default 20"),
         offset: z.number().int().min(0).optional(),
         include_text: z.boolean().optional().describe("Include rules text (default true)"),
+        all_printings: z
+          .boolean()
+          .optional()
+          .describe(
+            "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and limit/offset count those rows.",
+          ),
       }),
     },
-    async ({ query, order, dir, limit, offset, include_text }) => {
+    async ({ query, order, dir, limit, offset, include_text, all_printings }) => {
       try {
         const all = await searchCards(query, order, dir, up);
         if (!all.length) return text(`No cards matched: ${query}`);
+        // Merged over the whole result set, so paging by rows never splits or repeats a card.
+        const rows: Printings[] = all_printings ? all.map((card) => ({ card, others: [] })) : groupPrintings(all);
+        const merged =
+          rows.length < all.length
+            ? ` (${all.length} printings; reprints of one card share a row, all_printings lists each)`
+            : "";
         const start = offset ?? 0;
-        const page = all.slice(start, start + (limit ?? 20));
-        if (!page.length) return text(`${all.length} match(es) for "${query}"; offset ${start} is past the end.`);
-        const head = `${all.length} match(es) for "${query}", showing ${start + 1}-${start + page.length}`;
-        return text([head, ...page.map((c) => formatCard(c, include_text ?? true))].join("\n"));
+        const page = rows.slice(start, start + (limit ?? 20));
+        if (!page.length) return text(`${rows.length} match(es) for "${query}"${merged}; offset ${start} is past the end.`);
+        const head = `${rows.length} match(es) for "${query}"${merged}, showing ${start + 1}-${start + page.length}`;
+        return text([head, ...page.map((r) => formatPrintings(r, include_text ?? true))].join("\n"));
       } catch (e) {
         return fail(e);
       }
@@ -63,10 +87,11 @@ export function createServer(up: Upstream) {
     },
     async ({ id, name }) => {
       try {
-        let cards: Card[] = [];
+        let groups: Printings[] = [];
         if (id) {
           const p = parseId(id);
           if (!p) return fail(new Error(`Could not read card id "${id}". Use SET_NUMBER, e.g. SOR_010.`));
+          let cards: Card[];
           try {
             cards = asCards(await api(`/cards/${p.set.toLowerCase()}/${p.num}`, up));
           } catch (e) {
@@ -74,20 +99,23 @@ export function createServer(up: Upstream) {
             if (e instanceof ApiError && e.status === 404) return fail(new Error(`Card ${normId(id)} not found.`));
             throw e;
           }
+          // One extra (cached) search lists the card's reprints in other sets.
+          groups = await Promise.all(cards.map(async (card) => ({ card, others: await otherPrintings(card, up) })));
         } else if (name) {
-          cards = await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up);
+          groups = groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up));
         } else {
           return fail(new Error("Provide id or name."));
         }
-        if (!cards.length) return fail(new Error(`Card not found: ${id ?? name}.`));
-        const more = cards.length > 8 ? `${cards.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
+        if (!groups.length) return fail(new Error(`Card not found: ${id ?? name}.`));
+        const more = groups.length > 8 ? `${groups.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
         return text(
           more +
-          cards
+          groups
             .slice(0, 8)
-            .map((c) => {
+            .map(({ card: c, others }) => {
               const extra = [
                 c.Keywords?.length ? `Keywords: ${c.Keywords.join(", ")}` : "",
+                others.length ? `Also printed as: ${others.map(printingLabel).join(", ")}` : "",
                 c.LowPrice ? `Low price: $${c.LowPrice}` : "",
                 c.FrontArt ? `Art: ${c.FrontArt}` : "",
                 c.BackArt ? `Back art: ${c.BackArt}` : "",

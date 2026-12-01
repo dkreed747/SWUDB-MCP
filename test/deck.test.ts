@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeDeck, aspectPenalty, formatCard, normId, parseDeckJson, parseId, type Card } from "../src/deck.ts";
+import { analyzeDeck, aspectPenalty, cardId, formatCard, groupPrintings, normId, parseDeckJson, parseId, printingLabel, type Card } from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
   Set: set, Number: num, Name: name, Type: type, Aspects: aspects, Cost: "2", ...extra,
@@ -114,6 +114,35 @@ test("a card with no rules text says so when text is requested", () => {
   }
   const withText = formatCard({ ...wookiee, FrontText: "Ambush" });
   assert.doesNotMatch(withText, /no rules text/);
+});
+
+test("printings merge on name, subtitle, type and stats, not on rarity or wording", () => {
+  // Shapes as in the swu-db set dumps.
+  const militia = (set: string, num: string, rarity: string, text: string): Card => ({
+    Set: set, Number: num, Name: "Homestead Militia", Type: "Unit", Aspects: ["Command"], Arenas: ["Ground"],
+    Cost: "3", Power: "3", HP: "4", Rarity: rarity, FrontText: text, VariantType: "Normal",
+  });
+  const sor = militia("SOR", "113", "Common", "While you control 6 or more resources, this unit gains SENTINEL.");
+  const jtl = militia("JTL", "113", "Common", "While you control 6 or more resources, this unit gains Sentinel.");
+  const snapEvent: Card = { Set: "SOR", Number: "215", Name: "Snapshot Reflexes", Type: "Event", Aspects: ["Cunning"], Cost: "1" };
+  const snapUpgrade: Card = { ...snapEvent, Set: "SHD", Number: "223", Type: "Upgrade", Power: "1", HP: "1" };
+  // swu-db's data disagrees on this card's HP between printings; keep both visible.
+  const tech = (set: string, num: string, hp: string): Card => ({
+    Set: set, Number: num, Name: "Superlaser Technician", Type: "Unit", Aspects: ["Command", "Villainy"], Cost: "3", Power: "2", HP: hp,
+  });
+  const hyper: Card = { ...sor, Number: "366", VariantType: "Hyperspace" };
+  const groups = groupPrintings([sor, snapEvent, jtl, tech("SOR", "083", "1"), snapUpgrade, tech("SHD", "085", "3"), hyper]);
+  assert.deepEqual(
+    groups.map((g) => [cardId(g.card), g.others.map(printingLabel)]),
+    [
+      ["SOR_113", ["JTL_113", "SOR_366 (Hyperspace)"]],
+      ["SOR_215", []],
+      ["SOR_083", []],
+      ["SHD_223", []],
+      ["SHD_085", []],
+    ],
+  );
+  assert.match(formatCard(hyper, false), / \| Hyperspace printing$/);
 });
 
 test("deck_json rejects null and bad entries with readable errors", () => {

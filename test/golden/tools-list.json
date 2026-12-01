@@ -48,6 +48,10 @@
         "include_text": {
           "description": "Include rules text (default true)",
           "type": "boolean"
+        },
+        "all_printings": {
+          "description": "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and limit/offset count those rows.",
+          "type": "boolean"
         }
       },
       "required": [

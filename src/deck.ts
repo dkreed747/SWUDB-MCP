@@ -61,6 +61,41 @@ export function fullName(c: Card): string {
   return c.Subtitle ? `${c.Name}, ${c.Subtitle}` : c.Name;
 }
 
+/**
+ * Identity of a card across printings. Name and subtitle alone are not enough: Snapshot Reflexes
+ * is an Event in SOR and an Upgrade in SHD. Stats are included so printings whose data disagrees
+ * (SOR_083 vs SHD_085 Superlaser Technician) stay visible as separate rows. Rarity, traits, price,
+ * art and reminder-text wording vary between reprints of the same card, so they are left out.
+ */
+export function printingKey(c: Card): string {
+  const parts = [c.Name, c.Subtitle, c.Type, c.Cost, c.Power, c.HP, c.Aspects?.join("/"), c.Arenas?.join("/")];
+  return parts.map((p) => (p ?? "").trim().toLowerCase()).join("|");
+}
+
+export interface Printings {
+  /** The printing shown: the first one in the order given. */
+  card: Card;
+  /** The card's other printings, in the order given. */
+  others: Card[];
+}
+
+/** Merge printings of the same card, keeping the order of each card's first printing. */
+export function groupPrintings(cards: Card[]): Printings[] {
+  const groups = new Map<string, Printings>();
+  for (const c of cards) {
+    const k = printingKey(c);
+    const g = groups.get(k);
+    if (g) g.others.push(c);
+    else groups.set(k, { card: c, others: [] });
+  }
+  return [...groups.values()];
+}
+
+/** Card id plus its variant when not a normal printing, e.g. "HMW_T08 (Hyperspace)". */
+export function printingLabel(c: Card): string {
+  return c.VariantType && c.VariantType !== "Normal" ? `${cardId(c)} (${c.VariantType})` : cardId(c);
+}
+
 export function formatCard(c: Card, withText = true): string {
   const bits = [cardId(c), fullName(c), c.Type];
   if (c.Aspects?.length) bits.push(c.Aspects.join("/"));
@@ -70,6 +105,8 @@ export function formatCard(c: Card, withText = true): string {
   if (c.Traits?.length) bits.push(c.Traits.join(", "));
   if (c.Rarity) bits.push(c.Rarity);
   if (c.Unique) bits.push("unique");
+  // Otherwise a Hyperspace or Foil printing looks exactly like the normal one.
+  if (c.VariantType && c.VariantType !== "Normal") bits.push(`${c.VariantType} printing`);
   if (c.MarketPrice) bits.push(`$${c.MarketPrice}`);
   let out = bits.join(" | ");
   if (withText) {
@@ -80,6 +117,15 @@ export function formatCard(c: Card, withText = true): string {
     if (!c.FrontText?.trim() && !c.EpicAction?.trim() && !c.BackText?.trim()) out += "\n    (no rules text)";
   }
   return out;
+}
+
+/** formatCard for a merged row: the other printings go at the end of the first line. */
+export function formatPrintings(p: Printings, withText = true): string {
+  const out = formatCard(p.card, withText);
+  if (!p.others.length) return out;
+  const nl = out.indexOf("\n");
+  const also = ` | also printed as ${p.others.map(printingLabel).join(", ")}`;
+  return nl < 0 ? out + also : out.slice(0, nl) + also + out.slice(nl);
 }
 
 /**
