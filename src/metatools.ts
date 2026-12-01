@@ -74,6 +74,8 @@ interface WindowArgs {
 export interface MetaToolOptions {
   /** Today, for tests. */
   now?: () => Date;
+  /** Deployment mode (see Plan in server.ts). Default "free". */
+  plan?: "free" | "paid";
 }
 
 function metaWindow(args: WindowArgs, up: Upstream, opts: MetaToolOptions): Promise<MetaWindow> {

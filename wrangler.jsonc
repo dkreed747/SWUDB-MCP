@@ -4,5 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Deployment mode: "paid" adds tools that need the Workers paid plan's limits (CPU time,
+  // larger upstream responses); "free", unset or anything else leaves them out. Needs a deploy to change.
+  "vars": { "SWU_PLAN": "paid" }
 }

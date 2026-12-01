@@ -47,7 +47,27 @@ c, p, h (cost, power, HP) with = != > < >= <=, e.g. c<=2 p>=3
 format:premier | suspended:premier | v:all (include variant printings)
 or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush)`;
 
-export function createServer(up: Upstream) {
+/**
+ * Deployment mode. "free" fits the Workers free plan (10 ms CPU, 50 subrequests per request);
+ * "paid" adds tools that need the paid plan's limits.
+ */
+export type Plan = "free" | "paid";
+
+/**
+ * The SWU_PLAN variable as a Plan: "paid" in any case and spacing is paid; unset, empty or
+ * anything else is free, so a misconfigured deploy can never exceed the free plan's limits.
+ */
+export function parsePlan(value: unknown): Plan {
+  return typeof value === "string" && value.trim().toLowerCase() === "paid" ? "paid" : "free";
+}
+
+export interface ServerOptions {
+  /** Default "free". */
+  plan?: Plan;
+}
+
+export function createServer(up: Upstream, opts: ServerOptions = {}) {
+  const plan = opts.plan ?? "free";
   const server = new McpServer({ name: "swu-db", version: "1.0.0" });
 
   server.registerTool(
@@ -245,7 +265,7 @@ export function createServer(up: Upstream) {
     },
   );
 
-  registerMetaTools(server, up);
+  registerMetaTools(server, up, { plan });
   registerMechanicsTool(server, up);
 
   return server;

@@ -1,6 +1,12 @@
 import { createMcpHandler } from "agents/mcp/server";
-import { createServer } from "./server.ts";
+import { createServer, parsePlan } from "./server.ts";
 import type { Upstream } from "./upstream.ts";
+
+/** The Worker's bindings that this code reads. */
+export interface Env {
+  /** "paid" turns on tools that need the Workers paid plan's limits; anything else means free. Set in wrangler.jsonc. */
+  SWU_PLAN?: string;
+}
 
 /** Real network and edge cache for one request. */
 function workerUpstream(ctx: ExecutionContext): Upstream {
@@ -12,13 +18,14 @@ function workerUpstream(ctx: ExecutionContext): Upstream {
 }
 
 export default {
-  fetch(request: Request, env: unknown, ctx: ExecutionContext) {
+  fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const url = new URL(request.url);
     if (url.pathname === "/") {
       return new Response("SWU deck-building MCP server. Connect an MCP client to /mcp", {
         headers: { "Content-Type": "text/plain" },
       });
     }
-    return createMcpHandler(() => createServer(workerUpstream(ctx)))(request, env as any, ctx);
+    const plan = parsePlan(env.SWU_PLAN);
+    return createMcpHandler(() => createServer(workerUpstream(ctx), { plan }))(request, env, ctx);
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;

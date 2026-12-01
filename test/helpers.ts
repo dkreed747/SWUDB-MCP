@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { TestContext } from "node:test";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { createServer } from "../src/server.ts";
+import { createServer, type ServerOptions } from "../src/server.ts";
 import type { Upstream } from "../src/upstream.ts";
 
 const FIXTURES = new URL("./fixtures/", import.meta.url);
@@ -104,21 +104,26 @@ export interface ToolResult {
  * Call one MCP tool exactly as a client would: a fresh server per call (as the Worker does),
  * connected over an in-memory transport, so input validation and result shapes are real.
  */
-export async function callTool(up: Upstream, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
-  const result = await rpc(up, "tools/call", { name, arguments: args });
+export async function callTool(
+  up: Upstream,
+  name: string,
+  args: Record<string, unknown> = {},
+  opts: ServerOptions = {},
+): Promise<ToolResult> {
+  const result = await rpc(up, "tools/call", { name, arguments: args }, opts);
   return {
     text: result.content.map((c: any) => c.text).join("\n"),
     isError: result.isError === true,
   };
 }
 
-/** tools/list, for pinning names, descriptions and input schemas. */
-export async function listTools(up: Upstream): Promise<any[]> {
-  return (await rpc(up, "tools/list", {})).tools;
+/** tools/list, for pinning names, descriptions and input schemas. Free mode unless opts say otherwise. */
+export async function listTools(up: Upstream, opts: ServerOptions = {}): Promise<any[]> {
+  return (await rpc(up, "tools/list", {}, opts)).tools;
 }
 
-async function rpc(up: Upstream, method: string, params: unknown): Promise<any> {
-  const server = createServer(up);
+async function rpc(up: Upstream, method: string, params: unknown, opts: ServerOptions = {}): Promise<any> {
+  const server = createServer(up, opts);
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (m: any) => void>();
   client.onmessage = (m: any) => waiting.get(m.id)?.(m);
