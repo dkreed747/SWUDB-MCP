@@ -145,6 +145,20 @@ or as `http://localhost:8787/mcp/<token>`.
 - `free`, unset, empty or any other value is resource-saver mode for the free plan:
   `get_matchup_table` is not registered and no description or output mentions it.
 
+The repository also sets a CPU limit, `"limits": { "cpu_ms": 2000 }` in `wrangler.jsonc`,
+as Cloudflare's pricing page recommends against runaway bills: a request that runs past
+2 seconds of CPU time is stopped (the client gets Cloudflare's error 1102) instead of being
+billed up to the paid plan's 30-second default. The heaviest call, `get_matchup_table` over
+a four-month window, measured about 67 ms cold in Node, so 2 seconds leaves wide room.
+Cloudflare does not enforce the limit under `wrangler dev`.
+
+**To switch to free mode, set `SWU_PLAN` to `free` and delete the `limits` block.**
+Cloudflare's documentation says limits are only supported on the paid (Standard) usage
+model, and does not say what a free-plan deploy that includes one does. Other projects
+report that the deploy is rejected ("CPU limits are not supported for the Free plan",
+code 100328); that has not been verified for this repository. The free plan's own 10 ms
+CPU limit applies either way.
+
 To change mode, edit `wrangler.jsonc` and deploy. A value edited only in the Cloudflare
 dashboard is overwritten by the next `wrangler deploy`. Locally,
 `npx wrangler dev --var SWU_PLAN:free` overrides the file.

@@ -14,5 +14,12 @@
   "preview_urls": false,
   // Deployment mode: "paid" adds tools that need the Workers paid plan's limits (CPU time,
   // larger upstream responses); "free", unset or anything else leaves them out. Needs a deploy to change.
-  "vars": { "SWU_PLAN": "paid" }
+  "vars": { "SWU_PLAN": "paid" },
+  // Cost guard: CPU time per request, in place of the paid plan's 30 s default, so a runaway
+  // request is cut off in 2 s. The heaviest tool, get_matchup_table, measured 23-31 ms warm
+  // and about 67 ms cold in Node for a four-month window (a 6.4 MB response); every other tool
+  // stays under 10 ms. 2000 ms leaves about 30 times the cold figure, for slower Workers
+  // hardware and for custom date ranges longer than four months, whose response grows with
+  // the range. Paid plan only: remove this block when SWU_PLAN is "free" (see README).
+  "limits": { "cpu_ms": 2000 }
 }

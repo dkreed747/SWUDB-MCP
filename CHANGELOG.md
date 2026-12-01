@@ -45,6 +45,10 @@ shape (see Changed). The repository now deploys in paid mode; set `SWU_PLAN` to 
   tokens a card's text creates or gives, and the card's other printings.
 - `SWU_PLAN` variable in `wrangler.jsonc` to choose between paid mode (all tools) and
   free mode (resource-saver, without `get_matchup_table`).
+- A CPU limit of 2 seconds per request (`limits.cpu_ms` in `wrangler.jsonc`) as a cost guard
+  on the paid plan, in place of the 30-second default. Remove the `limits` block when
+  switching `SWU_PLAN` to `free`: limits are a paid-plan setting (see the README's
+  Deployment mode section).
 - Server `instructions`: a short overview of which tool to use when, sent at initialization.
 - Offline test suite (`npm test`) with faked upstreams, fixtures and golden files.
 
