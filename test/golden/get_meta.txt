@@ -1,0 +1,18 @@
+Meta: Premier meta window "Icons 2027" (IC27), 2026-11-27 to now (5 days so far), the current window
+558 decks in the window. Ranked by decks played (meta share).
+Showing 1-12 of 12 archetypes (leader / base):
+1. Mace Windu | Here with Backup (IC27_004) / Vigilance 30 HP | 74 decks (13.3%) | WR 46.8% over 359 matches (168-158-33) | top 8: 18 (24.3%), 2 wins | tier 3 stable
+2. Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 41 decks (7.3%) | WR 49.4% over 231 matches (114-98-19) | top 8: 8 (19.5%), 1 win | tier 2 stable
+3. Darth Maul | Sith Revealed (LOF_009) / Vigilance 28 HP - Force | 25 decks (4.5%) | WR 45.8% over 142 matches (65-65-12) | top 8: 4 (16.0%), 1 win | tier 4 stable
+4. Darth Vader | Victor Squadron Leader (JTL_006) / Cunning 30 HP | 25 decks (4.5%) | WR 48.9% over 139 matches (68-67-4) | top 8: 6 (24.0%), 1 win | tier 3 stable
+5. Mother Talzin | Power Through Magick (LOF_002) / Cunning 28 HP - Force | 19 decks (3.4%) | WR 54.3% over 116 matches (63-46-7) | top 8: 5 (26.3%), 1 win | tier 3 stable
+6. Luke Skywalker | Hero of Yavin (JTL_012) / Data Vault (JTL_024) | 18 decks (3.2%) | WR 49.5% over 109 matches (54-50-5) | top 8: 5 (27.8%), 1 win | tier 4 stable
+7. Wicket | Few Greater Battles to Fight (HMW_014) / Command 30 HP | 17 decks (3.0%) | WR 36.4% over 99 matches (36-58-5) | top 8: 3 (17.6%), 0 wins | tier 4 stable
+8. Boba Fett | Any Methods Necessary (JTL_009) / Lake Country (JTL_031) | 16 decks (2.9%) | WR 48.8% over 82 matches (40-37-5) | top 8: 3 (18.8%), 0 wins | tier 4 stable
+9. Tarfful | Fighting From the Shadowlands (HMW_010) / Vigilance 30 HP | 5 decks (0.9%) | WR 40.0% over 25 matches (10-15-0) | top 8: 0 (0.0%), 0 wins | tier 4 stable
+10. Darth Vader | Might of the Empire (HMW_007) / Cunning 30 HP | 1 deck (0.2%) | WR 77.8% over 9 matches (7-1-1) | top 8: 1 (100.0%), 1 win | tier 3 stable
+11. Ezra Bridger | It's Now Or Never (ASH_013) / Vigilance 27 HP - Splash | 1 deck (0.2%) | WR 75.0% over 8 matches (6-1-1) | top 8: 1 (100.0%), 1 win | tier 4 stable
+12. Tarfful | Fighting From the Shadowlands (HMW_010) / Colossus (JTL_021) | 1 deck (0.2%) | WR 57.1% over 7 matches (4-2-1) | top 8: 1 (100.0%), 0 wins | tier 4 stable
+Note: only 558 decks in this window (it started 2026-11-27, 5 days ago), so these numbers are noisy. For a larger sample, call again with window "previous" ("HMW (Post Suspension)", 2026-11-09 to 2026-11-26).
+Key: deck % = share of all decks in the window; WR = matches won / matches played (W-L-D, draws count as not won); top 8 = decks that made a top 8 (% of the archetype's decks), wins = tournaments won; tier = KyberScore tier for the whole window (lower is better) and its trend. Plain bases are grouped by aspect and HP ("Vigilance 30 HP"); special bases are named.
+Next: get_archetype with the leader id and the base exactly as shown (e.g. leader "IC27_004", base "Vigilance 30 HP") for its card choices, matchups and best finishes; search_decklists for complete lists.
