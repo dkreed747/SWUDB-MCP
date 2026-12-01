@@ -96,6 +96,9 @@ block.
 
 - A card without abilities printed nothing where its text would be, as if text had been
   left out; it now shows "(no rules text)".
+- `get_card` and `check_deck` match card names whatever the spacing around the comma or
+  pipe: `Han Solo,Worth the Risk`, `Name , Subtitle` and `Name |Subtitle` find the card that
+  `Han Solo, Worth the Risk` does.
 - A leader's epic action that carries its own label ("Epic Action [C=4]: ...", or a plain
   action) is printed as written instead of gaining a second "Epic Action:".
 - Wording that was not true: `get_archetype`'s hint and `search_decklists`' description said
