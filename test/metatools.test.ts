@@ -337,6 +337,24 @@ test("search_decklists full: one check_deck argument object per list, ids where 
   assert.deepEqual(Object.keys(check.inputSchema.properties.deck.items.properties).sort(), ["count", "id", "name"]);
 });
 
+test("search_decklists full uses names where ids cannot be found, and says so", async (t) => {
+  const url = `${DL}&${TARF_Q}&take=1`;
+  const fake = fakeUpstream(
+    t,
+    archRoutes({
+      [NAMES]: json({ total_cards: 0, data: [] }),
+      [`${META_API}/api/cards?type=all*`]: json({ cards: [] }),
+      [url]: fixture("swumetastats/meta-decklists-tarfful-prev.json"),
+    }),
+  );
+  const res = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", full: true, limit: 1 });
+  const obj = JSON.parse(lines(res.text, /^check_deck: /)[0].slice("check_deck: ".length));
+  assert.equal(obj.leader, "Tarfful | Fighting From the Shadowlands");
+  assert.equal(obj.base, "Kachirho");
+  assert.deepEqual(obj.deck[0], { name: "Alliance Shield Generator", count: 1 });
+  assert.match(res.text, /\nPass a check_deck object as check_deck's arguments unchanged\. Entries with name instead of id are cards whose id could not be looked up; check_deck accepts names\.$/);
+});
+
 test("checkDeckArgs falls back to names and marks Eternal", async () => {
   const { checkDeckArgs } = await import("../src/metatools.ts");
   const list = JSON.parse(fixture("swumetastats/meta-decklists-tarfful-prev.json").body as string).decklists[0];

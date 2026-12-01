@@ -1025,16 +1025,16 @@ ${META_SOURCE}`,
             `${plural(total, "list")} match; showing ${offset + 1}-${end}, newest tournaments first${end < total ? `; next page: offset ${end}` : ""}.`,
           );
         }
+        let named = false;
         for (const l of lists) {
           out.push(formatListLine(l, offset + fetched.indexOf(l) + 1, idMap));
-          if (full) out.push(`check_deck: ${JSON.stringify(checkDeckArgs(l, idMap, w.format))}`);
+          if (!full) continue;
+          const a = checkDeckArgs(l, idMap, w.format);
+          named ||= [...a.deck, ...(a.sideboard ?? [])].some((e) => "name" in e) || !parseIdLike(a.leader) || !parseIdLike(a.base);
+          out.push(`check_deck: ${JSON.stringify(a)}`);
         }
         if (lists.length) {
           if (full) {
-            const named = lists.some((l) => {
-              const a = checkDeckArgs(l, idMap, w.format);
-              return [...a.deck, ...(a.sideboard ?? [])].some((e) => "name" in e) || !parseIdLike(a.leader) || !parseIdLike(a.base);
-            });
             out.push(
               `Pass a check_deck object as check_deck's arguments unchanged.${named ? " Entries with name instead of id are cards whose id could not be looked up; check_deck accepts names." : ""}`,
             );
