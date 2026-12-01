@@ -266,7 +266,7 @@ function pick(bounds: MetaBoundary[], spec: string, format: MetaFormat): { b: Me
   const s = spec.trim().toLowerCase();
   const last = bounds.length - 1;
   const help = () =>
-    `Use "current", "previous", a set code, a window label, a date inside the window, or startDate/endDate. ${format} windows: ${describeWindows(bounds)}.`;
+    `Use "current", "previous", a set code, a window label, a date inside the window, or start_date/end_date. ${format} windows: ${describeWindows(bounds)}.`;
   if (s === "" || s === "current" || s === "latest" || s === "now") return { b: bounds[last] };
   const prev = /^(?:previous|prev)(?:\s*(\d+))?$/.exec(s);
   if (prev) {
@@ -315,17 +315,17 @@ export async function resolveWindow(
   const today = now.toISOString().slice(0, 10);
   const hasDates = !!(opts.startDate?.trim() || opts.endDate?.trim());
   if (hasDates && opts.window?.trim())
-    throw new MetaInputError("Give either window or startDate/endDate, not both.");
+    throw new MetaInputError("Give either window or start_date/end_date, not both.");
   const bounds = await getBoundaries(format, up);
   if (!bounds.length) throw new ApiError(502, `SWU Meta Stats returned no ${format} meta windows. Try again later.`);
 
   if (hasDates) {
     if (!opts.startDate?.trim())
-      throw new MetaInputError("endDate needs a startDate too (YYYY-MM-DD); or pick a window instead.");
-    const startDate = checkDate("startDate", opts.startDate);
-    const endDate = opts.endDate?.trim() ? checkDate("endDate", opts.endDate) : null;
+      throw new MetaInputError("end_date needs a start_date too (YYYY-MM-DD); or pick a window instead.");
+    const startDate = checkDate("start_date", opts.startDate);
+    const endDate = opts.endDate?.trim() ? checkDate("end_date", opts.endDate) : null;
     if (endDate && endDate < startDate)
-      throw new MetaInputError(`startDate ${startDate} is after endDate ${endDate}.`);
+      throw new MetaInputError(`start_date ${startDate} is after end_date ${endDate}.`);
     const end = endDate ?? today;
     const spans = bounds.filter((b) => b.start <= end && (b.end === null || b.end >= startDate));
     const first = spans.length ? bounds.indexOf(spans[0]) : -1;

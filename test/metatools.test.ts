@@ -193,6 +193,15 @@ test("get_meta: 429, timeout and bad input are model-readable errors", async (t)
   assert.match(fmt.text, /^Error: Unknown format "twin suns"/);
   const win = await call(fakeUpstream(t, routes()).upstream, "get_meta", { window: "Nowhere" });
   assert.match(win.text, /^Error: Unknown meta window "Nowhere"\./);
+  // Messages name the tool's parameters, not upstream's startDate/endDate.
+  const both = await call(fakeUpstream(t, {}).upstream, "get_meta", { window: "previous", start_date: "2026-11-01" });
+  assert.equal(both.text, "Error: Give either window or start_date/end_date, not both.");
+  const endOnly = await call(fakeUpstream(t, routes()).upstream, "get_meta", { end_date: "2026-11-01" });
+  assert.equal(endOnly.text, "Error: end_date needs a start_date too (YYYY-MM-DD); or pick a window instead.");
+  const order = await call(fakeUpstream(t, routes()).upstream, "get_meta", { start_date: "2026-11-15", end_date: "2026-11-01" });
+  assert.equal(order.text, "Error: start_date 2026-11-15 is after end_date 2026-11-01.");
+  const day = await call(fakeUpstream(t, routes()).upstream, "get_meta", { start_date: "2026-02-30" });
+  assert.match(day.text, /^Error: start_date "2026-02-30" is not a valid date;/);
 });
 
 test("get_meta pages with offset", async (t) => {

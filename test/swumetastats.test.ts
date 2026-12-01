@@ -202,17 +202,17 @@ test("explicit dates are validated and described", async (t) => {
   assert.equal(open.endDate, null);
 
   await assert.rejects(resolveWindow("Premier", { startDate: "2026-02-30" }, up, NOW), {
-    message: 'startDate "2026-02-30" is not a valid date; use YYYY-MM-DD, e.g. 2026-11-27.',
+    message: 'start_date "2026-02-30" is not a valid date; use YYYY-MM-DD, e.g. 2026-11-27.',
   });
   await assert.rejects(resolveWindow("Premier", { startDate: "11/01/2026" }, up, NOW), MetaInputError);
   await assert.rejects(resolveWindow("Premier", { startDate: "2026-11-15", endDate: "2026-11-01" }, up, NOW), {
-    message: "startDate 2026-11-15 is after endDate 2026-11-01.",
+    message: "start_date 2026-11-15 is after end_date 2026-11-01.",
   });
   await assert.rejects(resolveWindow("Premier", { endDate: "2026-11-01" }, up, NOW), {
-    message: "endDate needs a startDate too (YYYY-MM-DD); or pick a window instead.",
+    message: "end_date needs a start_date too (YYYY-MM-DD); or pick a window instead.",
   });
   await assert.rejects(resolveWindow("Premier", { window: "current", startDate: "2026-11-01" }, up, NOW), {
-    message: "Give either window or startDate/endDate, not both.",
+    message: "Give either window or start_date/end_date, not both.",
   });
 });
 
@@ -222,7 +222,7 @@ test("an unknown or ambiguous window lists what exists", async (t) => {
     assert.ok(e instanceof MetaInputError);
     assert.match(
       e.message,
-      /^Unknown meta window "Coruscant Calamity"\. Use "current", "previous", a set code, a window label, a date inside the window, or startDate\/endDate\. Premier windows: Icons 2027 \(IC27\): 2026-11-27 to now; HMW \(Post Suspension\) \(HMW\): 2026-11-09 to 2026-11-26; /,
+      /^Unknown meta window "Coruscant Calamity"\. Use "current", "previous", a set code, a window label, a date inside the window, or start_date\/end_date\. Premier windows: Icons 2027 \(IC27\): 2026-11-27 to now; HMW \(Post Suspension\) \(HMW\): 2026-11-09 to 2026-11-26; /,
     );
     return true;
   });
