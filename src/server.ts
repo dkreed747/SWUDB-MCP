@@ -17,6 +17,7 @@ import {
   type DeckInput,
   type Printings,
 } from "./deck.ts";
+import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
 import {
   ApiError,
@@ -242,6 +243,8 @@ export function createServer(up: Upstream) {
       }
     },
   );
+
+  registerMetaTools(server, up);
 
   return server;
 }

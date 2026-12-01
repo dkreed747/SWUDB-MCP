@@ -8,8 +8,18 @@
 // and parsing it alone takes 4-16 ms.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { type CardIdResult, type NameRef, resolveCardIds, withId } from "./metacards.ts";
 import {
+  type CardIdResult,
+  type NameRef,
+  type ResolvedBase,
+  type ResolvedLeader,
+  resolveBase,
+  resolveCardIds,
+  resolveLeader,
+  withId,
+} from "./metacards.ts";
+import {
+  archetypePath,
   isBaseGroupLabel,
   MetaInputError,
   type MetaWindow,
@@ -261,6 +271,316 @@ export function formatMeta(v: MetaView): string {
   return out.join("\n");
 }
 
+// ---- One archetype (shared by get_archetype and get_matchups) --------------------------------
+
+/** Decks in the window from any /api/archetypes row (its metaShare is a share of the whole window). */
+function decksInWindow(archetypes: any[]): number {
+  const a = archetypes.find((x) => num(x.metaShare) > 0 && num(x.total) > 0);
+  return a ? Math.round((num(a.total) * 100) / num(a.metaShare)) : 0;
+}
+
+/** A leader's archetypes in the window, most played first. One small request (filtered by the leader's aspects). */
+async function leaderBases(leader: ResolvedLeader, w: MetaWindow, up: Upstream): Promise<{ rows: MetaRow[]; windowDecks: number }> {
+  // leaderAspect matches leaders with all the given aspects (checked live), which keeps this to ~20 KB.
+  const aspects = leader.aspects
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .join(",");
+  const json = await metaGet("/api/archetypes", { format: w.format, ...w.params, leaderAspect: aspects }, up);
+  const all: any[] = Array.isArray(json?.archetypes) ? json.archetypes : [];
+  const rows = rankRows(
+    metaRows(
+      all.filter((a) => a.leaderName === leader.name),
+      null,
+    ),
+    "share",
+  );
+  return { rows, windowDecks: decksInWindow(all) };
+}
+
+/** "Vigilance 30 HP 18 decks (1.5%); Colossus (JTL_021) 1 deck (0.1%)". */
+export function formatBases(rows: MetaRow[], windowDecks: number, idMap: Map<string, CardIdResult>): string {
+  return rows
+    .map(
+      (r) =>
+        `${isBaseGroupLabel(r.baseName) ? r.baseName : withId(r.baseName, idMap)} ${plural(r.decks, "deck")}${windowDecks ? ` (${pct(r.decks / windowDecks)})` : ""}`,
+    )
+    .join("; ");
+}
+
+interface ArchetypeArgs extends WindowArgs {
+  leader: string;
+  base?: string;
+}
+
+interface LoadedArchetype {
+  w: MetaWindow;
+  leader: ResolvedLeader;
+  /** The base as the caller gave it, resolved; null when none was given. */
+  base: ResolvedBase | null;
+  /** Group label or special base name: how Meta Stats files the archetype. */
+  baseName: string;
+  /** The leader's bases, when they were fetched (no base given, or nothing found). */
+  bases: MetaRow[] | null;
+  windowDecks: number;
+  /** Archetype detail; null when the archetype has no decks in the window. */
+  detail: any | null;
+}
+
+/** Wall-clock limit for archetype detail and decklists: popular archetypes over long windows took 15 s live. */
+const SLOW_MS = 30_000;
+
+async function loadArchetype(args: ArchetypeArgs, up: Upstream, opts: MetaToolOptions): Promise<LoadedArchetype> {
+  const [w, leader, base] = await Promise.all([
+    metaWindow(args, up, opts),
+    resolveLeader(args.leader, up),
+    args.base?.trim() ? resolveBase(args.base, up) : Promise.resolve(null),
+  ]);
+  let bases: MetaRow[] | null = null;
+  let windowDecks = 0;
+  let baseName: string;
+  if (base) baseName = base.group;
+  else {
+    ({ rows: bases, windowDecks } = await leaderBases(leader, w, up));
+    if (!bases.length) return { w, leader, base, baseName: "", bases, windowDecks, detail: null };
+    baseName = bases[0].baseName;
+  }
+  const detail = await metaGet(archetypePath(leader.name, baseName), { format: w.format, ...w.params }, up, {
+    timeoutMs: SLOW_MS,
+  });
+  if (detail?.notFound || !num(detail?.totalDecks)) {
+    if (!bases) ({ rows: bases, windowDecks } = await leaderBases(leader, w, up));
+    return { w, leader, base, baseName, bases, windowDecks, detail: null };
+  }
+  return { w, leader, base, baseName, bases, windowDecks: num(detail.totalMetaDecks) || windowDecks, detail };
+}
+
+/** Text for an archetype with no decks, listing the leader's bases that do have some. */
+function noDecks(a: LoadedArchetype, idMap: Map<string, CardIdResult>): string {
+  const who = `${a.leader.name}${a.leader.id ? ` (${a.leader.id})` : ""}`;
+  const out = [`Window: ${a.w.description}`];
+  if (a.base) out.push(`No ${who} decks with ${a.base.description} were recorded in this window.`);
+  else out.push(`No ${who} decks were recorded in this window.`);
+  if (a.bases?.length)
+    out.push(`This leader's bases in the window: ${formatBases(a.bases, a.windowDecks, idMap)}. Pass one of them as base.`);
+  else if (a.w.previous && a.w.current)
+    out.push(`The current window started ${a.w.startDate}; try window "previous" ("${a.w.previous.label}").`);
+  else out.push("Try another window, or get_meta to see which leaders are played.");
+  return out.join("\n");
+}
+
+/** Card names a detail section will show, with set and type hints from the detail's maps. */
+function cardRefs(names: string[], detail: any): NameRef[] {
+  return names.map((name) => ({
+    name,
+    set: detail?.setMap?.[name] ?? null,
+    type: detail?.typeMap?.[name] ?? null,
+  }));
+}
+
+// ---- get_archetype ---------------------------------------------------------------------------
+
+export const BREAKDOWNS = ["all", "top8", "winners"] as const;
+export type Breakdown = (typeof BREAKDOWNS)[number];
+
+/** One card of a Core/Popular/Flex group, with counts of decks running 3, 2 and 1 copies. */
+interface CardUse {
+  cardName: string;
+  raw3: number;
+  raw2: number;
+  raw1: number;
+}
+
+/** "Name (ID) | 95% of decks | 3x 90%, 2x 5%". Percentages are of `decks`. */
+export function formatCardUse(c: CardUse, decks: number, idMap: Map<string, CardIdResult>): string {
+  const n3 = num(c.raw3);
+  const n2 = num(c.raw2);
+  const n1 = num(c.raw1);
+  const copies = [
+    [3, n3],
+    [2, n2],
+    [1, n1],
+  ]
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${k}x ${Math.round((n / decks) * 100)}%`)
+    .join(", ");
+  return `  ${withId(c.cardName, idMap)} | ${Math.round(((n3 + n2 + n1) / decks) * 100)}% of decks | ${copies}`;
+}
+
+const playedBy = (c: CardUse) => num(c.raw3) + num(c.raw2) + num(c.raw1);
+const byUse = (a: CardUse, b: CardUse) =>
+  playedBy(b) - playedBy(a) || 3 * num(b.raw3) + 2 * num(b.raw2) - (3 * num(a.raw3) + 2 * num(a.raw2));
+
+/** Groups of one section (main deck or sideboard) to show: all Core and Popular cards, the top `maxFlex` Flex cards. */
+export function sectionCards(groups: any, maxFlex: number) {
+  const list = (k: string): CardUse[] => (Array.isArray(groups?.[k]) ? [...groups[k]].sort(byUse) : []);
+  const flex = list("Flex");
+  return { core: list("Core"), popular: list("Popular"), flex: flex.slice(0, maxFlex), flexHidden: flex.length - Math.min(flex.length, maxFlex) };
+}
+
+function sectionLines(
+  title: string,
+  s: ReturnType<typeof sectionCards>,
+  decks: number,
+  idMap: Map<string, CardIdResult>,
+): string[] {
+  const out: string[] = [];
+  const add = (label: string, cards: CardUse[]) => {
+    if (!cards.length) return;
+    out.push(`${title} ${label}:`);
+    for (const c of cards) out.push(formatCardUse(c, decks, idMap));
+  };
+  add("core (in 90%+ of decks)", s.core);
+  add("popular (50-90%)", s.popular);
+  add(`flex (under 50%)${s.flexHidden ? `, the ${s.flex.length} most played; ${s.flexHidden} rarer not shown (max_flex)` : ""}`, s.flex);
+  if (!out.length) out.push(`${title}: none recorded.`);
+  return out;
+}
+
+const SECTION_KEYS: Record<Breakdown, { main: string; side: string; count: string; label: string }> = {
+  all: { main: "mainboardGroups", side: "sideboardGroups", count: "all", label: "all" },
+  top8: { main: "mainboardGroupsTop8", side: "sideboardGroupsTop8", count: "top8", label: "top-8" },
+  winners: { main: "mainboardGroupsWinners", side: "sideboardGroupsWinners", count: "winners", label: "tournament-winning" },
+};
+
+export interface ArchetypeView {
+  a: LoadedArchetype;
+  breakdown: Breakdown;
+  maxFlex: number;
+  maxMatchups: number;
+  maxLists: number;
+  idMap: Map<string, CardIdResult>;
+}
+
+/** Matchup rows of a detail response, aggregated by opponent leader + base group, most played first. */
+export interface MatchupRow {
+  oppLeader: string;
+  oppBase: string;
+  matches: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export function matchupRows(detail: any): MatchupRow[] {
+  const m = new Map<string, MatchupRow>();
+  for (const r of Array.isArray(detail?.archetypeStats?.matchups) ? detail.archetypeStats.matchups : []) {
+    // Upstream already files opponents under base groups (oppBase "Vigilance 30 HP", with one
+    // example base in oppBaseRaw); summing by key keeps that true even if it ever splits them.
+    const key = `${r.oppLeader}::${r.oppBase}`;
+    const row = m.get(key) ?? { oppLeader: String(r.oppLeader), oppBase: String(r.oppBase), matches: 0, wins: 0, losses: 0, draws: 0 };
+    row.matches += num(r.games);
+    row.wins += num(r.wins);
+    row.losses += num(r.losses);
+    row.draws += num(r.draws);
+    m.set(key, row);
+  }
+  return [...m.values()].sort((a, b) => b.matches - a.matches || b.wins - a.wins);
+}
+
+const opponent = (r: MatchupRow, idMap: Map<string, CardIdResult>) =>
+  `${withId(r.oppLeader, idMap)} / ${isBaseGroupLabel(r.oppBase) ? r.oppBase : withId(r.oppBase, idMap)}`;
+
+/** Best finishes first; ties keep upstream order. */
+function bestLists(detail: any): any[] {
+  const lists: any[] = Array.isArray(detail?.decklistsForCombo) ? detail.decklistsForCombo : [];
+  return [...lists].sort((a, b) => (num(a.standing) || 9999) - (num(b.standing) || 9999));
+}
+
+/** Names get_archetype will print, so their ids can be looked up in one batch. */
+export function archetypeRefs(v: Omit<ArchetypeView, "idMap">): NameRef[] {
+  const d = v.a.detail;
+  const k = SECTION_KEYS[v.breakdown];
+  const main = sectionCards(d?.[k.main], v.maxFlex);
+  const side = sectionCards(d?.[k.side], v.maxFlex);
+  const cards = [main, side].flatMap((s) => [...s.core, ...s.popular, ...s.flex].map((c) => c.cardName));
+  const refs = cardRefs([...new Set(cards)], d);
+  for (const r of matchupRows(d).slice(0, v.maxMatchups)) {
+    refs.push({ name: r.oppLeader, type: "Leader" });
+    if (!isBaseGroupLabel(r.oppBase)) refs.push({ name: r.oppBase, type: "Base" });
+  }
+  for (const l of bestLists(d)) if (l?.baseCard?.name) refs.push({ name: String(l.baseCard.name), type: "Base" });
+  for (const b of v.a.bases ?? []) if (!isBaseGroupLabel(b.baseName)) refs.push({ name: b.baseName, set: b.baseSet || null, type: "Base" });
+  return refs;
+}
+
+export function formatArchetype(v: ArchetypeView): string {
+  const { a, idMap } = v;
+  const d = a.detail;
+  const leaderText = `${a.leader.name}${a.leader.id ? ` (${a.leader.id})` : ""}`;
+  const baseText = isBaseGroupLabel(a.baseName) ? a.baseName : withId(a.baseName, idMap);
+  const out = [`${leaderText} / ${baseText}`, `Window: ${a.w.description}`];
+  if (a.base && a.base.kind === "base" && a.base.group !== a.base.name)
+    out.push(`Base: ${a.base.description}; these numbers cover the whole group.`);
+  if (!a.base && a.bases)
+    out.push(
+      `No base given, so this is the leader's most played base. Its bases in this window: ${formatBases(a.bases, a.windowDecks, idMap)}. Pass base to see another.`,
+    );
+  const st = d.archetypeStats ?? {};
+  const decks = num(d.totalDecks);
+  const counts = d.deckCounts ?? {};
+  out.push(
+    `Record: ${plural(decks, "deck")}${a.windowDecks ? ` (${pct(decks / a.windowDecks)} of ${a.windowDecks} in the window)` : ""} | top 8: ${num(counts.top8)} (${pct(decks ? num(counts.top8) / decks : 0)}), ${plural(num(counts.winners), "tournament win")} | WR ${pct(num(st.overallWinRate))} over ${plural(num(st.totalGames), "match", "matches")} (${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)})`,
+  );
+
+  // Bases actually played, for a grouped archetype: check_deck needs a real base card.
+  const lists = bestLists(d);
+  if (isBaseGroupLabel(a.baseName) && lists.length) {
+    const used = new Map<string, number>();
+    for (const l of lists) if (l?.baseCard?.name) used.set(l.baseCard.name, (used.get(l.baseCard.name) ?? 0) + 1);
+    out.push(
+      `Base cards played: ${[...used]
+        .sort((x, y) => y[1] - x[1])
+        .map(([n, c]) => `${withId(n, idMap)} ${c}`)
+        .join(", ")}`,
+    );
+  }
+
+  const k = SECTION_KEYS[v.breakdown];
+  const bdDecks = num(counts[k.count]);
+  const others = BREAKDOWNS.filter((b) => b !== v.breakdown)
+    .map((b) => `"${b}" ${plural(num(counts[SECTION_KEYS[b].count]), "deck")}`)
+    .join(", ");
+  out.push("");
+  if (!bdDecks) {
+    out.push(`Card choices: no ${k.label} decks for this archetype in the window (breakdown ${others}).`);
+  } else {
+    out.push(
+      `Card choices of ${v.breakdown === "all" ? `all ${plural(bdDecks, "deck")}` : `the ${plural(bdDecks, `${k.label} deck`)}`} (breakdown "${v.breakdown}"; also ${others}). Each card: % of decks playing it, then % of decks running 3, 2 or 1 copies.`,
+    );
+    out.push(...sectionLines("Main deck", sectionCards(d[k.main], v.maxFlex), bdDecks, idMap));
+    out.push(...sectionLines("Sideboard", sectionCards(d[k.side], v.maxFlex), bdDecks, idMap));
+  }
+
+  const rows = matchupRows(d);
+  if (rows.length && v.maxMatchups > 0) {
+    out.push("");
+    out.push(
+      `Most played matchups (${Math.min(rows.length, v.maxMatchups)} of ${plural(rows.length, "opponent")}; get_matchups lists them all with sample-size filtering):`,
+    );
+    for (const r of rows.slice(0, v.maxMatchups))
+      out.push(`  vs ${opponent(r, idMap)} | ${plural(r.matches, "match", "matches")} ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)}`);
+  }
+
+  if (lists.length && v.maxLists > 0) {
+    out.push("");
+    out.push(`Best finishes (${Math.min(lists.length, v.maxLists)} of ${plural(lists.length, "list")}):`);
+    for (const l of lists.slice(0, v.maxLists)) {
+      const base = l?.baseCard?.name ? ` | base ${withId(String(l.baseCard.name), idMap)}` : "";
+      out.push(`  #${l.standing ?? "?"} ${String(l?.tournament?.name ?? "unknown tournament").trim()}${base} | tournament_id ${l.tournamentId}`);
+    }
+    const lid = a.leader.id ?? a.leader.name;
+    const top = lists[0];
+    out.push(
+      `Next: search_decklists {"leader": "${lid}", "tournament_id": ${top.tournamentId}, "full": true} gives that list ready for check_deck; search_decklists {"leader": "${lid}", "base": "${a.baseName}", "placement": "top8"} lists the top-8 lists with dates and players.`,
+    );
+  }
+  const note = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
+  if (note) out.push(note);
+  return out.join("\n");
+}
+
 // ---- Registration ----------------------------------------------------------------------------
 
 const PLACEMENT_DESC =
@@ -358,6 +678,53 @@ ${META_SOURCE}`,
             idMap: await ids(refs, up),
           }),
         );
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_archetype",
+    {
+      description: `What tournament decks of one leader + base actually play, and how they do: record and win rate, top-8 count and rate, tournament wins, the bases played, the card breakdown (core cards in 90%+ of decks, popular in 50-90%, flex under 50%; each with the share of decks running 3, 2 or 1 copies, main deck and sideboard), the most played matchups, and the best finishes with their tournament ids. Every card comes with its card id for get_card and check_deck. Use it after get_meta (or with any leader you are building around) to learn a deck's real card choices before writing a list; then get_matchups for every matchup with sample sizes, and search_decklists for complete lists ready for check_deck.
+leader: card id (e.g. "HMW_010") or name ("Tarfful | Fighting From the Shadowlands", or a unique part such as "Tarfful"). base: optional; a card id, a base name, or a group label ("Vigilance 30 HP"). Plain bases are grouped by aspect and HP, so a plain base given by name or id shows its whole group. Without base, the leader's most played base is shown, and the output lists its other bases with their deck counts.
+breakdown: "all" decks (default), "top8" (decks that made a top 8) or "winners" (tournament winners) for the card choices.
+${META_SOURCE}`,
+      inputSchema: z.object({
+        leader: z.string().describe('Leader card id ("HMW_010") or name ("Tarfful | Fighting From the Shadowlands")'),
+        base: z
+          .string()
+          .optional()
+          .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+        ...windowFields,
+        breakdown: z.enum(BREAKDOWNS).optional().describe('Whose card choices: "all" decks (default), "top8" or "winners".'),
+        max_flex: z
+          .number()
+          .int()
+          .min(0)
+          .max(60)
+          .optional()
+          .describe("Flex cards (under 50% of decks) to show per section, most played first. Default 10."),
+        max_matchups: z.number().int().min(0).max(30).optional().describe("Most played matchups to show, default 6."),
+        max_lists: z.number().int().min(0).max(20).optional().describe("Best finishes to show, default 5."),
+      }),
+    },
+    async (args) => {
+      try {
+        const a = await loadArchetype(args, up, opts);
+        const view = {
+          a,
+          breakdown: args.breakdown ?? "all",
+          maxFlex: args.max_flex ?? 10,
+          maxMatchups: args.max_matchups ?? 6,
+          maxLists: args.max_lists ?? 5,
+        };
+        if (!a.detail) {
+          const refs = (a.bases ?? []).filter((b) => !isBaseGroupLabel(b.baseName)).map((b) => ({ name: b.baseName, type: "Base" }));
+          return text(noDecks(a, await ids(refs, up)));
+        }
+        return text(formatArchetype({ ...view, idMap: await ids(archetypeRefs(view), up) }));
       } catch (e) {
         return fail(e);
       }

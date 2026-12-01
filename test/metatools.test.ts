@@ -8,7 +8,7 @@ import { registerMetaTools } from "../src/metatools.ts";
 import { API } from "../src/swudb.ts";
 import { clearMetaMemo, META_API } from "../src/swumetastats.ts";
 import type { Upstream } from "../src/upstream.ts";
-import { assertGolden, fakeUpstream, fixture, hang, json, type Reply, type ToolResult } from "./helpers.ts";
+import { assertGolden, callTool, fakeUpstream, fixture, hang, json, listTools, type Reply, type ToolResult } from "./helpers.ts";
 
 const NOW = new Date("2026-12-01T12:00:00Z");
 const BOUNDS = `${META_API}/api/meta-boundaries?format=Premier`;
@@ -179,4 +179,118 @@ test("get_meta pages with offset", async (t) => {
   const past = await call(fake.upstream, "get_meta", { offset: 50 });
   assert.match(past.text, /\n12 archetypes; offset 50 is past the end\./);
   assert.ok(lines(past.text, /^\d+\. /).length === 0);
+});
+
+// ---- get_archetype ---------------------------------------------------------------------------
+
+const LEADERS = `${META_API}/api/cards?type=leaders`;
+const BASES = `${META_API}/api/cards?type=bases`;
+const SWU_BASES = `${API}/cards/search?q=type%3Abase`;
+const TARFFUL = "Tarfful%20%7C%20Fighting%20From%20the%20Shadowlands";
+const DETAIL_PREV = `${META_API}/api/archetypes/${TARFFUL}/Vigilance%2030%20HP?${PREV}`;
+const BASES_PREV = `${META_API}/api/archetypes?${PREV}&leaderAspect=command%2Cheroism`;
+
+const archRoutes = (extra: Record<string, Reply> = {}) =>
+  routes({
+    [LEADERS]: fixture("swumetastats/leaders.json"),
+    [BASES]: fixture("swumetastats/bases.json"),
+    [SWU_BASES]: fixture("swumetastats/swudb-bases.json"),
+    [`${API}/cards/hmw/10`]: fixture("swumetastats/swudb-card-hmw-010.json"),
+    [`${API}/cards/hmw/21`]: fixture("swumetastats/swudb-card-hmw-021.json"),
+    [BASES_PREV]: fixture("swumetastats/meta-archetypes-command-heroism-prev.json"),
+    [DETAIL_PREV]: fixture("swumetastats/meta-detail-tarfful-prev.json"),
+    ...extra,
+  });
+
+test("get_archetype with only a leader id picks its most played base and lists the others", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const res = await call(fake.upstream, "get_archetype", { leader: "HMW_010", window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls.slice(0, 5), [BOUNDS, LEADERS, `${API}/cards/hmw/10`, BASES_PREV, DETAIL_PREV]);
+  assert.equal(fake.calls.length, 6); // plus one batched name search for every card id
+  assert.match(
+    res.text,
+    /\nNo base given, so this is the leader's most played base\. Its bases in this window: Vigilance 30 HP 18 decks \(1\.5%\); Vigilance 27 HP - Splash 1 deck \(0\.1%\)\. Pass base to see another\.\n/,
+  );
+  assert.match(res.text, /\nRecord: 18 decks \(1\.5% of 1210 in the window\) \| top 8: 1 \(5\.6%\), 0 tournament wins \| WR 31\.5% over 89 matches \(28-54-7\)\n/);
+  // Copies: raw counts over the breakdown's deck count, so the three buckets add up to the play rate.
+  assert.match(res.text, /\n {2}Latts Razzi \| Deadly Whipmaster \(LAW_039\) \| 94% of decks \| 3x 72%, 2x 22%\n/);
+  assert.match(res.text, /\nBase cards played: Kachirho \(HMW_021\) 6\n/);
+  assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579, "full": true\}/);
+  assert.doesNotMatch(res.text, /Note: only/); // 1210 decks is not thin
+  assertGolden("get_archetype.txt", res.text);
+});
+
+test("get_archetype takes a leader name and a plain base by name or id, showing its group", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const byName = await call(fake.upstream, "get_archetype", { leader: "tarfful", base: "Kachirho", window: "previous" });
+  assert.equal(byName.isError, false, byName.text);
+  assert.ok(fake.calls.includes(DETAIL_PREV));
+  assert.ok(!fake.calls.includes(BASES_PREV)); // a base was given: no need to list the leader's bases
+  assert.match(byName.text, /^Tarfful \| Fighting From the Shadowlands \(HMW_010\) \/ Vigilance 30 HP\n/);
+  assert.match(byName.text, /\nBase: Kachirho \(HMW_021\), counted by SWU Meta Stats in the group "Vigilance 30 HP"; these numbers cover the whole group\.\n/);
+  const byId = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "HMW_021", window: "previous", max_flex: 0, max_matchups: 0, max_lists: 0 });
+  assert.match(byId.text, /\nBase: Kachirho \(HMW_021\), counted/);
+  assert.doesNotMatch(byId.text, /flex|Most played matchups|Best finishes/);
+  const byGroup = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "vigilance 30 hp", window: "previous" });
+  assert.doesNotMatch(byGroup.text, /\nBase: /);
+});
+
+test("get_archetype top8 and winners breakdowns", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const top8 = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous", breakdown: "top8" });
+  assert.match(top8.text, /\nCard choices of the 1 top-8 deck \(breakdown "top8"; also "all" 18 decks, "winners" 0 decks\)\./);
+  assert.match(top8.text, /\| 100% of decks \| 3x 100%\n/);
+  const win = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous", breakdown: "winners" });
+  assert.match(win.text, /\nCard choices: no tournament-winning decks for this archetype in the window \(breakdown "all" 18 decks, "top8" 1 deck\)\.\n/);
+});
+
+test("get_archetype for an archetype with no decks lists the leader's bases", async (t) => {
+  const none = `${META_API}/api/archetypes/${TARFFUL}/Command%2030%20HP?${PREV}`;
+  const fake = fakeUpstream(t, archRoutes({ [none]: fixture("swumetastats/meta-detail-notfound.json") }));
+  const res = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Command 30 HP", window: "previous" });
+  assert.equal(res.isError, false);
+  assert.equal(
+    res.text,
+    [
+      'Window: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26',
+      'No Tarfful | Fighting From the Shadowlands (HMW_010) decks with base group "Command 30 HP" were recorded in this window.',
+      "This leader's bases in the window: Vigilance 30 HP 18 decks (1.5%); Vigilance 27 HP - Splash 1 deck (0.1%). Pass one of them as base.",
+    ].join("\n"),
+  );
+});
+
+test("get_archetype in a thin current window says so", async (t) => {
+  const detail = JSON.parse(fixture("swumetastats/meta-detail-tarfful-prev.json").body as string);
+  detail.totalMetaDecks = 558;
+  const fake = fakeUpstream(t, archRoutes({ [`${META_API}/api/archetypes/${TARFFUL}/Vigilance%2030%20HP?${CUR}`]: json(detail) }));
+  const res = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP" });
+  assert.match(res.text, /\nNote: only 558 decks in this window \(it started 2026-11-27, 5 days ago\), so these numbers are noisy\. For a larger sample, call again with window "previous"/);
+});
+
+test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const unknown = await call(fake.upstream, "get_archetype", { leader: "Grand Mof Tarkn" });
+  assert.equal(unknown.isError, true);
+  assert.match(unknown.text, /^Error: No leader matches "Grand Mof Tarkn" on SWU Meta Stats\. Closest: Grand Moff Tarkin/);
+  const limited = fakeUpstream(t, archRoutes({ [DETAIL_PREV]: { status: 429, body: "Too Many Requests" } }));
+  const r429 = await call(limited.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" });
+  assert.equal(r429.isError, true);
+  assert.match(r429.text, /^Error: SWU Meta Stats is rate limiting requests \(HTTP 429\)\. Wait at least a minute/);
+  clearMetaMemo();
+  const slow = fakeUpstream(t, archRoutes({ [DETAIL_PREV]: hang() }), { timeoutMs: 20 });
+  const rt = await call(slow.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" });
+  assert.match(rt.text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/archetypes\/Tarfful%20%7C%20Fighting%20From%20the%20Shadowlands\/Vigilance%2030%20HP\)/);
+});
+
+// ---- Registration in createServer ------------------------------------------------------------
+
+test("the meta tools are registered by createServer", async (t) => {
+  const names = (await listTools(fakeUpstream(t, {}).upstream)).map((x) => x.name);
+  for (const n of ["get_meta", "get_archetype"]) assert.ok(names.includes(n), n);
+  for (const x of await listTools(fakeUpstream(t, {}).upstream))
+    if (x.name.startsWith("get_meta") || x.name === "get_archetype")
+      assert.match(x.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
+  const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
+  assert.match(res.text, /^Error: Unknown format "standard"/);
 });
