@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-01
+
 Upgrading an existing deployment: the Worker moves to a new, private name, so follow the
 README's "Moving an existing deployment to a private name": choose a name, add the
 `CLOUDFLARE_WORKER_NAME` repository secret, **set the `MCP_AUTH_TOKEN` secret on the new
@@ -15,8 +17,9 @@ name before you deploy** (`openssl rand -hex 32`, then
 without authentication, at the old address), then remove your claude.ai connector and add
 it again with the new address and the token. Without the secret the server refuses every
 request. Every existing tool name and parameter still works; several tools' output changed
-shape (see Changed). The repository now deploys in paid mode; set `SWU_PLAN` to `free` in
-`wrangler.jsonc` if you are on the Workers free plan.
+shape (see Changed). The repository now deploys in paid mode with a CPU limit; if you are on
+the Workers free plan, set `SWU_PLAN` to `free` in `wrangler.jsonc` and delete its `limits`
+block.
 
 ### Added
 
@@ -69,6 +72,8 @@ shape (see Changed). The repository now deploys in paid mode; set `SWU_PLAN` to 
 - Upstream requests time out (10 s; 30 s for the larger meta requests) with an error that
   says what to do.
 - The repository's `wrangler.jsonc` sets `SWU_PLAN` to `paid`, which needs the Workers paid plan.
+- The MCP `serverInfo` version and the `User-Agent` sent to swu-db.com and SWU Meta Stats
+  carry the release version (`swu-mcp/2.0.0`), read from `package.json`.
 
 ### Fixed
 

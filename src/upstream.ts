@@ -1,6 +1,7 @@
 // Shared HTTP plumbing for upstream JSON APIs. Everything that touches the network
 // goes through an Upstream, so tests can hand in a fake fetch and cache and run
 // under plain Node (where `caches` does not exist).
+import { VERSION } from "./version.ts";
 
 /** What an upstream client needs from its environment. Built once per request in index.ts. */
 export interface Upstream {
@@ -15,7 +16,7 @@ export interface Upstream {
 }
 
 export const TIMEOUT_MS = 10_000;
-export const UA = "swu-mcp/1.0 (personal deck-building connector)";
+export const UA = `swu-mcp/${VERSION} (personal deck-building connector)`;
 
 /** Upstream answered with a non-2xx status or an unreadable body. */
 export class ApiError extends Error {

@@ -122,13 +122,18 @@ export async function listTools(up: Upstream, opts: ServerOptions = {}): Promise
   return (await rpc(up, "tools/list", {}, opts)).tools;
 }
 
-/** The instructions the server sends in its initialize result (undefined if none). */
-export async function serverInstructions(up: Upstream, opts: ServerOptions = {}): Promise<string | undefined> {
+/** The server's initialize result: serverInfo, capabilities, instructions. */
+export async function initializeResult(up: Upstream, opts: ServerOptions = {}): Promise<any> {
   let init: any;
   await rpc(up, "tools/list", {}, opts, (r) => {
     init = r;
   });
-  return init?.instructions;
+  return init;
+}
+
+/** The instructions the server sends in its initialize result (undefined if none). */
+export async function serverInstructions(up: Upstream, opts: ServerOptions = {}): Promise<string | undefined> {
+  return (await initializeResult(up, opts))?.instructions;
 }
 
 async function rpc(

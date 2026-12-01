@@ -35,6 +35,7 @@ import {
   tokensFor,
   type Upstream,
 } from "./swudb.ts";
+import { VERSION } from "./version.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({
@@ -83,7 +84,7 @@ export interface ServerOptions {
 
 export function createServer(up: Upstream, opts: ServerOptions = {}) {
   const plan = opts.plan ?? "free";
-  const server = new McpServer({ name: "swu-db", version: "1.0.0" }, { instructions: instructions(plan) });
+  const server = new McpServer({ name: "swu-db", version: VERSION }, { instructions: instructions(plan) });
 
   server.registerTool(
     "search_cards",
