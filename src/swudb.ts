@@ -1,5 +1,16 @@
 // Client for the swu-db.com card API. All network access goes through the Upstream passed in.
-import { cardId, normId, parseId, printingKey, type Card } from "./deck.ts";
+import {
+  cardId,
+  groupPrintings,
+  namesToken,
+  normId,
+  parseId,
+  printingKey,
+  refNumber,
+  tokenNames,
+  type Card,
+  type CardRef,
+} from "./deck.ts";
 import { ApiError, getJson, TimeoutError, type Upstream } from "./upstream.ts";
 
 export { ApiError, TimeoutError, type Upstream } from "./upstream.ts";
@@ -49,10 +60,34 @@ export async function otherPrintings(c: Card, up: Upstream): Promise<Card[]> {
   }
 }
 
+/** GET one card by set and number: /cards/sor/10, or /cards/hmw/T03 for a token. */
+export async function getCard(p: CardRef, up: Upstream): Promise<Card[]> {
+  return asCards(await api(`/cards/${p.set.toLowerCase()}/${refNumber(p)}`, up));
+}
+
+/**
+ * The tokens the cards' text refers to ("create a Beast token"), one printing each, found with
+ * a single search for all names. Best effort: an empty list if the search fails.
+ */
+export async function tokensFor(cards: Card[], up: Upstream): Promise<Card[]> {
+  const names = [...new Set(cards.flatMap(tokenNames))].slice(0, 8);
+  if (!names.length) return [];
+  const terms = names.map((n) => `name:"${n.replace(/"/g, "")}"`);
+  const q = `type:token ${terms.length > 1 ? `(${terms.join(" or ")})` : terms[0]}`;
+  try {
+    const found = await searchCards(q, "setnumber", undefined, up);
+    // name: matches substrings; keep only the tokens the phrases name.
+    const named = found.filter((t) => names.some((n) => namesToken(n, t.Name)));
+    return groupPrintings(named).map((g) => g.card);
+  } catch {
+    return [];
+  }
+}
+
 /** Resolve ids by fetching whole sets (few requests), then single cards for variants. */
 export async function resolveCards(ids: string[], up: Upstream): Promise<Map<string, Card>> {
   const found = new Map<string, Card>();
-  const wanted = new Map<string, { set: string; num: number }>();
+  const wanted = new Map<string, CardRef>();
   for (const raw of ids) {
     const p = parseId(raw);
     if (p) wanted.set(normId(raw), p);
@@ -76,7 +111,7 @@ export async function resolveCards(ids: string[], up: Upstream): Promise<Map<str
   await Promise.all(
     missing.map(async ([id, w]) => {
       try {
-        const [c] = asCards(await api(`/cards/${w.set.toLowerCase()}/${w.num}`, up));
+        const [c] = await getCard(w, up);
         if (c) found.set(id, c);
       } catch (e) {
         if (e instanceof TimeoutError) throw e;

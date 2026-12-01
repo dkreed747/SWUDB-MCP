@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeDeck, aspectPenalty, cardId, formatCard, groupPrintings, normId, parseDeckJson, parseId, printingLabel, type Card } from "../src/deck.ts";
+import {
+  analyzeDeck, aspectPenalty, cardId, formatCard, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  tokenNames, type Card,
+} from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
   Set: set, Number: num, Name: name, Type: type, Aspects: aspects, Cost: "2", ...extra,
@@ -11,6 +14,44 @@ test("id parsing", () => {
   assert.deepEqual(parseId("jtl-106"), { set: "JTL", num: 106 });
   assert.equal(normId("sor 5"), "SOR_005");
   assert.equal(parseId("nonsense"), null);
+});
+
+test("token ids parse, and the ids we print are the ids we accept", () => {
+  assert.deepEqual(parseId("HMW_T03"), { set: "HMW", num: 3, token: true });
+  assert.deepEqual(parseId("hmw-t3"), { set: "HMW", num: 3, token: true });
+  assert.deepEqual(parseId("IC27 T01"), { set: "IC27", num: 1, token: true });
+  assert.equal(normId("hmw t3"), "HMW_T03");
+  // A set code ending in T is not a token number.
+  assert.deepEqual(parseId("CST_001"), { set: "CST", num: 1 });
+  assert.equal(normId("SOR_005"), "SOR_005");
+  const beast: Card = { Set: "HMW", Number: "T03", Name: "Beast", Type: "Token Unit" };
+  assert.equal(normId(cardId(beast)), cardId(beast));
+  assert.equal(cardId(beast), "HMW_T03");
+});
+
+test("tokens print their stats without swu-db's placeholder cost, rarity and price", () => {
+  // HMW_T03 and LOF_T03 as swu-db returns them.
+  const beast: Card = {
+    Set: "HMW", Number: "T03", Name: "Beast", Type: "Token Unit", Aspects: [], Traits: ["CREATURE"],
+    Cost: "0", Power: "3", HP: "3", Rarity: "Common", Unique: false, VariantType: "Normal", MarketPrice: "0.00",
+  };
+  assert.equal(formatCard(beast), "HMW_T03 | Beast | Token Unit | 3/3 | CREATURE\n    (no rules text)");
+  const force: Card = {
+    Set: "LOF", Number: "T03", Name: "The Force", Type: "Force Token", Aspects: [], Traits: [""], Cost: "0",
+    FrontText: "(The Force is with you. When you use the Force, remove this token from play.)", Rarity: "Common", MarketPrice: "0.00",
+  };
+  assert.equal(formatCard(force, false), "LOF_T03 | The Force | Force Token");
+});
+
+test("token names come from the capitalised words before 'token'", () => {
+  const c = (FrontText: string): Card => ({ Set: "X", Number: "1", Name: "x", Type: "Unit", FrontText });
+  assert.deepEqual(tokenNames(c("On Attack: Create a Beast token and ready it.")), ["Beast"]);
+  assert.deepEqual(tokenNames(c("When Played: Create a TIE Fighter token. Give a Shield token to it.")), ["TIE Fighter", "Shield"]);
+  assert.deepEqual(tokenNames(c("Create 2 Battle Droid tokens.")), ["Battle Droid"]);
+  assert.deepEqual(tokenNames(c("Deal 2 damage to a unit.")), []);
+  assert.ok(namesToken("Force", "The Force"));
+  assert.ok(namesToken("Enemy Credit", "Credit"));
+  assert.ok(!namesToken("Beast", "Beast Lair"));
 });
 
 test("aspect penalty is a multiset match", () => {

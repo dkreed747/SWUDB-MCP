@@ -10,11 +10,12 @@ import {
   parseDeckJson,
   parseId,
   printingLabel,
+  tokensOf,
   type Card,
   type DeckInput,
   type Printings,
 } from "./deck.ts";
-import { ApiError, api, asCards, otherPrintings, resolveCards, searchCards, type Upstream } from "./swudb.ts";
+import { ApiError, api, getCard, otherPrintings, resolveCards, searchCards, tokensFor, type Upstream } from "./swudb.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({
@@ -87,26 +88,34 @@ export function createServer(up: Upstream) {
     },
     async ({ id, name }) => {
       try {
-        let groups: Printings[] = [];
+        let groups: Printings[];
+        // Tokens the shown cards create or give: one more (cached) search, run alongside the rest.
+        let tokens: Promise<Card[]>;
         if (id) {
           const p = parseId(id);
           if (!p) return fail(new Error(`Could not read card id "${id}". Use SET_NUMBER, e.g. SOR_010.`));
           let cards: Card[];
           try {
-            cards = asCards(await api(`/cards/${p.set.toLowerCase()}/${p.num}`, up));
+            cards = await getCard(p, up);
           } catch (e) {
             // Unknown set or number: 404 {"error": "No card found for that set and card number."}
             if (e instanceof ApiError && e.status === 404) return fail(new Error(`Card ${normId(id)} not found.`));
             throw e;
           }
+          tokens = tokensFor(cards, up);
           // One extra (cached) search lists the card's reprints in other sets.
           groups = await Promise.all(cards.map(async (card) => ({ card, others: await otherPrintings(card, up) })));
         } else if (name) {
           groups = groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up));
+          tokens = tokensFor(
+            groups.slice(0, 8).map((g) => g.card),
+            up,
+          );
         } else {
           return fail(new Error("Provide id or name."));
         }
         if (!groups.length) return fail(new Error(`Card not found: ${id ?? name}.`));
+        const made = await tokens;
         const more = groups.length > 8 ? `${groups.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
         return text(
           more +
@@ -120,7 +129,9 @@ export function createServer(up: Upstream) {
                 c.FrontArt ? `Art: ${c.FrontArt}` : "",
                 c.BackArt ? `Back art: ${c.BackArt}` : "",
               ].filter(Boolean);
-              return [formatCard(c, true), ...extra.map((x) => `    ${x}`)].join("\n");
+              // Indented one level under the card: "    Token: HMW_T03 | Beast | ...".
+              const toks = tokensOf(c, made).map((t) => `Token: ${formatCard(t, true).replace(/\n/g, "\n    ")}`);
+              return [formatCard(c, true), ...[...extra, ...toks].map((x) => `    ${x}`)].join("\n");
             })
             .join("\n\n"),
         );

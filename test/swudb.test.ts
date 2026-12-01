@@ -90,3 +90,13 @@ test("resolveCards uses the set dump, then single lookups for the rest", async (
   assert.deepEqual([...found.keys()].sort(), ["SOR_010", "SOR_026"]);
   assert.deepEqual(fake.calls, [`${API}/cards/sor`, `${API}/cards/sor/999`]);
 });
+
+test("resolveCards finds token ids, from the set dump or one by one", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/cards/hmw`]: fixture("swudb/cards-hmw.json"),
+    [`${API}/cards/hmw/T05`]: json({ Set: "HMW", Number: "T05", Name: "Beast", Type: "Token Unit" }),
+  });
+  const found = await resolveCards(["HMW_T03", "hmw-t4", "HMW_T05", "HMW_047"], fake.upstream);
+  assert.deepEqual([...found.keys()].sort(), ["HMW_047", "HMW_T03", "HMW_T04", "HMW_T05"]);
+  assert.deepEqual(fake.calls, [`${API}/cards/hmw`, `${API}/cards/hmw/T05`]);
+});

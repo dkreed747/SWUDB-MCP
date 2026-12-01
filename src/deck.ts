@@ -41,11 +41,32 @@ export interface DeckInput {
 
 export const PREMIER = { minDeck: 50, maxCopies: 3, maxSideboard: 10 };
 
-/** "SOR_005", "sor-5", "SOR 005" -> { set: "SOR", num: 5 } */
-export function parseId(id: string): { set: string; num: number } | null {
-  const m = /^\s*([A-Za-z][A-Za-z0-9]*?)[_\-\s#]*0*(\d+)\s*$/.exec(id);
+export interface CardRef {
+  set: string;
+  num: number;
+  /** Token numbers carry a T: HMW_T03 is a different card from HMW_003. */
+  token?: boolean;
+}
+
+/**
+ * "SOR_005", "sor-5", "SOR 005" -> { set: "SOR", num: 5 }; tokens "HMW_T03", "hmw-t3" ->
+ * { set: "HMW", num: 3, token: true }. The T must follow a separator, so "CST_001" stays a card.
+ */
+export function parseId(id: string): CardRef | null {
+  const m = /^\s*([A-Za-z][A-Za-z0-9]*?)(?:[_\-\s#]+([Tt])|[_\-\s#]*)0*(\d+)\s*$/.exec(id);
   if (!m) return null;
-  return { set: m[1].toUpperCase(), num: parseInt(m[2], 10) };
+  const ref: CardRef = { set: m[1].toUpperCase(), num: parseInt(m[3], 10) };
+  if (m[2]) ref.token = true;
+  return ref;
+}
+
+/** The number as swu-db spells it in /cards/{set}/{number}: tokens only answer to "T03", not "T3". */
+export function refNumber(p: CardRef): string {
+  return p.token ? `T${String(p.num).padStart(2, "0")}` : String(p.num);
+}
+
+export function isToken(c: Card): boolean {
+  return /token/i.test(c.Type);
 }
 
 export function cardId(c: Card): string {
@@ -54,7 +75,9 @@ export function cardId(c: Card): string {
 
 export function normId(id: string): string {
   const p = parseId(id);
-  return p ? `${p.set}_${String(p.num).padStart(3, "0")}` : id.trim().toUpperCase();
+  if (!p) return id.trim().toUpperCase();
+  // Same spelling as cardId() gives for swu-db's own numbers ("T03", "010").
+  return `${p.set}_${p.token ? refNumber(p) : String(p.num).padStart(3, "0")}`;
 }
 
 export function fullName(c: Card): string {
@@ -97,17 +120,20 @@ export function printingLabel(c: Card): string {
 }
 
 export function formatCard(c: Card, withText = true): string {
+  // swu-db gives tokens cost "0", rarity "Common" and price "0.00"; none of it means anything.
+  const token = isToken(c);
+  const traits = c.Traits?.filter((t) => t.trim()) ?? []; // The Force token has [""]
   const bits = [cardId(c), fullName(c), c.Type];
   if (c.Aspects?.length) bits.push(c.Aspects.join("/"));
-  if (c.Cost !== undefined && c.Cost !== "") bits.push(`cost ${c.Cost}`);
+  if (!token && c.Cost !== undefined && c.Cost !== "") bits.push(`cost ${c.Cost}`);
   if (c.Power || c.HP) bits.push(`${c.Power ?? "-"}/${c.HP ?? "-"}`);
   if (c.Arenas?.length) bits.push(c.Arenas.join("/"));
-  if (c.Traits?.length) bits.push(c.Traits.join(", "));
-  if (c.Rarity) bits.push(c.Rarity);
+  if (traits.length) bits.push(traits.join(", "));
+  if (c.Rarity && !token) bits.push(c.Rarity);
   if (c.Unique) bits.push("unique");
   // Otherwise a Hyperspace or Foil printing looks exactly like the normal one.
   if (c.VariantType && c.VariantType !== "Normal") bits.push(`${c.VariantType} printing`);
-  if (c.MarketPrice) bits.push(`$${c.MarketPrice}`);
+  if (c.MarketPrice && !token) bits.push(`$${c.MarketPrice}`);
   let out = bits.join(" | ");
   if (withText) {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
@@ -117,6 +143,31 @@ export function formatCard(c: Card, withText = true): string {
     if (!c.FrontText?.trim() && !c.EpicAction?.trim() && !c.BackText?.trim()) out += "\n    (no rules text)";
   }
   return out;
+}
+
+/**
+ * Names of the tokens a card's text refers to, from the capitalised words before "token":
+ * "create a Beast token" -> Beast, "Create a TIE Fighter token" -> TIE Fighter,
+ * "give a Shield token" -> Shield. Tokens themselves are skipped.
+ */
+export function tokenNames(c: Card): string[] {
+  if (isToken(c)) return [];
+  const text = [c.FrontText, c.EpicAction, c.BackText].filter(Boolean).join("\n");
+  const names = new Set<string>();
+  for (const m of text.matchAll(/((?:[A-Z][\w'-]*[ \t]+){1,3}?)[Tt]okens?\b/g)) names.add(m[1].trim());
+  return [...names];
+}
+
+/** Whether a phrase before "token" names this token: "Beast", "Force" (The Force), "Enemy Credit". */
+export function namesToken(phrase: string, tokenName: string): boolean {
+  const [a, b] = [phrase.toLowerCase(), tokenName.toLowerCase()];
+  return a === b || a.endsWith(` ${b}`) || b.endsWith(` ${a}`);
+}
+
+/** Of the given tokens, those this card's text refers to. */
+export function tokensOf(c: Card, tokens: Card[]): Card[] {
+  const names = tokenNames(c);
+  return tokens.filter((t) => names.some((n) => namesToken(n, t.Name)));
 }
 
 /** formatCard for a merged row: the other printings go at the end of the first line. */

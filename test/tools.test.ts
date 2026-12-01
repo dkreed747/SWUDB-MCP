@@ -84,6 +84,60 @@ test("get_card by name shows a reprinted card once", async (t) => {
   assert.match(res.text, /^IC27_090 .*\n(.*\n)* {4}Also printed as: SOR_113, JTL_113\n/);
 });
 
+test("search_cards shows the Beast token once, with its stats and no price", async (t) => {
+  const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-beast.json") });
+  const res = await callTool(fake.upstream, "search_cards", { query: "name:beast" });
+  assert.match(res.text, /^5 match\(es\) for "name:beast" \(7 printings; /);
+  assert.match(res.text, /\nHMW_T03 \| Beast \| Token Unit \| 3\/3 \| CREATURE \| also printed as HMW_T04, HMW_T05\n {4}\(no rules text\)\n/);
+  assert.doesNotMatch(res.text, /HMW_T04 \|/);
+});
+
+test("search_cards with v:all shows the Beast token's six printings as one row", async (t) => {
+  const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-beast-token-all.json") });
+  const res = await callTool(fake.upstream, "search_cards", { query: "name:beast type:token v:all" });
+  assert.equal(
+    res.text,
+    [
+      '1 match(es) for "name:beast type:token v:all" (6 printings; reprints of one card share a row, all_printings lists each), showing 1-1',
+      "HMW_T03 | Beast | Token Unit | 3/3 | CREATURE | also printed as HMW_T04, HMW_T05, HMW_T08 (Hyperspace), HMW_T09 (Hyperspace), HMW_T10 (Hyperspace)",
+      "    (no rules text)",
+    ].join("\n"),
+  );
+  const all = await callTool(fake.upstream, "search_cards", { query: "name:beast type:token v:all", all_printings: true, include_text: false });
+  assert.match(all.text, /\nHMW_T08 \| Beast \| Token Unit \| 3\/3 \| CREATURE \| Hyperspace printing\n/);
+});
+
+test("get_card accepts a token id (HMW_T03)", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/cards/hmw/T03`]: fixture("swudb/card-hmw-t03.json"),
+    [`${API}/cards/search?q=name%3A%22Beast%22&order=setnumber`]: fixture("swudb/search-beast-quoted.json"),
+  });
+  const res = await callTool(fake.upstream, "get_card", { id: "hmw-t3" });
+  assert.equal(res.isError, false);
+  assert.deepEqual(fake.calls, [`${API}/cards/hmw/T03`, `${API}/cards/search?q=name%3A%22Beast%22&order=setnumber`]);
+  assert.equal(
+    res.text,
+    [
+      "HMW_T03 | Beast | Token Unit | 3/3 | CREATURE",
+      "    (no rules text)",
+      "    Also printed as: HMW_T04, HMW_T05",
+      "    Art: https://cdn.swu-db.com/images/cards/HMW/T03.png",
+    ].join("\n"),
+  );
+});
+
+test("get_card shows the token a card creates (Eravana -> Beast)", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/cards/hmw/47`]: fixture("swudb/card-hmw-047.json"),
+    [`${API}/cards/search?q=name%3A%22Eravana%22&order=setnumber`]: fixture("swudb/search-eravana.json"),
+    [`${API}/cards/search?q=type%3Atoken+name%3A%22Beast%22&order=setnumber`]: fixture("swudb/search-token-beast.json"),
+  });
+  const res = await callTool(fake.upstream, "get_card", { id: "HMW_047" });
+  assert.equal(res.isError, false);
+  assert.equal(fake.calls.length, 3);
+  assert.match(res.text, /\n {4}Token: HMW_T03 \| Beast \| Token Unit \| 3\/3 \| CREATURE\n {8}\(no rules text\)$/);
+});
+
 test("get_card by id", async (t) => {
   const fake = fakeUpstream(t, {
     [`${API}/cards/sor/10`]: fixture("swudb/card-sor-010.json"),
@@ -98,9 +152,14 @@ test("get_card keeps the cost on a labelled epic action (LAW_013)", async (t) =>
   const fake = fakeUpstream(t, {
     [`${API}/cards/law/13`]: fixture("swudb/card-law-013.json"),
     [`${API}/cards/search?q=name%3A%22Chewbacca%22&order=setnumber`]: fixture("swudb/search-chewbacca.json"),
+    [`${API}/cards/search?q=type%3Atoken+name%3A%22Credit%22&order=setnumber`]: fixture("swudb/search-token-credit.json"),
   });
   const res = await callTool(fake.upstream, "get_card", { id: "LAW_013" });
   assert.equal(res.isError, false);
+  assert.match(
+    res.text,
+    /\n {4}Token: LAW_T01 \| Credit \| Credit Token \| SUPPLY\n {8}While paying resources, you may defeat this token\. If you do, pay 1 less\.$/,
+  );
   assert.match(res.text, /\n {4}Epic Action \[C=4\]: Deploy this leader\.\n/);
   assert.doesNotMatch(res.text, /Epic Action: Epic Action/);
 });
