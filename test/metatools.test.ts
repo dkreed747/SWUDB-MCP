@@ -102,7 +102,7 @@ test("get_meta passes filters upstream with normalised format, aspects and windo
   });
   assert.equal(res.isError, false, res.text);
   assert.deepEqual(fake.calls, [BOUNDS, url, `${META_API}/api/tierlist?mode=kyberscore&${PREV}`]);
-  assert.match(res.text, /Filters: placement top8 \(deck counts and records cover only those decks\); leaders with Command \+ Heroism; Vigilance bases; name contains "Tarfful"\./);
+  assert.match(res.text, /Filters: placement top8 \(deck counts and shares cover only those decks; WR and matches are SWU Meta Stats' figures for all of the archetype's decks\); leaders with Command \+ Heroism; Vigilance bases; name contains "Tarfful"\./);
   assert.match(res.text, /\nNo archetypes match\.\n/);
 });
 

@@ -197,13 +197,20 @@ export function defaultMinDecks(sort: MetaSort): number {
   return sort === "share" ? 1 : 5;
 }
 
-export function formatMetaRow(r: MetaRow, i: number, windowDecks: number, idMap: Map<string, CardIdResult>): string {
+export function formatMetaRow(
+  r: MetaRow,
+  i: number,
+  windowDecks: number,
+  idMap: Map<string, CardIdResult>,
+  placement = false,
+): string {
   const base = isBaseGroupLabel(r.baseName) ? r.baseName : withId(r.baseName, idMap);
   const parts = [
     `${i}. ${withId(r.leaderName, idMap)} / ${base}`,
     `${plural(r.decks, "deck")} (${windowDecks ? pct(r.decks / windowDecks) : "?"})`,
     `WR ${pct(r.winRate)} over ${plural(r.matches, "match", "matches")} (${r.wins}-${r.losses}-${r.draws})`,
-    `top 8: ${r.top8} (${pct(top8Rate(r))}), ${plural(r.firsts, "win")}`,
+    // With a placement filter every counted deck placed, so a top-8 rate would read 100%.
+    placement ? `top 8: ${r.top8}, ${plural(r.firsts, "win")}` : `top 8: ${r.top8} (${pct(top8Rate(r))}), ${plural(r.firsts, "win")}`,
   ];
   if (r.tier) parts.push(`tier ${r.tier}${r.trend ? ` ${r.trend}` : ""}`);
   return parts.join(" | ");
@@ -219,6 +226,8 @@ export interface MetaView {
   offset: number;
   limit: number;
   filters: string[];
+  /** A placement filter is on: deck counts cover only placing decks. */
+  placement?: boolean;
   /** Why tiers are missing, if they are. */
   tierNote?: string;
   idMap: Map<string, CardIdResult>;
@@ -255,7 +264,7 @@ export function formatMeta(v: MetaView): string {
     const hid = hidden ? `; ${plural(hidden, "archetype")} with fewer than ${v.minDecks} decks hidden (min_decks)` : "";
     out.push(`Showing ${v.offset + 1}-${v.offset + page.length} of ${kept.length} archetypes (leader / base)${hid}:`);
     page.forEach((r, i) => {
-      out.push(formatMetaRow(r, v.offset + i + 1, v.windowDecks, v.idMap));
+      out.push(formatMetaRow(r, v.offset + i + 1, v.windowDecks, v.idMap, v.placement));
     });
   }
   const note = v.windowDecks ? thinWindowNote(v.window, v.windowDecks) : null;
@@ -845,7 +854,9 @@ ${META_SOURCE}`,
           ...(isBaseGroupLabel(r.baseName) ? [] : [{ name: r.baseName, set: r.baseSet || null, type: "Base" }]),
         ]);
         const filters = [
-          placement ? `placement ${placement} (deck counts and records cover only those decks)` : "",
+          placement
+            ? `placement ${placement} (deck counts and shares cover only those decks; WR and matches are SWU Meta Stats' figures for all of the archetype's decks)`
+            : "",
           leaderAspects.length ? `leaders with ${leaderAspects.join(" + ")}` : "",
           baseAspects.length ? `${baseAspects[0]} bases` : "",
           search ? `name contains "${search}"` : "",
@@ -860,6 +871,7 @@ ${META_SOURCE}`,
             offset,
             limit,
             filters,
+            placement: !!placement,
             tierNote: tier.rows ? undefined : `Tiers are missing: ${tier.error}`,
             idMap: await ids(refs, up),
           }),
