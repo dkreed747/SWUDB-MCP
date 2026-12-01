@@ -239,20 +239,28 @@ function fits(c: Card, role: Role): boolean {
   return c.Type !== "Leader" && c.Type !== "Base" && !isToken(c);
 }
 
-/** A name compared loosely: any case, curly quotes, "Name | Subtitle" as "Name, Subtitle". */
+/**
+ * A name compared loosely: any case, curly quotes, runs of whitespace, and "Name | Subtitle",
+ * "Name,Subtitle" or "Name , Subtitle" as "Name, Subtitle". Every card name and subtitle on
+ * swu-db spells its own commas ", ", so this leaves them as they are and only evens out input.
+ */
 export function normName(s: string): string {
   return s
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')
-    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\s*[,|]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
 }
 
-/** The card name part of "Name", "Name, Subtitle" or "Name | Subtitle": what to search swu-db for. */
+/**
+ * The card name part of "Name", "Name, Subtitle" or "Name | Subtitle": what to search swu-db for.
+ * Spaced as normName spaces it, so "Han  Solo ,Worth the Risk" searches what "Han Solo, Worth the
+ * Risk" does.
+ */
 export function baseName(s: string): string {
-  return s.split("|")[0].split(",")[0].trim();
+  return s.split("|")[0].split(",")[0].replace(/\s+/g, " ").trim();
 }
 
 const candidate = (c: Card) => `${cardId(c)} ${fullName(c)} (${c.Type}${c.Cost && !isToken(c) && c.Type !== "Base" ? `, cost ${c.Cost}` : ""})`;

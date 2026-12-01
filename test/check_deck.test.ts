@@ -186,6 +186,34 @@ test("check_deck accepts names in deck_json too", async (t) => {
   assert.match(importJson(res.text), /"leader":\{"id":"HMW_010","count":1\},"base":\{"id":"HMW_024","count":1\}/);
 });
 
+test("check_deck accepts names with any spacing around the comma or pipe, a comma inside the name included", async (t) => {
+  const data = ["search-han-solo", "search-nevarro-city", "search-every-day"].flatMap((f) => JSON.parse(fixture(`swudb/${f}.json`).body).data);
+  const routes = () => ({ [NAMES]: json({ total_cards: data.length, data }), [OUT]: none, [SUSPENDED]: none });
+  const deck = (leader: string, base: string, event: string, sideEvent: string) => ({
+    name: "Spacing",
+    leader,
+    base,
+    deck: [{ id: event, count: 3 }],
+    sideboard: [{ name: sideEvent, count: 1 }],
+  });
+  const wellSpaced = fakeUpstream(t, routes());
+  const want = await callTool(wellSpaced.upstream, "check_deck", deck("Han Solo, Worth the Risk", "Nevarro City, Restored", "Every Day, More Lies", "Every Day, More Lies"));
+  assert.match(want.text, /\nLeader: SHD_013 \| Han Solo, Worth the Risk \|/);
+  assert.match(want.text, /\nBase: ASH_020 \| Nevarro City, Restored, Nevarro \|/);
+  assert.match(want.text, /\n3x LAW_204 \| Every Day, More Lies \|/);
+  for (const args of [
+    deck("Han Solo,Worth the Risk", "Nevarro City,Restored", "Every Day,More Lies", "Every Day ,More Lies"),
+    deck("Han Solo , Worth the Risk", "Nevarro City ,Restored|Nevarro", "Every  Day , More Lies", "Every Day,  More Lies"),
+    deck("Han  Solo |Worth the Risk", "Nevarro City,Restored | Nevarro", "Every Day,More Lies", "Every Day,More Lies"),
+  ]) {
+    const fake = fakeUpstream(t, routes());
+    const res = await callTool(fake.upstream, "check_deck", args);
+    assert.equal(res.text, want.text, args.leader);
+    // The same searches as the well-spaced spelling (in the same letter case): no extra request, no other term.
+    assert.deepEqual(fake.calls, wellSpaced.calls, args.leader);
+  }
+});
+
 test("check_deck reports main deck and sideboard prices separately, with a total", async (t) => {
   const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
   assert.match(

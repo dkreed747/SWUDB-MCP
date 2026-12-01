@@ -160,6 +160,36 @@ test("get_card by a name that itself holds a comma, with or without its subtitle
   assert.deepEqual(await ids("Every Day, more lies"), ["LAW_204"]);
 });
 
+test("get_card by name with any spacing around the comma or pipe, a comma inside the name included", async (t) => {
+  const NEVARRO = `${API}/cards/search?q=name%3A%22Nevarro+City%22&order=setnumber`;
+  const EVERY_DAY = `${API}/cards/search?q=name%3A%22Every+Day%22&order=setnumber`;
+  const fake = fakeUpstream(t, {
+    [HAN]: fixture("swudb/search-han-solo.json"),
+    [NEVARRO]: fixture("swudb/search-nevarro-city.json"),
+    [EVERY_DAY]: fixture("swudb/search-every-day.json"),
+  });
+  const cases: [string, string, string][] = [
+    ["Han Solo,Worth the Risk", "SHD_013", HAN],
+    ["Han Solo ,Worth the Risk", "SHD_013", HAN],
+    ["Han Solo , Worth the Risk", "SHD_013", HAN],
+    ["Han  Solo,   Worth  the Risk", "SHD_013", HAN],
+    ["Han Solo |Worth the Risk", "SHD_013", HAN],
+    ["Every Day,More Lies", "LAW_204", EVERY_DAY],
+    ["Every Day ,  more lies", "LAW_204", EVERY_DAY],
+    ["Nevarro City,Restored", "ASH_020", NEVARRO],
+    ["Nevarro City ,Restored|Nevarro", "ASH_020", NEVARRO],
+    ["Nevarro City,Nevarro", "SHD_022", NEVARRO],
+  ];
+  for (const [name, id, url] of cases) {
+    const res = await callTool(fake.upstream, "get_card", { name });
+    assert.equal(res.isError, false, name);
+    assert.deepEqual(firstLines(res.text).map((l) => l.split(" | ")[0]), [id], name);
+    // The same one search as the well-spaced spelling makes.
+    assert.equal(fake.calls.at(-1), url, name);
+  }
+  assert.deepEqual(fake.calls, cases.map((c) => c[2]));
+});
+
 test("search_cards shows the Beast token once, with its stats and no price", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-beast.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: "name:beast" });

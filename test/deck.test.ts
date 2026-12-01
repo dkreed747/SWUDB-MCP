@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analyzeDeck, aspectPenalty, baseName, cardId, flagNotLegal, formatCard, normName, pickByName, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  analyzeDeck, aspectPenalty, baseName, cardId, flagNotLegal, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
   tokenNames, type Card,
 } from "../src/deck.ts";
 
@@ -242,6 +242,39 @@ test("names match in any case and form; reprints are one card; different cards a
   assert.equal(id(pickByName("Leia Organa, Alliance General", "deck", found)), "SOR_009");
   assert.equal(normName("Don’t  Be | Afraid"), "don't be, afraid");
   assert.equal(baseName("Sundari | Mandalore"), "Sundari");
+});
+
+test("names match whatever the spacing around their comma or pipe, a comma inside the name included", () => {
+  for (const raw of ["Han Solo,Worth the Risk", "Han Solo ,Worth the Risk", "Han Solo , Worth the Risk", "Han Solo,  Worth the Risk", "Han Solo|Worth the Risk", "Han Solo |Worth the Risk", " Han  Solo\t|\tWorth the Risk "])
+    assert.equal(normName(raw), "han solo, worth the risk", raw);
+  assert.equal(normName("Every Day,More Lies"), "every day, more lies");
+  assert.equal(normName("Nevarro City,Restored|Nevarro"), "nevarro city, restored, nevarro");
+  // The search term is the same as for the well-spaced spelling.
+  for (const raw of ["Han Solo,Worth the Risk", "Han Solo ,Worth the Risk", "Han Solo |Worth the Risk", " Han  Solo\t, Worth the Risk"]) assert.equal(baseName(raw), "Han Solo");
+  assert.equal(baseName("Every Day,More Lies"), "Every Day");
+
+  const han = card("SHD", "013", "Han Solo", "Leader", ["Aggression", "Heroism"], { Subtitle: "Worth the Risk" });
+  const found = [
+    card("JTL", "017", "Han Solo", "Leader", ["Aggression", "Heroism"], { Subtitle: "Never Tell Me the Odds" }),
+    han,
+    card("LAW", "204", "Every Day, More Lies", "Event", ["Cunning"]),
+    card("ASH", "020", "Nevarro City, Restored", "Base", ["Command"], { Subtitle: "Nevarro" }),
+    card("SHD", "022", "Nevarro City", "Base", ["Command"], { Subtitle: "Nevarro" }),
+  ];
+  const id = (r: ReturnType<typeof pickByName>) => ("card" in r ? cardId(r.card) : r.problem);
+  for (const raw of ["Han Solo,Worth the Risk", "han solo ,worth the risk", "Han Solo , Worth the Risk", "Han Solo |Worth the Risk"])
+    assert.equal(id(pickByName(raw, "leader", found)), "SHD_013", raw);
+  for (const raw of ["Every Day,More Lies", "every day , more lies", "Every Day, More Lies"]) assert.equal(id(pickByName(raw, "deck", found)), "LAW_204", raw);
+  for (const raw of ["Nevarro City,Restored", "Nevarro City ,Restored,Nevarro", "Nevarro City,Restored|Nevarro"]) assert.equal(id(pickByName(raw, "base", found)), "ASH_020", raw);
+  assert.equal(id(pickByName("Nevarro City,Nevarro", "base", found)), "SHD_022");
+  const sub = (raw: string) => {
+    const r = pickBySubtitle(raw, found);
+    return "cards" in r ? r.cards.map(cardId) : r.problem;
+  };
+  assert.deepEqual(sub("Han Solo,Worth the Risk"), ["SHD_013"]);
+  assert.deepEqual(sub("Every Day,More Lies"), ["LAW_204"]);
+  assert.deepEqual(sub("Nevarro City,Restored"), ["ASH_020"]);
+  assert.equal(sub("Han Solo,No Such Subtitle").split(".")[0], 'No Han Solo has the subtitle "No Such Subtitle"');
 });
 
 test("a card given by name switches to its legal reprint; one given by id keeps its printing", () => {
