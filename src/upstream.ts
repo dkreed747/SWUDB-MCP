@@ -20,6 +20,8 @@ export const UA = "swu-mcp/1.0 (personal deck-building connector)";
 /** Upstream answered with a non-2xx status or an unreadable body. */
 export class ApiError extends Error {
   status: number;
+  /** The Retry-After header of the response, when upstream sent one (e.g. with a 429). */
+  retryAfter?: string;
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
@@ -32,11 +34,12 @@ export class TimeoutError extends Error {}
 /**
  * GET JSON with caching where a cache is given.
  * `name` prefixes error messages (e.g. "swu-db 404: ..."); `host` names the site in timeout messages.
+ * `timeoutMs` sets this call's timeout when the Upstream does not set one (tests set one to stay fast).
  */
 export async function getJson(
   url: string,
   up: Upstream,
-  opts: { name: string; host: string; ttl: number },
+  opts: { name: string; host: string; ttl: number; timeoutMs?: number },
 ): Promise<any> {
   const key = new Request(url);
   let cache = up.cache;
@@ -46,7 +49,7 @@ export async function getJson(
   } catch {
     cache = undefined;
   }
-  const ms = up.timeoutMs ?? TIMEOUT_MS;
+  const ms = up.timeoutMs ?? opts.timeoutMs ?? TIMEOUT_MS;
   const signal = AbortSignal.timeout(ms);
   let res: Response;
   let body: string;
@@ -60,7 +63,11 @@ export async function getJson(
       );
     throw e;
   }
-  if (!res.ok) throw new ApiError(res.status, `${opts.name} ${res.status}: ${body.slice(0, 200)}`);
+  if (!res.ok) {
+    const err = new ApiError(res.status, `${opts.name} ${res.status}: ${body.slice(0, 200)}`);
+    err.retryAfter = res.headers.get("Retry-After") ?? undefined;
+    throw err;
+  }
   let json: any;
   try {
     json = JSON.parse(body);
