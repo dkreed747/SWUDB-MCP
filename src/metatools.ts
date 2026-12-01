@@ -20,10 +20,12 @@ import {
 } from "./metacards.ts";
 import {
   archetypePath,
+  baseGroupLabel,
   isBaseGroupLabel,
   MetaInputError,
   type MetaWindow,
   metaGet,
+  parseBaseGroup,
   parseFormat,
   resolveWindow,
   thinWindowNote,
@@ -581,6 +583,76 @@ export function formatArchetype(v: ArchetypeView): string {
   return out.join("\n");
 }
 
+// ---- search_decklists ------------------------------------------------------------------------
+
+/** One deck entry in check_deck's argument shape: an id when it resolved, else the Meta Stats name. */
+export type DeckEntry = { id: string; count: number } | { name: string; count: number };
+
+/** check_deck's direct arguments for one list. */
+export interface CheckDeckArgs {
+  leader: string;
+  base: string;
+  deck: DeckEntry[];
+  sideboard?: DeckEntry[];
+  format?: "eternal";
+}
+
+/** A tournament list as check_deck arguments, using ids wherever they resolved. Pure. */
+export function checkDeckArgs(list: any, idMap: Map<string, CardIdResult>, format: string): CheckDeckArgs {
+  const cards: any[] = Array.isArray(list?.cards) ? list.cards : [];
+  const ref = (name: string) => idMap.get(name)?.id ?? name;
+  const section = (s: string): DeckEntry[] => {
+    const counts = new Map<string, number>();
+    for (const c of cards) if (c?.section === s && c.cardName) counts.set(c.cardName, (counts.get(c.cardName) ?? 0) + num(c.count));
+    return [...counts].map(([name, count]) => {
+      const id = idMap.get(name)?.id;
+      return id ? { id, count } : { name, count };
+    });
+  };
+  const leader = cards.find((c) => c?.section === "Leader")?.cardName ?? list?.leaderCard?.name ?? list?.leaderName;
+  const base = cards.find((c) => c?.section === "Base")?.cardName ?? list?.baseCard?.name ?? list?.baseName;
+  const out: CheckDeckArgs = { leader: ref(String(leader)), base: ref(String(base)), deck: section("MainDeck") };
+  const side = section("Sideboard");
+  if (side.length) out.sideboard = side;
+  if (format === "Eternal") out.format = "eternal";
+  return out;
+}
+
+const cardCount = (list: any, s: string) =>
+  (Array.isArray(list?.cards) ? list.cards : []).filter((c: any) => c?.section === s).reduce((n: number, c: any) => n + num(c.count), 0);
+
+/** Names a page of lists needs ids for: leader and base always, every card when full. */
+export function decklistRefs(lists: any[], full: boolean): NameRef[] {
+  const refs: NameRef[] = [];
+  for (const l of lists) {
+    if (l?.leaderCard?.name) refs.push({ name: String(l.leaderCard.name), set: l.leaderCard.set ?? null, type: "Leader" });
+    if (l?.baseCard?.name) refs.push({ name: String(l.baseCard.name), set: l.baseCard.set ?? null, type: "Base" });
+    if (full)
+      for (const c of Array.isArray(l?.cards) ? l.cards : [])
+        if (c?.cardName && c.section !== "Leader" && c.section !== "Base")
+          refs.push({ name: String(c.cardName), type: c.card?.type ?? null });
+  }
+  return refs;
+}
+
+/** One summary line for a list. */
+export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResult>): string {
+  const date = String(l?.tournament?.startDate ?? "").slice(0, 10) || "date unknown";
+  const group = l?.baseCard?.baseGroup ? baseGroupLabel(String(l.baseCard.baseGroup), l.baseCard.aspect) : null;
+  const base = `${withId(String(l?.baseCard?.name ?? l?.baseName), idMap)}${group ? ` [${group}]` : ""}`;
+  const side = cardCount(l, "Sideboard");
+  return [
+    `${i}. ${date} #${l?.standing ?? "?"}`,
+    `${l?.matchRecord ?? "?"} matches (games ${l?.gameRecord ?? "?"})`,
+    String(l?.player?.name ?? "unknown player").trim(),
+    `${withId(String(l?.leaderCard?.name ?? l?.leaderName), idMap)} / ${base}`,
+    `${cardCount(l, "MainDeck")} main${side ? ` + ${side} sideboard` : ""}`,
+    `${String(l?.tournament?.name ?? "unknown tournament").trim()} (tournament_id ${l?.tournamentId})`,
+  ].join(" | ");
+}
+
+const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
+
 // ---- Registration ----------------------------------------------------------------------------
 
 const PLACEMENT_DESC =
@@ -730,4 +802,125 @@ ${META_SOURCE}`,
       }
     },
   );
+
+  server.registerTool(
+    "search_decklists",
+    {
+      description: `Find complete tournament decklists (from Melee.gg events) by leader, base, aspects, placement, tournament, player and date; newest tournaments first. Each result is one line: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and its tournament_id. With full: true each list is followed by "check_deck: {...}", a JSON object that is exactly check_deck's arguments (leader, base, deck, sideboard as {id, count}, or {name, count} where no card id was found): pass it to check_deck unchanged to validate and analyze that list, or edit it into your own deck.
+Use it to see real lists after get_meta / get_archetype show what is played; get_archetype's "Best finishes" give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (default 10 per page), then ask for full lists of the ones you want (full: true, default 3 per page; narrow with tournament_id, player or offset/limit).
+leader: card id or name. base: card id, base name, or group label ("Vigilance 30 HP"); a base card filters that exact base, a group is filtered here from the lists of that aspect (pages can then be short). leader_aspect / base_aspect: one aspect each (SWU Meta Stats treats several as "any of", so give a leader for an exact pairing; get_meta with leader_aspect "Command,Heroism" lists such leaders).
+${META_SOURCE}`,
+      inputSchema: z.object({
+        leader: z.string().optional().describe('Leader card id ("HMW_010") or name'),
+        base: z.string().optional().describe('Base card id, base name, or group label ("Vigilance 30 HP")'),
+        leader_aspect: z.string().optional().describe('Only leaders with this aspect, e.g. "Command". One aspect.'),
+        base_aspect: z.string().optional().describe('Only bases of this aspect, e.g. "Vigilance". Not together with base.'),
+        placement: z
+          .enum(SEARCH_PLACEMENTS)
+          .optional()
+          .describe('"all" (default), "top8" (made a top 8) or "winners" (won the tournament).'),
+        tournament_id: z.number().int().optional().describe("Only this tournament (ids appear in results and in get_archetype)."),
+        player: z.string().optional().describe("Part of a player's name."),
+        ...windowFields,
+        full: z
+          .boolean()
+          .optional()
+          .describe("Add each list's cards as check_deck arguments. Default false (one summary line per list)."),
+        limit: z.number().int().min(1).max(20).optional().describe("Lists per page: default 10, or 3 with full; max 20."),
+        offset: z.number().int().min(0).optional().describe("Lists to skip, for the next page."),
+      }),
+    },
+    async (args) => {
+      try {
+        const leaderAspect = parseAspects(args.leader_aspect, "leader_aspect", 1);
+        const baseAspect = parseAspects(args.base_aspect, "base_aspect", 1);
+        if (args.base?.trim() && baseAspect.length) throw new MetaInputError("Give base or base_aspect, not both.");
+        const [w, leader, base] = await Promise.all([
+          metaWindow(args, up, opts),
+          args.leader?.trim() ? resolveLeader(args.leader, up) : Promise.resolve(null),
+          args.base?.trim() ? resolveBase(args.base, up) : Promise.resolve(null),
+        ]);
+        const full = args.full ?? false;
+        const limit = args.limit ?? (full ? 3 : 10);
+        const offset = args.offset ?? 0;
+        // Upstream filters exact base cards by name but not base groups: a group is fetched as
+        // its aspect and narrowed here by the lists' own base group.
+        const group = base?.kind === "group" ? parseBaseGroup(base.group) : null;
+        const player = args.player?.trim() || undefined;
+        const json = await metaGet(
+          "/api/decklists",
+          {
+            format: w.format,
+            ...w.params,
+            leaderName: leader?.name,
+            baseName: base && !group ? base.name : undefined,
+            leaderAspects: leaderAspect[0],
+            baseAspects: group ? group.aspect : baseAspect[0],
+            placement: args.placement && args.placement !== "all" ? args.placement : undefined,
+            tournamentId: args.tournament_id,
+            search: player,
+            skip: offset || undefined,
+            take: limit,
+          },
+          up,
+          { timeoutMs: SLOW_MS },
+        );
+        if (!Array.isArray(json?.decklists))
+          throw new Error("SWU Meta Stats returned decklists in an unexpected shape. Try again later.");
+        const fetched: any[] = json.decklists;
+        const total = num(json.totalCount);
+        const lists = group
+          ? fetched.filter((l) => l?.baseCard?.baseGroup === group.code && l?.baseCard?.aspect === group.aspect)
+          : fetched;
+        const idMap = await ids(decklistRefs(lists, full), up);
+
+        const filters = [
+          leader ? `leader ${leader.name}${leader.id ? ` (${leader.id})` : ""}` : "",
+          base ? (group ? `base group "${group.label}"` : `base ${base.name}${base.id ? ` (${base.id})` : ""}`) : "",
+          leaderAspect.length ? `leaders with ${leaderAspect[0]}` : "",
+          baseAspect.length ? `${baseAspect[0]} bases` : "",
+          args.placement && args.placement !== "all" ? `placement ${args.placement}` : "",
+          args.tournament_id !== undefined ? `tournament_id ${args.tournament_id}` : "",
+          player ? `player name contains "${player}"` : "",
+        ].filter(Boolean);
+        const out = [`Decklists: ${w.description}`];
+        if (filters.length) out.push(`Filters: ${filters.join("; ")}.`);
+        const end = offset + fetched.length;
+        if (!fetched.length) {
+          out.push(total && offset >= total ? `${plural(total, "list")} match; offset ${offset} is past the end.` : "No lists match.");
+          if (!total && w.current && w.previous)
+            out.push(`The current window started ${w.startDate} (${plural(w.days, "day")} ago); try window "previous" ("${w.previous.label}").`);
+        } else if (group) {
+          out.push(
+            `SWU Meta Stats cannot filter by base group, so lists ${offset + 1}-${end} of the ${total} with ${group.aspect} bases were fetched and ${lists.length} of them ${lists.length === 1 ? "is" : "are"} in "${group.label}"${end < total ? `; next page: offset ${end}` : ""}. Newest tournaments first.`,
+          );
+        } else {
+          out.push(
+            `${plural(total, "list")} match; showing ${offset + 1}-${end}, newest tournaments first${end < total ? `; next page: offset ${end}` : ""}.`,
+          );
+        }
+        for (const l of lists) {
+          out.push(formatListLine(l, offset + fetched.indexOf(l) + 1, idMap));
+          if (full) out.push(`check_deck: ${JSON.stringify(checkDeckArgs(l, idMap, w.format))}`);
+        }
+        if (lists.length) {
+          if (full) {
+            const named = lists.some((l) => {
+              const a = checkDeckArgs(l, idMap, w.format);
+              return [...a.deck, ...(a.sideboard ?? [])].some((e) => "name" in e) || !parseIdLike(a.leader) || !parseIdLike(a.base);
+            });
+            out.push(
+              `Pass a check_deck object as check_deck's arguments unchanged.${named ? " Entries with name instead of id are cards whose id could not be looked up; check_deck accepts names." : ""}`,
+            );
+          } else out.push("full: true (with tournament_id, player or offset/limit to pick lists) adds each list's cards as check_deck arguments.");
+        }
+        return text(out.join("\n"));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
 }
+
+/** True for something shaped like a card id ("HMW_010"). */
+const parseIdLike = (s: string) => /^[A-Z][A-Z0-9]*_T?\d+$/.test(s);

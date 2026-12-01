@@ -307,5 +307,82 @@
         "leader"
       ]
     }
+  },
+  {
+    "name": "search_decklists",
+    "description": "Find complete tournament decklists (from Melee.gg events) by leader, base, aspects, placement, tournament, player and date; newest tournaments first. Each result is one line: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and its tournament_id. With full: true each list is followed by \"check_deck: {...}\", a JSON object that is exactly check_deck's arguments (leader, base, deck, sideboard as {id, count}, or {name, count} where no card id was found): pass it to check_deck unchanged to validate and analyze that list, or edit it into your own deck.\nUse it to see real lists after get_meta / get_archetype show what is played; get_archetype's \"Best finishes\" give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (default 10 per page), then ask for full lists of the ones you want (full: true, default 3 per page; narrow with tournament_id, player or offset/limit).\nleader: card id or name. base: card id, base name, or group label (\"Vigilance 30 HP\"); a base card filters that exact base, a group is filtered here from the lists of that aspect (pages can then be short). leader_aspect / base_aspect: one aspect each (SWU Meta Stats treats several as \"any of\", so give a leader for an exact pairing; get_meta with leader_aspect \"Command,Heroism\" lists such leaders).\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "description": "Leader card id (\"HMW_010\") or name",
+          "type": "string"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\")",
+          "type": "string"
+        },
+        "leader_aspect": {
+          "description": "Only leaders with this aspect, e.g. \"Command\". One aspect.",
+          "type": "string"
+        },
+        "base_aspect": {
+          "description": "Only bases of this aspect, e.g. \"Vigilance\". Not together with base.",
+          "type": "string"
+        },
+        "placement": {
+          "description": "\"all\" (default), \"top8\" (made a top 8) or \"winners\" (won the tournament).",
+          "type": "string",
+          "enum": [
+            "all",
+            "top8",
+            "winners"
+          ]
+        },
+        "tournament_id": {
+          "description": "Only this tournament (ids appear in results and in get_archetype).",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "player": {
+          "description": "Part of a player's name.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "full": {
+          "description": "Add each list's cards as check_deck arguments. Default false (one summary line per list).",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Lists per page: default 10, or 3 with full; max 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "offset": {
+          "description": "Lists to skip, for the next page.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
   }
 ]

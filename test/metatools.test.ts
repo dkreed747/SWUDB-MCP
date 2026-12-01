@@ -283,13 +283,120 @@ test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
   assert.match(rt.text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/archetypes\/Tarfful%20%7C%20Fighting%20From%20the%20Shadowlands\/Vigilance%2030%20HP\)/);
 });
 
+// ---- search_decklists ------------------------------------------------------------------------
+
+const DL = `${META_API}/api/decklists?${PREV}`;
+const TARF_Q = "leaderName=Tarfful+%7C+Fighting+From+the+Shadowlands";
+
+test("search_decklists default: summaries for a leader id, newest first, with ids", async (t) => {
+  const url = `${DL}&${TARF_Q}&take=10`;
+  const fake = fakeUpstream(t, archRoutes({ [url]: fixture("swumetastats/meta-decklists-tarfful-prev.json") }));
+  const res = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls.slice(0, 4), [BOUNDS, LEADERS, `${API}/cards/hmw/10`, url]);
+  assert.equal(fake.calls.length, 5); // one name search for the leader and base ids
+  assert.match(res.text, /\n19 lists match; showing 1-2, newest tournaments first; next page: offset 2\.\n/);
+  assert.match(
+    res.text,
+    /\n1\. 2026-11-22 #14 \| 0-4-0 matches \(games 1-8-0\) \| [^|]+ \| Tarfful \| Fighting From the Shadowlands \(HMW_010\) \/ Kachirho \(HMW_021\) \[Vigilance 30 HP\] \| 50 main \+ 10 sideboard \| Beskar Forge Gaming Homeworlds Planetary Qualifier \(tournament_id 50710\)\n/,
+  );
+  assert.doesNotMatch(res.text, /check_deck:/);
+  assertGolden("search_decklists.txt", res.text);
+});
+
+test("search_decklists full: one check_deck argument object per list, ids where they resolve", async (t) => {
+  const url = `${DL}&${TARF_Q}&baseName=Kachirho&take=3`;
+  const fake = fakeUpstream(t, archRoutes({ [url]: fixture("swumetastats/meta-decklists-tarfful-prev.json") }));
+  const res = await call(fake.upstream, "search_decklists", { leader: "tarfful", base: "kachirho", window: "previous", full: true });
+  assert.equal(res.isError, false, res.text);
+  assert.ok(fake.calls.includes(url));
+  const objs = lines(res.text, /^check_deck: /).map((l) => JSON.parse(l.slice("check_deck: ".length)));
+  assert.equal(objs.length, 2);
+  const [first] = objs;
+  assert.deepEqual(Object.keys(first), ["leader", "base", "deck", "sideboard"]);
+  assert.equal(first.leader, "HMW_010");
+  assert.equal(first.base, "HMW_021");
+  assert.equal(first.deck.reduce((n: number, e: any) => n + e.count, 0), 50);
+  assert.equal(first.sideboard.reduce((n: number, e: any) => n + e.count, 0), 10);
+  for (const e of [...first.deck, ...first.sideboard]) {
+    assert.deepEqual(Object.keys(e), ["id", "count"]);
+    assert.match(e.id, /^[A-Z0-9]+_\d{3}$/);
+  }
+  assert.match(res.text, /\nPass a check_deck object as check_deck's arguments unchanged\.$/);
+  // The object's keys are check_deck's parameters, with entries it accepts.
+  const check = (await listTools(fakeUpstream(t, {}).upstream)).find((x) => x.name === "check_deck");
+  for (const k of ["leader", "base", "deck", "sideboard", "format"]) assert.ok(k in check.inputSchema.properties, k);
+  assert.deepEqual(Object.keys(check.inputSchema.properties.deck.items.properties).sort(), ["count", "id", "name"]);
+});
+
+test("checkDeckArgs falls back to names and marks Eternal", async () => {
+  const { checkDeckArgs } = await import("../src/metatools.ts");
+  const list = JSON.parse(fixture("swumetastats/meta-decklists-tarfful-prev.json").body as string).decklists[0];
+  const args = checkDeckArgs(list, new Map([["Bestial Bond", { id: "HMW_038" }]]), "Eternal");
+  assert.equal(args.leader, "Tarfful | Fighting From the Shadowlands");
+  assert.equal(args.base, "Kachirho");
+  assert.deepEqual(args.deck.find((e) => "id" in e), { id: "HMW_038", count: 3 });
+  assert.ok(args.deck.some((e) => "name" in e && e.name === "Latts Razzi | Deadly Whipmaster"));
+  assert.equal(args.format, "eternal");
+});
+
+test("search_decklists narrows a base group from its aspect, keeping upstream positions", async (t) => {
+  const url = `${DL}&leaderAspects=Command&baseAspects=Vigilance&take=10`;
+  const fake = fakeUpstream(t, archRoutes({ [url]: fixture("swumetastats/meta-decklists-command-vigilance-prev.json") }));
+  const res = await call(fake.upstream, "search_decklists", { leader_aspect: "command", base: "Vigilance 30 HP", window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.ok(fake.calls.includes(url));
+  assert.match(res.text, /\nFilters: base group "Vigilance 30 HP"; leaders with Command\.\n/);
+  assert.match(res.text, /\nSWU Meta Stats cannot filter by base group, so lists 1-3 of the 3 with Vigilance bases were fetched and 1 of them is in "Vigilance 30 HP"\. Newest tournaments first\.\n1\. /);
+  assert.equal(lines(res.text, /^\d+\. /).length, 1);
+  assert.match(res.text, /Great Grass Plains \([A-Z0-9]+_\d+\) \[Vigilance 30 HP\]/);
+});
+
+test("search_decklists passes placement, tournament, player and paging upstream", async (t) => {
+  const url = `${DL}&baseAspects=Vigilance&placement=top8&tournamentId=50710&search=Havers&skip=5&take=2`;
+  const fake = fakeUpstream(t, routes({ [url]: json({ decklists: [], totalCount: 0 }) }));
+  const res = await call(fake.upstream, "search_decklists", {
+    window: "previous",
+    base_aspect: "Vigilance",
+    placement: "top8",
+    tournament_id: 50710,
+    player: "Havers",
+    offset: 5,
+    limit: 2,
+  });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls, [BOUNDS, url]);
+  assert.match(res.text, /\nNo lists match\.$/);
+});
+
+test("search_decklists with nothing in a young current window suggests the previous one", async (t) => {
+  const fake = fakeUpstream(t, routes({ [`${META_API}/api/decklists?${CUR}&placement=winners&take=10`]: json({ decklists: [], totalCount: 0 }) }));
+  const res = await call(fake.upstream, "search_decklists", { placement: "winners" });
+  assert.match(res.text, /\nNo lists match\.\nThe current window started 2026-11-27 \(5 days ago\); try window "previous" \("HMW \(Post Suspension\)"\)\.$/);
+});
+
+test("search_decklists errors: aspects, base twice, unknown leader, 429, timeout", async (t) => {
+  const none = fakeUpstream(t, {});
+  const two = await call(none.upstream, "search_decklists", { leader_aspect: "Command,Heroism" });
+  assert.equal(two.text, "Error: leader_aspect takes at most one aspect; got Command, Heroism.");
+  const both = await call(none.upstream, "search_decklists", { base: "Kachirho", base_aspect: "Vigilance" });
+  assert.equal(both.text, "Error: Give base or base_aspect, not both.");
+  const unknown = await call(fakeUpstream(t, archRoutes()).upstream, "search_decklists", { leader: "Nobody At All" });
+  assert.match(unknown.text, /^Error: No leader matches "Nobody At All"/);
+  clearMetaMemo();
+  const limited = fakeUpstream(t, routes({ [`${META_API}/api/decklists*`]: { status: 429, body: "slow down" } }));
+  assert.match((await call(limited.upstream, "search_decklists", {})).text, /^Error: SWU Meta Stats is rate limiting requests \(HTTP 429\)/);
+  const slow = fakeUpstream(t, routes({ [`${META_API}/api/decklists*`]: hang() }), { timeoutMs: 20 });
+  assert.match((await call(slow.upstream, "search_decklists", {})).text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/decklists\)/);
+});
+
 // ---- Registration in createServer ------------------------------------------------------------
 
 test("the meta tools are registered by createServer", async (t) => {
   const names = (await listTools(fakeUpstream(t, {}).upstream)).map((x) => x.name);
-  for (const n of ["get_meta", "get_archetype"]) assert.ok(names.includes(n), n);
+  for (const n of ["get_meta", "get_archetype", "search_decklists"]) assert.ok(names.includes(n), n);
   for (const x of await listTools(fakeUpstream(t, {}).upstream))
-    if (x.name.startsWith("get_meta") || x.name === "get_archetype")
+    if (["get_meta", "get_archetype", "search_decklists"].includes(x.name))
       assert.match(x.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
   const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
   assert.match(res.text, /^Error: Unknown format "standard"/);
