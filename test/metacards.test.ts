@@ -228,3 +228,29 @@ test("resolveBase handles group labels, named bases, plain bases by name or id, 
     message: "HMW_010 is Tarfful, Fighting From the Shadowlands, a Leader, not a base.",
   });
 });
+
+test("names match against an indexed pool: front and full names, each printing once", async (t) => {
+  const card = (set: string, number: string, Name: string, Subtitle: string, Type = "Unit") => ({ Set: set, Number: number, Name, Subtitle, Type });
+  const pool = [
+    // Filler that shares no name key, as in a batched search for many names.
+    ...Array.from({ length: 300 }, (_, i) => card("SOR", String(100 + i), `Filler ${i}`, "Nobody")),
+    card("HMW", "004", "Grand Moff Tarkin // The Death Star", "Tyrant of the Outer Rim // Icon of Tyranny", "Leader"),
+    card("SOR", "010", "Grand Moff Tarkin", "Oversector Governor", "Leader"),
+    card("SOR", "095", "Battlefield Marine", ""),
+    card("IC27", "095", "Battlefield Marine", ""),
+  ];
+  const fake = fakeUpstream(t, {
+    [NAMES]: json({ total_cards: pool.length, data: pool }),
+    [BOUNDS]: fixture("swumetastats/boundaries-premier.json"),
+  });
+  const ids = await resolveCardIds(
+    ["Grand Moff Tarkin | Tyrant of the Outer Rim", "Grand Moff Tarkin | Oversector Governor", "Battlefield Marine", "Filler 7 | Nobody"],
+    fake.upstream,
+  );
+  assert.deepEqual(Object.fromEntries([...ids].map(([k, v]) => [k, v.id])), {
+    "Grand Moff Tarkin | Tyrant of the Outer Rim": "HMW_004",
+    "Grand Moff Tarkin | Oversector Governor": "SOR_010",
+    "Battlefield Marine": "IC27_095", // reprint: the newest tournament set
+    "Filler 7 | Nobody": "SOR_107",
+  });
+});

@@ -269,6 +269,15 @@ export async function resolveCardIds(
     order ??= setOrder(up);
     return order;
   };
+  // Index the pool by name once: matching each name against the whole pool computed name keys
+  // for every card again and again (about 10 ms of CPU for the ~190 names of 20 decklists).
+  const byName = new Map<string, Card[]>();
+  for (const c of pool)
+    for (const k of new Set([nameKey(front(c.Name)), nameKey(c.Name)])) {
+      const list = byName.get(k);
+      if (list) list.push(c);
+      else byName.set(k, [c]);
+    }
   const left: NameRef[] = [];
   for (const ref of pending) {
     const term = termOf.get(ref);
@@ -276,7 +285,7 @@ export async function resolveCardIds(
       out.set(ref.name, { id: null, reason: term ? "not looked up: too many names in one call" : "no searchable name" });
       continue;
     }
-    const cands = matchPrintings(ref, pool);
+    const cands = matchPrintings(ref, byName.get(nameKey(splitDisplayName(ref.name).name)) ?? []);
     if (!cands.length) {
       left.push(ref);
       continue;
@@ -288,12 +297,12 @@ export async function resolveCardIds(
   }
 
   // 2. Meta Stats card search for names swu-db spells differently (it has set and number).
-  const byName = new Map<string, NameRef[]>();
+  const leftByName = new Map<string, NameRef[]>();
   for (const ref of left) {
     const n = splitDisplayName(ref.name).name;
-    byName.set(n, [...(byName.get(n) ?? []), ref]);
+    leftByName.set(n, [...(leftByName.get(n) ?? []), ref]);
   }
-  const fallbackNames = [...byName.keys()].slice(0, maxFallbacks);
+  const fallbackNames = [...leftByName.keys()].slice(0, maxFallbacks);
   await Promise.all(
     fallbackNames.map(async (n) => {
       let rows: any[];
@@ -304,7 +313,7 @@ export async function resolveCardIds(
         failed.set(n, message(e));
         return;
       }
-      for (const ref of byName.get(n) ?? []) {
+      for (const ref of leftByName.get(n) ?? []) {
         const k = nameKey(ref.name);
         const row = rows.find(
           (r) => typeof r?.name === "string" && nameKey(r.name) === k && r.set && r.number && !/token/i.test(String(r.type)),
