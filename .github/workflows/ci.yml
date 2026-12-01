@@ -85,8 +85,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The logs of this public repository must not show where the Worker lives.
+      # `wrangler deploy` prints the workers.dev URL; quiet stops the action
+      # echoing Wrangler's output (and its error text: on failure, run
+      # `npx wrangler deploy` locally to see why). The action still records the
+      # URL in its deployment-url and command-output outputs: never print those.
+      # No gitHubToken, so no GitHub deployment record or job summary carries it.
       - uses: cloudflare/wrangler-action@v4
+        env:
+          # Referencing the secret makes the runner mask the subdomain in this
+          # job's logs should it appear anyway. Unset, it masks nothing.
+          WORKERS_SUBDOMAIN: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+          quiet: true
