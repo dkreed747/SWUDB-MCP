@@ -1,0 +1,7 @@
+Keyword Fortify. Derived from swu-db card data at request time (normal printings), not from a rules document.
+First main set with it: HMW Homeworlds (released 2026-10-09).
+Its reminder text quoted from HMW_081 Alliance Shield Generator (the newest set that prints it): "Fortify (Attach this to your base, not a unit.)"
+Other wordings printed (numbers and pronouns aside):
+- "Fortify (Attach this to your base, not to a unit.)" (1 card(s) in HMW, e.g. HMW_205)
+Cards listing it, per main set: HMW 3.
+Notes: counts are normal printings whose swu-db Keywords list Fortify, including cards that only give it to another unit. Reminder text is quoted from the named card. search_cards with k:fortify lists the cards.

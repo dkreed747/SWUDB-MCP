@@ -17,6 +17,7 @@ import {
   type DeckInput,
   type Printings,
 } from "./deck.ts";
+import { registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
 import {
@@ -245,6 +246,7 @@ export function createServer(up: Upstream) {
   );
 
   registerMetaTools(server, up);
+  registerMechanicsTool(server, up);
 
   return server;
 }

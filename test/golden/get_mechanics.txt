@@ -1,0 +1,17 @@
+HMW Homeworlds, main set released 2026-10-09: keywords and tokens. Derived from swu-db card data at request time (normal printings), not from a rules document.
+
+Keywords new in HMW (no card in an earlier main set has them):
+- Fortify, 3 card(s); reminder text quoted from HMW_081 Alliance Shield Generator: "Fortify (Attach this to your base, not a unit.)"
+
+Keywords from earlier sets used in HMW:
+- Raid (first in SOR), 2 card(s); reminder text quoted from HMW_052 A'Koba: "Raid 1 (This unit gets +1/+0 while attacking.)"
+- Hidden (first in LOF), 1 card(s); reminder text quoted from HMW_233 Awakened Exogorth: "Hidden (This unit can't be attacked if it was played this phase.)"
+- Restore (first in SOR), 1 card(s); reminder text quoted from HMW_120 Auzituck Avenger: "Restore 2 (When this unit attacks, heal 2 damage from your base.)"
+- Sentinel (first in SOR), 1 card(s); reminder text quoted from HMW_251 Blockade Ship: "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)"
+
+Token cards printed in HMW:
+- HMW_T01 | Shield | Token Upgrade | 0/0 | ARMOR | also in earlier sets (first in SOR): "If damage would be dealt to attached unit, prevent that damage. If you do, defeat a Shield token on it."
+- HMW_T02 | Weakness | Token Upgrade | -1/-1 | CONDITION | new in HMW: (no rules text)
+- HMW_T03 | Beast | Token Unit | 3/3 | CREATURE | new in HMW | same token as HMW_T04, HMW_T05: (no rules text)
+
+Notes: card counts are HMW cards whose swu-db Keywords list the keyword, including cards that only give it to another unit. "First in" is the oldest main set with a card listing it. Reminder text is quoted from the named card; wording can differ between printings. Only keywords and tokens are covered, not named abilities, traits or set themes: search_cards with s:hmw and t:"..." or tr:... finds those, and k:<keyword> s:hmw lists the cards.
