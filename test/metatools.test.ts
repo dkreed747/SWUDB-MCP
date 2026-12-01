@@ -15,7 +15,8 @@ const NOW = new Date("2026-12-01T12:00:00Z");
 const BOUNDS = `${META_API}/api/meta-boundaries?format=Premier`;
 const NAMES = `${API}/cards/search?q=name*`;
 const CUR = "format=Premier&startDate=2026-11-27";
-const PREV = "format=Premier&startDate=2026-11-09&endDate=2026-11-26";
+// The previous window is 2026-11-09 to 2026-11-26; upstream's endDate is exclusive, so it is sent as the 27th.
+const PREV = "format=Premier&startDate=2026-11-09&endDate=2026-11-27";
 const ARCH_CUR = `${META_API}/api/archetypes?${CUR}`;
 const TIER_CUR = `${META_API}/api/tierlist?mode=kyberscore&${CUR}`;
 
@@ -114,7 +115,7 @@ test("get_meta passes filters upstream with normalised format, aspects and windo
 
 test("get_meta Eternal and custom dates reach upstream as given", async (t) => {
   const eb = `${META_API}/api/meta-boundaries?format=Eternal`;
-  const q = "format=Eternal&startDate=2026-08-01&endDate=2026-08-31";
+  const q = "format=Eternal&startDate=2026-08-01&endDate=2026-09-01";
   const fake = fakeUpstream(
     t,
     routes({
@@ -128,6 +129,22 @@ test("get_meta Eternal and custom dates reach upstream as given", async (t) => {
   assert.equal(fake.calls[0], eb);
   assert.match(res.text, /^Meta: Eternal, custom dates 2026-08-01 to 2026-08-31/);
   assert.match(res.text, /Note: only 558 decks in this date range, so these numbers are noisy\. Widen the date range/);
+});
+
+test("a single day (start_date == end_date) reaches upstream as that day to the next, so it is not empty", async (t) => {
+  // Upstream's endDate is exclusive: 2026-11-22..2026-11-22 returned no decks live, 2026-11-22..2026-11-23 the 22nd's.
+  const q = "format=Premier&startDate=2026-11-22&endDate=2026-11-23";
+  const fake = fakeUpstream(
+    t,
+    routes({
+      [`${META_API}/api/archetypes?${q}`]: fixture("swumetastats/meta-archetypes-current.json"),
+      [`${META_API}/api/tierlist?mode=kyberscore&${q}`]: json({ tierlist: [] }),
+    }),
+  );
+  const res = await call(fake.upstream, "get_meta", { start_date: "2026-11-22", end_date: "2026-11-22", limit: 1 });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls.slice(0, 3), [BOUNDS, `${META_API}/api/archetypes?${q}`, `${META_API}/api/tierlist?mode=kyberscore&${q}`]);
+  assert.match(res.text, /^Meta: Premier, custom dates 2026-11-22 to 2026-11-22 \(spans meta windows: HMW \(Post Suspension\)\)\n558 decks in the window\./);
 });
 
 test("get_meta by win rate hides small samples and says how many", async (t) => {

@@ -157,7 +157,9 @@ test("previous, previous N, set code, label, and a date pick named windows", asy
   const fake = fakeUpstream(t, { [BOUNDS]: fixture("swumetastats/boundaries-premier.json") });
   const up = fake.upstream;
   const prev = await resolveWindow("Premier", { window: "Previous" }, up, NOW);
-  assert.deepEqual(prev.params, { startDate: "2026-11-09", endDate: "2026-11-26" });
+  // Upstream's endDate is exclusive: the window's last day (2026-11-26) is sent as the day after.
+  assert.deepEqual(prev.params, { startDate: "2026-11-09", endDate: "2026-11-27" });
+  assert.equal(prev.endDate, "2026-11-26");
   assert.equal(prev.current, false);
   assert.equal(prev.description, 'Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26');
 
@@ -171,7 +173,7 @@ test("previous, previous N, set code, label, and a date pick named windows", asy
   );
 
   const byLabel = await resolveWindow("Premier", { window: "homeworlds" }, up, NOW);
-  assert.deepEqual(byLabel.params, { startDate: "2026-10-09", endDate: "2026-11-08" });
+  assert.deepEqual(byLabel.params, { startDate: "2026-10-09", endDate: "2026-11-09" });
   assert.equal((await resolveWindow("Premier", { window: "v4.0" }, up, NOW)).label, "ASH (Suspension Update v4.0)");
   assert.equal((await resolveWindow("Premier", { window: "2025-01-15" }, up, NOW)).setId, "TWI");
   assert.equal(fake.calls.length, 1);
@@ -181,12 +183,20 @@ test("explicit dates are validated and described", async (t) => {
   const fake = fakeUpstream(t, { [BOUNDS]: fixture("swumetastats/boundaries-premier.json") });
   const up = fake.upstream;
   const w = await resolveWindow("Premier", { startDate: "2026-11-01", endDate: "2026-11-15" }, up, NOW);
-  assert.deepEqual(w.params, { startDate: "2026-11-01", endDate: "2026-11-15" });
+  assert.deepEqual(w.params, { startDate: "2026-11-01", endDate: "2026-11-16" });
   assert.equal(w.days, 15);
   assert.equal(
     w.description,
     "Premier, custom dates 2026-11-01 to 2026-11-15 (spans meta windows: Homeworlds; HMW (Post Suspension))",
   );
+  // A single day: upstream gives nothing for startDate == endDate, so the end goes out as the next day.
+  const day = await resolveWindow("Premier", { startDate: "2026-11-22", endDate: "2026-11-22" }, up, NOW);
+  assert.deepEqual(day.params, { startDate: "2026-11-22", endDate: "2026-11-23" });
+  assert.equal(day.days, 1);
+  assert.equal(day.description, "Premier, custom dates 2026-11-22 to 2026-11-22 (spans meta windows: HMW (Post Suspension))");
+  // Month and year ends roll over.
+  assert.equal((await resolveWindow("Premier", { startDate: "2026-12-31", endDate: "2026-12-31" }, up, NOW)).params.endDate, "2027-01-01");
+  assert.equal((await resolveWindow("Premier", { startDate: "2028-02-28", endDate: "2028-02-28" }, up, NOW)).params.endDate, "2028-02-29");
   const open = await resolveWindow("Premier", { startDate: "2026-11-20" }, up, NOW);
   assert.deepEqual(open.params, { startDate: "2026-11-20" });
   assert.equal(open.endDate, null);

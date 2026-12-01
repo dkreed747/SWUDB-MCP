@@ -213,7 +213,10 @@ export interface MetaWindow {
   current: boolean;
   /** Length in days, up to today for an open range. */
   days: number;
-  /** Spread into metaGet params: always startDate, plus endDate when the range is closed. */
+  /**
+   * Spread into metaGet params: always startDate, plus, when the range is closed, endDate as
+   * upstream wants it: the day AFTER the last day (see upstreamEnd).
+   */
   params: { startDate: string; endDate?: string };
   /** One line for tool output saying which window the numbers cover. */
   description: string;
@@ -229,6 +232,20 @@ function checkDate(field: string, value: string): string {
   if (!DATE.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v)
     throw new MetaInputError(`${field} "${value}" is not a valid date; use YYYY-MM-DD, e.g. 2026-11-27.`);
   return v;
+}
+
+/**
+ * SWU Meta Stats' statistics endpoints treat endDate as exclusive: tournaments are timestamped,
+ * and only those starting before 00:00 UTC on endDate count. Checked live on /api/archetypes,
+ * /api/decklists and /api/matchups (archetype detail and /api/cards also came back empty for a
+ * one-day range): 2026-11-22 to 2026-11-22 gave 0 decks, 2026-11-22 to 2026-11-23 the 67 decks
+ * of the 22nd's three tournaments, and Homeworlds (2026-10-09 to 2026-11-08) 1444
+ * decklists with endDate 2026-11-08 but 1576 with 2026-11-09, which is what its own tier list
+ * counts for the window. So a range's last day, and every window's last day as meta-boundaries
+ * gives it, is sent as the day after. (/api/tournaments, not used here, treats endDate as inclusive.)
+ */
+export function upstreamEnd(lastDay: string): string {
+  return new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
 function daysBetween(a: string, b: string): number {
@@ -320,7 +337,7 @@ export async function resolveWindow(
       setId: null,
       current: false,
       days: daysBetween(startDate, end),
-      params: endDate ? { startDate, endDate } : { startDate },
+      params: endDate ? { startDate, endDate: upstreamEnd(endDate) } : { startDate },
       description: `${format}, custom dates ${startDate} to ${endDate ?? "now"}${spans.length ? ` (spans meta windows: ${spans.map((b) => b.label).join("; ")})` : ""}`,
       previous: first > 0 ? bounds[first - 1] : null,
     };
@@ -339,7 +356,7 @@ export async function resolveWindow(
     setId: b.setId || null,
     current,
     days,
-    params: b.end ? { startDate: b.start, endDate: b.end } : { startDate: b.start },
+    params: b.end ? { startDate: b.start, endDate: upstreamEnd(b.end) } : { startDate: b.start },
     description: `${format} meta window "${b.label}" (${b.setId}), ${span}${current ? ", the current window" : ""}${note ? `. ${note}` : ""}`,
     previous: i > 0 ? bounds[i - 1] : null,
   };
