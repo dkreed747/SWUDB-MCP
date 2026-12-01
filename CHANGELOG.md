@@ -1,0 +1,80 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Upgrading an existing deployment: **set the `MCP_AUTH_TOKEN` secret before you deploy**
+(`openssl rand -hex 32`, then `npx wrangler secret put MCP_AUTH_TOKEN`), then remove your
+claude.ai connector and add it again with the token (see the README's Authentication
+section). Without the secret the server refuses every request. Every existing tool name and
+parameter still works; several tools' output changed shape (see Changed). The repository now
+deploys in paid mode; set `SWU_PLAN` to `free` in `wrangler.jsonc` if you are on the Workers
+free plan.
+
+### Added
+
+- Tournament meta tools backed by SWU Meta Stats (swumetastats.com), sourced from Melee.gg
+  tournament results, for Premier and Eternal, by meta window or date range:
+  - `get_meta`: the top archetypes (leader + base) of a window, with share, win rate,
+    top-8 rate, tournament wins and KyberScore tier; sortable and filterable.
+  - `get_archetype`: one archetype's record, the bases it plays, its core, popular and flex
+    cards with copy counts (all decks, top 8 or winners), most played matchups and best finishes.
+  - `search_decklists`: tournament decklists by leader, base, aspect, placement, tournament
+    or player; with `full: true` each list comes as arguments to pass straight to `check_deck`.
+  - `get_matchups`: one archetype against each opponent, with a 95% range per matchup and
+    small samples hidden.
+  - `get_card_usage`: how many decks run a card and in how many copies, for a shortlist or
+    the most played cards of a window.
+  - `get_matchup_table` (paid mode only): the most played archetypes against each other.
+- `get_mechanics`: a main set's new and returning keywords with reminder text and its
+  tokens, or one keyword across sets.
+- `check_deck` checks the card pool: cards rotated out of Premier and suspended cards are
+  named with the reason. New optional `format` parameter (`premier`, the default, or `eternal`).
+- `check_deck` accepts card names as well as ids, for leader, base, deck and sideboard
+  entries and inside `deck_json`: `Name`, `Name, Subtitle`, `Name | Subtitle`, or a base's
+  name alone. Ambiguous or unknown names are reported with the ids to use instead.
+- `search_cards` has an `all_printings` parameter to list each printing on its own row.
+- Token ids such as `HMW_T03` work in `get_card` and `check_deck`; `get_card` shows the
+  tokens a card's text creates or gives, and the card's other printings.
+- `SWU_PLAN` variable in `wrangler.jsonc` to choose between paid mode (all tools) and
+  free mode (resource-saver, without `get_matchup_table`).
+- Server `instructions`: a short overview of which tool to use when, sent at initialization.
+- Offline test suite (`npm test`) with faked upstreams, fixtures and golden files.
+
+### Changed
+
+- `search_cards` merges reprints of one card into one row ("also printed as ..."); the
+  match count, `limit` and `offset` now count rows, not printings. Variant printings are
+  labelled.
+- `get_card` by name returns every card whose name contains the text (up to 8), not only an
+  exact match; tokens print without swu-db's placeholder cost, rarity and price.
+- `list_sets` lists main sets first, oldest first, with ISO dates and each set's Premier
+  status, then promo and special sets.
+- `check_deck` output: the verdict can now also read NOT FULLY CHECKED (the legality lookup
+  failed), and the price line gives main deck and sideboard separately with a total.
+- Tool descriptions rewritten as one consistent set.
+- Upstream requests time out (10 s; 30 s for the larger meta requests) with an error that
+  says what to do.
+- The repository's `wrangler.jsonc` sets `SWU_PLAN` to `paid`, which needs the Workers paid plan.
+
+### Fixed
+
+- A card without abilities printed nothing where its text would be, as if text had been
+  left out; it now shows "(no rules text)".
+- A leader's epic action that carries its own label ("Epic Action [C=4]: ...", or a plain
+  action) is printed as written instead of gaining a second "Epic Action:".
+- Closed meta windows and custom date ranges no longer lose their last day: SWU Meta Stats
+  treats its end date as exclusive, so the server now sends the day after.
+
+### Security
+
+- Every request must present the `MCP_AUTH_TOKEN` Worker secret, as an
+  `Authorization: Bearer` header or as a `/mcp/<token>` path. Anything else, on any path and
+  including CORS preflights, gets an empty 404; a missing or malformed secret refuses
+  everything and logs why. **Breaking for existing deployments and connectors.**
+- The root path no longer answers with a banner, and per-version Preview URLs are turned off.
+- The CI deploy step runs quietly so the Worker's address does not appear in public logs;
+  an optional `CLOUDFLARE_WORKERS_SUBDOMAIN` secret makes GitHub mask the subdomain.
