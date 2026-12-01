@@ -200,9 +200,6 @@ Do not run `UPDATE_GOLDEN=1 npm test`: update mode rewrites every golden without
 - Decks cannot be loaded from a SWUDB deck URL: swudb.com has no documented deck API, and
   its internal endpoint is disallowed by its robots.txt. Pass the deck as a pasted SWUDB
   JSON export (`deck_json`) or as card lists, by id or by name.
-- `get_card` by name matches the card name only, not the subtitle: "Han Solo" works,
-  "Han Solo, Worth the Risk" finds nothing. Use the id, or `check_deck`/meta tools, which
-  accept full names.
 - `check_deck` does not check leader or base text that changes deck-building rules.
 - The Beast token has no arena in swu-db's data, so none is shown.
 - `get_mechanics` derives set mechanics from card data: it covers keywords and tokens

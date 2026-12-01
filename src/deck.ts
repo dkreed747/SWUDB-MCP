@@ -289,6 +289,30 @@ export function pickByName(
   return { problem: `${quoted} matches ${groups.length} different cards; give one of these ids instead: ${list.join("; ")}${more}.` };
 }
 
+/**
+ * get_card's lookup of "Name, Subtitle" or "Name | Subtitle" (any case), from swu-db search
+ * results for its baseName (substring matches included). The cards whose name and subtitle are
+ * the text; else, for a name that itself holds a comma ("Every Day, More Lies", a base given
+ * without its subtitle), every card whose name contains the text, as a bare name gets. If a card
+ * name matches but no subtitle does, the problem lists that name's cards with their ids.
+ */
+export function pickBySubtitle(raw: string, found: Card[]): { cards: Card[] } | { problem: string } {
+  const q = normName(raw);
+  const full = found.filter((c) => normName(fullName(c)) === q);
+  if (full.length) return { cards: full };
+  const named = found.filter((c) => normName(c.Name).includes(q));
+  if (named.length) return { cards: named };
+  // The longest card name the text starts with: "Nevarro City, Restored, X" is Nevarro City, Restored.
+  const name = found
+    .map((c) => c.Name)
+    .filter((n) => q.startsWith(`${normName(n)}, `))
+    .reduce((a, b) => (b.length > a.length ? b : a), "");
+  if (!name) return { problem: `Card not found: ${raw.trim()}.` };
+  const subtitle = raw.trim().split(/\s*[,|]\s*/).slice(name.split(",").length).join(", ");
+  const cards = groupPrintings(found.filter((c) => normName(c.Name) === normName(name))).map((g) => candidate(g.card));
+  return { problem: `No ${name} has the subtitle "${subtitle}". Cards named ${name}: ${cards.join("; ")}.` };
+}
+
 /** Parse a SWUDB-style JSON export into DeckInput. Throws with a readable message. */
 export function parseDeckJson(text: string): DeckInput {
   let j: any;

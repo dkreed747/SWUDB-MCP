@@ -62,7 +62,7 @@
   },
   {
     "name": "get_card",
-    "description": "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name: every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
+    "description": "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -72,7 +72,7 @@
           "type": "string"
         },
         "name": {
-          "description": "Card name or part of one, without subtitle, used when id is not given; may match several cards",
+          "description": "Used when id is not given: 'Name, Subtitle' or 'Name | Subtitle' for one card (e.g. 'Han Solo, Worth the Risk'), or a name or part of one, which may match several cards",
           "type": "string"
         }
       }

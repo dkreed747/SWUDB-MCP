@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   analyzeDeck,
+  baseName,
   FORMATS,
   formatCard,
   formatPrintings,
@@ -10,6 +11,7 @@ import {
   normId,
   parseDeckJson,
   parseId,
+  pickBySubtitle,
   printingLabel,
   tokensOf,
   useLegalReprints,
@@ -26,6 +28,7 @@ import {
   asCards,
   checkLegality,
   getCard,
+  nameTerm,
   otherPrintings,
   resolveDeck,
   searchCards,
@@ -132,13 +135,15 @@ ${SYNTAX}`,
     "get_card",
     {
       description:
-        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name: every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
+        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
       inputSchema: z.object({
         id: z.string().optional().describe("Card or token id, e.g. 'SOR_010', 'jtl-106' or 'HMW_T03'"),
         name: z
           .string()
           .optional()
-          .describe("Card name or part of one, without subtitle, used when id is not given; may match several cards"),
+          .describe(
+            "Used when id is not given: 'Name, Subtitle' or 'Name | Subtitle' for one card (e.g. 'Han Solo, Worth the Risk'), or a name or part of one, which may match several cards",
+          ),
       }),
     },
     async ({ id, name }) => {
@@ -161,7 +166,15 @@ ${SYNTAX}`,
           // One extra (cached) search lists the card's reprints in other sets.
           groups = await Promise.all(cards.map(async (card) => ({ card, others: await otherPrintings(card, up) })));
         } else if (name) {
-          groups = groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up));
+          if (/[,|]/.test(name)) {
+            // "Name, Subtitle" or "Name | Subtitle": swu-db's name: never searches subtitles, so
+            // search the name part and match the whole text here.
+            const r = pickBySubtitle(name, await searchCards(nameTerm(baseName(name)), "setnumber", undefined, up));
+            if ("problem" in r) return fail(new Error(r.problem));
+            groups = groupPrintings(r.cards);
+          } else {
+            groups = groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up));
+          }
           tokens = tokensFor(
             groups.slice(0, 8).map((g) => g.card),
             up,

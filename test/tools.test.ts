@@ -35,7 +35,7 @@ test("search_cards merges reprints of one card into one row (Homestead Militia)"
 test("search_cards with all_printings lists each printing", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-homestead-militia.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: 'name:"Homestead Militia"', all_printings: true });
-  const rows = res.text.split("\n").filter((l) => !l.startsWith(" "));
+  const rows = res.text.split("\n").filter((l) => l && !l.startsWith(" "));
   assert.equal(rows[0], '3 match(es) for "name:"Homestead Militia"", showing 1-3');
   assert.deepEqual(rows.slice(1).map((r) => r.split(" | ")[0]), ["IC27_090", "SOR_113", "JTL_113"]);
   assert.doesNotMatch(res.text, /also printed/);
@@ -82,6 +82,82 @@ test("get_card by name shows a reprinted card once", async (t) => {
   assert.equal(res.isError, false);
   assert.equal(res.text.match(/Homestead Militia \|/g)?.length, 1);
   assert.match(res.text, /^IC27_090 .*\n(.*\n)* {4}Also printed as: SOR_113, JTL_113\n/);
+});
+
+const HAN = `${API}/cards/search?q=name%3A%22Han+Solo%22&order=setnumber`;
+const firstLines = (text: string) => text.split("\n").filter((l) => l && !l.startsWith(" "));
+
+test("get_card by name with a subtitle: 'Name, Subtitle' and 'Name | Subtitle', any case, one search", async (t) => {
+  const lower = HAN.replace("Han+Solo", "han+solo");
+  const upper = HAN.replace("Han+Solo", "HAN+SOLO");
+  const fake = fakeUpstream(t, {
+    [HAN]: fixture("swudb/search-han-solo.json"),
+    [lower]: fixture("swudb/search-han-solo.json"),
+    [upper]: fixture("swudb/search-han-solo.json"),
+  });
+  for (const name of ["Han Solo, Worth the Risk", "han solo | worth the risk", "HAN SOLO, WORTH THE RISK", " Han Solo|Worth the Risk "]) {
+    const res = await callTool(fake.upstream, "get_card", { name });
+    assert.equal(res.isError, false, name);
+    assert.deepEqual(firstLines(res.text), ["SHD_013 | Han Solo, Worth the Risk | Leader | Aggression/Heroism | cost 5 | 3/6 | Ground | UNDERWORLD | Common | unique | $0.06"], name);
+  }
+  // The name part only, as a bare name would search; no token search, since the text names none.
+  assert.deepEqual(fake.calls, [HAN, lower, upper, HAN]);
+});
+
+test("get_card by a bare name still returns every card whose name contains it", async (t) => {
+  const fake = fakeUpstream(t, { [HAN]: fixture("swudb/search-han-solo.json") });
+  const res = await callTool(fake.upstream, "get_card", { name: "Han Solo" });
+  assert.equal(res.isError, false);
+  assert.deepEqual(
+    firstLines(res.text).map((l) => l.split(" | ").slice(0, 2).join(" | ")),
+    ["JTL_017 | Han Solo, Never Tell Me the Odds", "SHD_013 | Han Solo, Worth the Risk", "SOR_017 | Han Solo, Audacious Smuggler", "SOR_198 | Han Solo, Reluctant Hero"],
+  );
+  assert.deepEqual(fake.calls, [HAN]);
+});
+
+test("get_card by name with a subtitle no card has lists the subtitles that exist, with ids", async (t) => {
+  const fake = fakeUpstream(t, {
+    [HAN]: fixture("swudb/search-han-solo.json"),
+    [HAN.replace("Han+Solo", "Han+Soloist")]: json({ total_cards: 0, data: [] }),
+  });
+  const res = await callTool(fake.upstream, "get_card", { name: "Han Solo, No Such Subtitle" });
+  assert.equal(res.isError, true);
+  assert.equal(
+    res.text,
+    'Error: No Han Solo has the subtitle "No Such Subtitle". Cards named Han Solo: JTL_017 Han Solo, Never Tell Me the Odds (Leader, cost 5); SHD_013 Han Solo, Worth the Risk (Leader, cost 5); SOR_017 Han Solo, Audacious Smuggler (Leader, cost 6); SOR_198 Han Solo, Reluctant Hero (Unit, cost 7).',
+  );
+  const none = await callTool(fake.upstream, "get_card", { name: "Han Soloist, Worth the Risk" });
+  assert.equal(none.text, "Error: Card not found: Han Soloist, Worth the Risk.");
+});
+
+test("get_card by name with an apostrophe and a subtitle searches the part without the apostrophe", async (t) => {
+  const SEARCH = `${API}/cards/search?q=name%3A%22s+Firespray%22&order=setnumber`;
+  const fake = fakeUpstream(t, {
+    [SEARCH]: fixture("swudb/search-s-firespray.json"),
+    [`${API}/cards/search?q=type%3Atoken+name%3A%22Credit%22&order=setnumber`]: fixture("swudb/search-token-credit.json"),
+  });
+  const res = await callTool(fake.upstream, "get_card", { name: "Fett’s Firespray | in pursuit" }); // curly apostrophe
+  assert.equal(res.isError, false);
+  assert.match(res.text, /^LAW_252 \| Fett's Firespray, In Pursuit \| Unit \|/);
+  assert.match(res.text, /\n {4}Token: \S+ \| Credit \|/);
+  assert.equal(firstLines(res.text).length, 1);
+  const bad = await callTool(fake.upstream, "get_card", { name: "Fett's Firespray, Out of Pursuit" });
+  assert.match(bad.text, /^Error: No Fett's Firespray has the subtitle "Out of Pursuit"\. Cards named Fett's Firespray: HMW_053 Fett's Firespray, Settling the Score \(Unit, cost \d+\); JTL_240 .*; LAW_252 .*; SOR_184 .*\.$/);
+  assert.doesNotMatch(bad.text, /Relentless/);
+  assert.equal(fake.calls[0], SEARCH);
+});
+
+test("get_card by a name that itself holds a comma, with or without its subtitle", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/cards/search?q=name%3A%22Nevarro+City%22&order=setnumber`]: fixture("swudb/search-nevarro-city.json"),
+    [`${API}/cards/search?q=name%3A%22Every+Day%22&order=setnumber`]: fixture("swudb/search-every-day.json"),
+  });
+  const ids = async (name: string) => firstLines((await callTool(fake.upstream, "get_card", { name })).text).map((l) => l.split(" | ")[0]);
+  // A base given without its subtitle, as meta data has it, and with it.
+  assert.deepEqual(await ids("Nevarro City, Restored"), ["ASH_020"]);
+  assert.deepEqual(await ids("Nevarro City, restored | NEVARRO"), ["ASH_020"]);
+  assert.deepEqual(await ids("Nevarro City | Nevarro"), ["SHD_022"]);
+  assert.deepEqual(await ids("Every Day, more lies"), ["LAW_204"]);
 });
 
 test("search_cards shows the Beast token once, with its stats and no price", async (t) => {
