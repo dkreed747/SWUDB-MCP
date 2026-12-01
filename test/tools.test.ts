@@ -181,10 +181,26 @@ test("get_card for an unknown id", async (t) => {
 });
 
 test("list_sets", async (t) => {
-  const fake = fakeUpstream(t, { [`${API}/sets`]: fixture("swudb/sets.json") });
+  const fake = fakeUpstream(t, {
+    [`${API}/sets`]: fixture("swudb/sets-all.json"),
+    [`${API}/cards/search?q=-format%3Apremier`]: fixture("swudb/search-not-premier.json"),
+  });
   const res = await callTool(fake.upstream, "list_sets");
   assert.equal(res.isError, false);
+  assert.deepEqual(fake.calls.sort(), [`${API}/cards/search?q=-format%3Apremier`, `${API}/sets`]);
   assertGolden("list_sets.txt", res.text);
+});
+
+test("list_sets still lists sets when the legality search fails", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/sets`]: fixture("swudb/sets-all.json"),
+    [`${API}/cards/search?q=-format%3Apremier`]: { status: 502, body: "Internal server error" },
+  });
+  const res = await callTool(fake.upstream, "list_sets");
+  assert.equal(res.isError, false);
+  assert.match(res.text, /^Main sets, oldest first:\nSOR \| Spark of Rebellion \| 252 cards \| released 2024-03-08\n/);
+  assert.doesNotMatch(res.text, /\| (not )?Premier legal/);
+  assert.match(res.text, /Premier legality is unavailable right now/);
 });
 
 test("check_deck", async (t) => {

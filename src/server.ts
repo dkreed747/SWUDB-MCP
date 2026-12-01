@@ -15,7 +15,8 @@ import {
   type DeckInput,
   type Printings,
 } from "./deck.ts";
-import { ApiError, api, getCard, otherPrintings, resolveCards, searchCards, tokensFor, type Upstream } from "./swudb.ts";
+import { formatSets, type SetInfo } from "./sets.ts";
+import { ApiError, api, asCards, getCard, otherPrintings, resolveCards, searchCards, tokensFor, type Upstream } from "./swudb.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({
@@ -149,13 +150,21 @@ export function createServer(up: Upstream) {
     },
     async () => {
       try {
-        const json = await api("/sets", up);
-        const sets: any[] = Array.isArray(json) ? json : (json?.data ?? []);
-        return text(
-          sets
-            .map((s) => `${s.setId} | ${s.fullName} | ${s.numberCards ?? "?"} cards | ${s.releaseDate ?? "?"}`)
-            .join("\n") || "No sets returned.",
-        );
+        // Per-set Premier status comes from one (cached) search for every card not legal in
+        // Premier; if that search fails the list is still given, without the status.
+        const [json, notLegal] = await Promise.all([
+          api("/sets", up),
+          api(`/cards/search?${new URLSearchParams({ q: "-format:premier" })}`, up).then(
+            (r) => {
+              const m = new Map<string, number>();
+              for (const c of asCards(r)) m.set(c.Set, (m.get(c.Set) ?? 0) + 1);
+              return m;
+            },
+            () => undefined,
+          ),
+        ]);
+        const sets: SetInfo[] = Array.isArray(json) ? json : (json?.data ?? []);
+        return text(formatSets(sets, notLegal));
       } catch (e) {
         return fail(e);
       }

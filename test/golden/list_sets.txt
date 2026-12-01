@@ -1,4 +1,56 @@
-LOF | Legends of the Force | 264 cards | 7/11/25
-HMWP | Homeworlds - OP Promo | 40 cards | ?
-SHDOP | Shadows of the Galaxy - OP Promo | 20 cards | ?
-SOR | Spark of Rebellion | 252 cards | 3/8/24
+Main sets, oldest first:
+SOR | Spark of Rebellion | 252 cards | released 2024-03-08 | not Premier legal
+SHD | Shadows of the Galaxy | 262 cards | released 2024-07-12 | not Premier legal
+TWI | Twilight of the Republic | 257 cards | released 2024-11-08 | not Premier legal
+JTL | Jump To Lightspeed | 262 cards | released 2025-03-14 | Premier legal
+LOF | Legends of the Force | 264 cards | released 2025-07-11 | Premier legal
+IBH | Intro Battle: Hoth | 104 cards | released 2025-10-03 | Premier legal
+SEC | Secrets of Power | 264 cards | released 2025-11-07 | Premier legal except 1 card(s) (see suspended:premier)
+LAW | A Lawless Time | 264 cards | released 2026-03-13 | Premier legal
+TS26 | Twin Suns 2026 | 84 cards | released 2026-05-08 | not Premier legal
+ASH | Ashes of the Empire | 264 cards | released 2026-07-17 | Premier legal except 3 card(s) (see suspended:premier)
+HMW | Homeworlds | 272 cards | released 2026-10-09 | Premier legal
+IC27 | Icons 2027 | 194 cards | released 2026-11-20 | Premier legal
+
+Promo and special sets:
+ESOR | Spark of Rebellion - Event Exclusives | 2 cards | promo for SOR
+PSOR | Spark of Rebellion - Prerelease Promos | 2 cards | promo for SOR
+PSORJ | Spark of Rebellion - Prerelease Judge Promos | 2 cards | promo for SOR
+SOROP | Spark of Rebellion - OP Promo | 20 cards | promo for SOR
+SOROPJ | Spark of Rebellion - OP Promo - Judge | 2 cards | promo for SOR
+ESHD | Shadows of the Galaxy - Event Exclusive | 1 cards | promo for SHD
+PSHD | Shadows of the Galaxy - Prerelease Promos | 2 cards | promo for SHD
+PSHDJ | Shadows of the Galaxy - Prerelease Promos (Judge) | 2 cards | promo for SHD
+SHDOP | Shadows of the Galaxy - OP Promo | 20 cards | promo for SHD
+SHDPQ | Shadows of the Galaxy - Planetary Qualifier | 6 cards | promo for SHD
+C24 | 2024 Conventions Exclusives | 6 cards | released 2024-07-25
+PTWI | Twilight of the Republic - Prerelease Promos | 2 cards | promo for TWI
+PTWIJ | Twilight of the Republic - Prerelease Promos (Judge) | 2 cards | promo for TWI
+TWIOP | Twilight of the Republic - OP Promo | 20 cards | promo for TWI
+TWIPQ | Twilight of the Republic - Planetary Qualifier | 6 cards | promo for TWI
+JTLOP | Jump to Lightspeed - OP Promo | 40 cards | promo for JTL
+GG | Gamegenic | 6 cards | released 2025-04-04
+LOFOP | Legends of the Force - OP Promo | 40 cards | promo for LOF
+C25 | 2025 Conventions Exclusives | 6 cards | released 2025-07-25
+SECOP | Secrets of Power - OP Promo | 40 cards | promo for SEC
+G25 | 2025 Gift Box | 3 cards | released 2025-12-05
+LAWP | A Lawless Time - OP Promo | 40 cards | promo for LAW
+ASHOP | Ashes of the Empire - OP Promo | 40 cards | promo for ASH
+CST | Costco Exclusive | 3 cards | released 2026-09-15
+HMWP | Homeworlds - OP Promo | 40 cards | promo for HMW
+C26 | 2026 Conventions Exclusives | 6 cards
+J24 | 2024 Judge Promos | 6 cards
+J25 | 2025 Judge Promos | 19 cards
+MV26 | The Mandalorian and Grogu Movie Promo | 2 cards
+P25 | 2025 Promos | 36 cards
+P26 | 2026 Promos | 48 cards
+SHDPQJ | Shadows of the Galaxy - Planetary Qualifier (Judge) | 1 cards
+SS1 | Store Showdown - 1 | 5 cards
+SS1J | Store Showdown - 1 (Judge) | 1 cards
+SS2 | Store Showdown - 2 | 5 cards
+SS2J | Store Showdown - 2 (Judge) | 1 cards
+TWIPQJ | Twilight of the Republic - Planetary Qualifier (Judge) | 1 cards
+TWISS | Store Showdown - 3 | 5 cards
+TWISSJ | Store Showdown - 3 (Judge) | 1 cards
+
+Premier legality per main set is derived from swu-db's format:premier search; check single cards with format:premier or suspended:premier in search_cards.
