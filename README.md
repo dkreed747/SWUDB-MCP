@@ -31,6 +31,10 @@ variables on the host (on Windows: user environment variables). Restart VS Code 
 rebuild the container; `devcontainer.json` passes them through, so they never touch
 a file in the repo.
 
+The GitHub CLI (`gh`) is installed too, so you and Claude Code can read issues and
+check Actions runs (`gh issue list`, `gh run list`). Run `gh auth login` once, or set
+`GH_TOKEN` on the host the same way as the Cloudflare variables.
+
 ## CI/CD (GitHub Actions)
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
