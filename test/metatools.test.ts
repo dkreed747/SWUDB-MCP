@@ -197,6 +197,7 @@ const archRoutes = (extra: Record<string, Reply> = {}) =>
     [SWU_BASES]: fixture("swumetastats/swudb-bases.json"),
     [`${API}/cards/hmw/10`]: fixture("swumetastats/swudb-card-hmw-010.json"),
     [`${API}/cards/hmw/21`]: fixture("swumetastats/swudb-card-hmw-021.json"),
+    [`${API}/cards/hmw/3`]: fixture("swumetastats/swudb-card-hmw-003.json"),
     [BASES_PREV]: fixture("swumetastats/meta-archetypes-command-heroism-prev.json"),
     [DETAIL_PREV]: fixture("swumetastats/meta-detail-tarfful-prev.json"),
     ...extra,
@@ -390,13 +391,99 @@ test("search_decklists errors: aspects, base twice, unknown leader, 429, timeout
   assert.match((await call(slow.upstream, "search_decklists", {})).text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/decklists\)/);
 });
 
+// ---- get_matchups ----------------------------------------------------------------------------
+
+test("get_matchups default: most played base, threshold with a hidden count, 95% ranges", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const res = await call(fake.upstream, "get_matchups", { leader: "HMW_010", window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  // The per-archetype matchups inside archetype detail: no /api/matchups request.
+  assert.deepEqual(fake.calls.slice(0, 5), [BOUNDS, LEADERS, `${API}/cards/hmw/10`, BASES_PREV, DETAIL_PREV]);
+  assert.equal(fake.calls.length, 6);
+  assert.ok(!fake.calls.some((u) => u.includes("/api/matchups")));
+  assert.match(
+    res.text,
+    /\n14 opponent archetypes; 2 with at least 5 matches \(min_matches\), most played first\. Hidden as too small to judge: 12 opponents with 29 matches between them\.\n/,
+  );
+  assert.match(res.text, /\nvs Wicket \| Few Greater Battles to Fight \(HMW_014\) \/ Command 30 HP \| 5 matches \| 3-2-0 \| WR 60\.0% \(95% range 23-88%\)\n/);
+  assertGolden("get_matchups.txt", res.text);
+});
+
+test("get_matchups min_matches, sort and opponent", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const base = { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" };
+  const all = await call(fake.upstream, "get_matchups", { ...base, min_matches: 1, limit: 3 });
+  assert.match(all.text, /\n14 opponent archetypes; 14 with at least 1 match \(min_matches\), most played first, showing 3\.\n/);
+  assert.doesNotMatch(all.text, /Hidden as too small/);
+  const worst = await call(fake.upstream, "get_matchups", { ...base, min_matches: 4, sort: "worst" });
+  const rows = lines(worst.text, /^vs /);
+  assert.match(rows[0], /^vs Lando Calrissian \| Full Sabacc .*\| 5 matches \| 0-5-0 \| WR 0\.0%/); // ties: larger sample first
+  assert.match(rows[1], /^vs Luke Skywalker \| I Can Save Him .*\| 4 matches \| 0-4-0 \| WR 0\.0%/);
+  assert.match(rows[rows.length - 1], /^vs Wicket /);
+  const best = await call(fake.upstream, "get_matchups", { ...base, min_matches: 4, sort: "best", limit: 1 });
+  assert.match(lines(best.text, /^vs /)[0], /^vs Wicket /);
+  const opp = await call(fake.upstream, "get_matchups", { ...base, opponent: "doctor hemlock" });
+  assert.match(opp.text, /\n1 opponent archetype against Doctor Hemlock \| Emotion Has No Place Here \(HMW_003\); 0 with at least 5 matches \(min_matches\), most played first\. Hidden as too small to judge: 1 opponent with 2 matches between them\.\n/);
+  const opp1 = await call(fake.upstream, "get_matchups", { ...base, opponent: "HMW_003", min_matches: 1 });
+  assert.match(opp1.text, /\nvs Doctor Hemlock \| Emotion Has No Place Here \(HMW_003\) \/ Cunning 30 HP \| 2 matches \| 1-0-1 \| WR 50\.0%/);
+});
+
+test("matchupRows sums an opponent's rows into its base group; wilson ranges", async () => {
+  const { matchupRows, wilson } = await import("../src/metatools.ts");
+  const rows = matchupRows({
+    archetypeStats: {
+      matchups: [
+        { oppLeader: "Wicket | Few Greater Battles to Fight", oppBase: "Command 30 HP", oppBaseRaw: "Bright Tree Village", games: 5, wins: 3, losses: 2, draws: 0 },
+        { oppLeader: "Wicket | Few Greater Battles to Fight", oppBase: "Command 30 HP", oppBaseRaw: "Echo Base", games: 3, wins: 1, losses: 1, draws: 1 },
+        { oppLeader: "Wicket | Few Greater Battles to Fight", oppBase: "Data Vault", oppBaseRaw: "Data Vault", games: 2, wins: 0, losses: 2, draws: 0 },
+      ],
+    },
+  });
+  assert.deepEqual(rows, [
+    { oppLeader: "Wicket | Few Greater Battles to Fight", oppBase: "Command 30 HP", matches: 8, wins: 4, losses: 3, draws: 1 },
+    { oppLeader: "Wicket | Few Greater Battles to Fight", oppBase: "Data Vault", matches: 2, wins: 0, losses: 2, draws: 0 },
+  ]);
+  assert.deepEqual(wilson(0, 0), [0, 1]);
+  const [lo, hi] = wilson(18, 41);
+  assert.equal(Math.round(lo * 100), 30); // 0.2989 by hand
+  assert.equal(Math.round(hi * 100), 59);
+});
+
+test("get_matchups in a thin window, with no decks, and on errors", async (t) => {
+  const detail = JSON.parse(fixture("swumetastats/meta-detail-tarfful-prev.json").body as string);
+  detail.totalMetaDecks = 558;
+  const cur = `${META_API}/api/archetypes/${TARFFUL}/Vigilance%2030%20HP?${CUR}`;
+  const fake = fakeUpstream(t, archRoutes({ [cur]: json(detail) }));
+  const thin = await call(fake.upstream, "get_matchups", { leader: "HMW_010", base: "Vigilance 30 HP" });
+  assert.match(thin.text, /\nNote: only 558 decks in this window/);
+  const none = `${META_API}/api/archetypes/${TARFFUL}/Command%2030%20HP?${PREV}`;
+  const empty = fakeUpstream(t, archRoutes({ [none]: fixture("swumetastats/meta-detail-notfound.json") }));
+  const r0 = await call(empty.upstream, "get_matchups", { leader: "HMW_010", base: "Command 30 HP", window: "previous" });
+  assert.equal(r0.isError, false);
+  assert.match(r0.text, /\nThis leader's bases in the window: Vigilance 30 HP 18 decks/);
+  const unknown = await call(fake.upstream, "get_matchups", { leader: "Grand Mof Tarkn" });
+  assert.match(unknown.text, /^Error: No leader matches "Grand Mof Tarkn"/);
+  clearMetaMemo();
+  const limited = fakeUpstream(t, archRoutes({ [DETAIL_PREV]: { status: 429, body: "Too Many Requests" } }));
+  assert.match(
+    (await call(limited.upstream, "get_matchups", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" })).text,
+    /^Error: SWU Meta Stats is rate limiting requests \(HTTP 429\)/,
+  );
+  clearMetaMemo();
+  const slow = fakeUpstream(t, archRoutes({ [DETAIL_PREV]: hang() }), { timeoutMs: 20 });
+  assert.match(
+    (await call(slow.upstream, "get_matchups", { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" })).text,
+    /^Error: SWU Meta Stats did not respond within 0\.02 seconds/,
+  );
+});
+
 // ---- Registration in createServer ------------------------------------------------------------
 
 test("the meta tools are registered by createServer", async (t) => {
   const names = (await listTools(fakeUpstream(t, {}).upstream)).map((x) => x.name);
-  for (const n of ["get_meta", "get_archetype", "search_decklists"]) assert.ok(names.includes(n), n);
+  for (const n of ["get_meta", "get_archetype", "search_decklists", "get_matchups"]) assert.ok(names.includes(n), n);
   for (const x of await listTools(fakeUpstream(t, {}).upstream))
-    if (["get_meta", "get_archetype", "search_decklists"].includes(x.name))
+    if (["get_meta", "get_archetype", "search_decklists", "get_matchups"].includes(x.name))
       assert.match(x.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
   const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
   assert.match(res.text, /^Error: Unknown format "standard"/);

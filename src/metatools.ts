@@ -583,6 +583,109 @@ export function formatArchetype(v: ArchetypeView): string {
   return out.join("\n");
 }
 
+// ---- get_matchups ----------------------------------------------------------------------------
+
+/** 95% Wilson score interval for k successes in n trials, as 0-1 fractions. */
+export function wilson(k: number, n: number): [number, number] {
+  if (n <= 0) return [0, 1];
+  const z = 1.96;
+  const p = k / n;
+  const d = 1 + (z * z) / n;
+  const c = (p + (z * z) / (2 * n)) / d;
+  const h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.max(0, c - h), Math.min(1, c + h)];
+}
+
+export const MATCHUP_SORTS = ["matches", "best", "worst"] as const;
+export type MatchupSort = (typeof MATCHUP_SORTS)[number];
+
+export function formatMatchupRow(r: MatchupRow, idMap: Map<string, CardIdResult>, self: string): string {
+  const [lo, hi] = wilson(r.wins, r.matches);
+  const mirror = `${r.oppLeader}::${r.oppBase}` === self ? " (mirror)" : "";
+  return `vs ${opponent(r, idMap)}${mirror} | ${plural(r.matches, "match", "matches")} | ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)} (95% range ${Math.round(lo * 100)}-${Math.round(hi * 100)}%)`;
+}
+
+/** Rows to show after the threshold, opponent filter and sort; plus what was hidden. Pure. */
+export function matchupPage(rows: MatchupRow[], minMatches: number, sort: MatchupSort, limit: number, opponentLeader?: string) {
+  const scoped = opponentLeader ? rows.filter((r) => r.oppLeader === opponentLeader) : rows;
+  const kept = scoped.filter((r) => r.matches >= minMatches);
+  const hidden = scoped.filter((r) => r.matches < minMatches);
+  const wr = (r: MatchupRow) => (r.matches ? r.wins / r.matches : 0);
+  const sorted = [...kept].sort((a, b) => {
+    if (sort === "best") return wr(b) - wr(a) || b.matches - a.matches;
+    if (sort === "worst") return wr(a) - wr(b) || b.matches - a.matches;
+    return b.matches - a.matches || wr(b) - wr(a);
+  });
+  return {
+    scoped,
+    page: sorted.slice(0, limit),
+    kept: kept.length,
+    hiddenRows: hidden.length,
+    hiddenMatches: hidden.reduce((s, r) => s + r.matches, 0),
+  };
+}
+
+export interface MatchupsView {
+  a: LoadedArchetype;
+  minMatches: number;
+  sort: MatchupSort;
+  limit: number;
+  opponent: ResolvedLeader | null;
+  idMap: Map<string, CardIdResult>;
+}
+
+export function formatMatchups(v: MatchupsView): string {
+  const { a, idMap } = v;
+  const d = a.detail;
+  const st = d.archetypeStats ?? {};
+  const leaderText = `${a.leader.name}${a.leader.id ? ` (${a.leader.id})` : ""}`;
+  const baseText = isBaseGroupLabel(a.baseName) ? a.baseName : withId(a.baseName, idMap);
+  const out = [`Matchups of ${leaderText} / ${baseText}`, `Window: ${a.w.description}`];
+  if (a.base && a.base.kind === "base" && a.base.group !== a.base.name)
+    out.push(`Base: ${a.base.description}; these numbers cover the whole group.`);
+  if (!a.base && a.bases)
+    out.push(
+      `No base given, so this is the leader's most played base. Its bases in this window: ${formatBases(a.bases, a.windowDecks, idMap)}. Pass base to see another.`,
+    );
+  out.push(
+    `Overall: ${plural(num(d.totalDecks), "deck")}, ${plural(num(st.totalGames), "match", "matches")} ${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)}, WR ${pct(num(st.overallWinRate))}.`,
+  );
+  const rows = matchupRows(d);
+  const p = matchupPage(rows, v.minMatches, v.sort, v.limit, v.opponent?.name);
+  const sortText: Record<MatchupSort, string> = {
+    matches: "most played first",
+    best: "best win rate first",
+    worst: "worst win rate first",
+  };
+  const scope = v.opponent ? ` against ${v.opponent.name}${v.opponent.id ? ` (${v.opponent.id})` : ""}` : "";
+  if (!p.scoped.length) out.push(`No recorded matches${scope} in this window.`);
+  else {
+    out.push(
+      `${plural(p.scoped.length, "opponent archetype")}${scope}; ${p.kept} with at least ${plural(v.minMatches, "match", "matches")} (min_matches), ${sortText[v.sort]}${p.page.length < p.kept ? `, showing ${p.page.length}` : ""}.${p.hiddenRows ? ` Hidden as too small to judge: ${plural(p.hiddenRows, "opponent")} with ${plural(p.hiddenMatches, "match", "matches")} between them.` : ""}`,
+    );
+    const self = `${a.leader.name}::${a.baseName}`;
+    for (const r of p.page) out.push(formatMatchupRow(r, idMap, self));
+  }
+  out.push(
+    "Key: one row per opponent leader + base, with plain bases grouped by aspect and HP as in get_meta (SWU Meta Stats records the actual base; these are its group totals). Matches are best-of-three rounds, W-L-D from this archetype's side; WR = matches won / matches played. 95% range: where the true win rate plausibly lies given the sample (Wilson interval); a wide range means too few matches to call the matchup.",
+  );
+  const note = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
+  if (note) out.push(note);
+  return out.join("\n");
+}
+
+/** Names get_matchups will print. */
+function matchupRefs(v: Omit<MatchupsView, "idMap">): NameRef[] {
+  const refs: NameRef[] = [];
+  for (const r of matchupPage(matchupRows(v.a.detail), v.minMatches, v.sort, v.limit, v.opponent?.name).page) {
+    refs.push({ name: r.oppLeader, type: "Leader" });
+    if (!isBaseGroupLabel(r.oppBase)) refs.push({ name: r.oppBase, type: "Base" });
+  }
+  for (const b of v.a.bases ?? []) if (!isBaseGroupLabel(b.baseName)) refs.push({ name: b.baseName, set: b.baseSet || null, type: "Base" });
+  if (!isBaseGroupLabel(v.a.baseName)) refs.push({ name: v.a.baseName, type: "Base" });
+  return refs;
+}
+
 // ---- search_decklists ------------------------------------------------------------------------
 
 /** One deck entry in check_deck's argument shape: an id when it resolved, else the Meta Stats name. */
@@ -915,6 +1018,48 @@ ${META_SOURCE}`,
           } else out.push("full: true (with tournament_id, player or offset/limit to pick lists) adds each list's cards as check_deck arguments.");
         }
         return text(out.join("\n"));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_matchups",
+    {
+      description: `How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered. For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.
+leader: card id (e.g. "HMW_010") or name. base: optional; card id, base name or group label; without it the leader's most played base is used and its other bases are listed. opponent: optional leader (id or name) to show only matchups against it.
+${META_SOURCE}`,
+      inputSchema: z.object({
+        leader: z.string().describe('Leader card id ("HMW_010") or name'),
+        base: z
+          .string()
+          .optional()
+          .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+        opponent: z.string().optional().describe("Only matchups against this leader (card id or name), on any base."),
+        ...windowFields,
+        min_matches: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("Hide opponents with fewer matches than this (default 5). The output counts what it hid."),
+        sort: z.enum(MATCHUP_SORTS).optional().describe('"matches" (most played first, default), "best" or "worst" win rate first.'),
+        limit: z.number().int().min(1).max(100).optional().describe("Rows to show, default 25, max 100."),
+      }),
+    },
+    async (args) => {
+      try {
+        const [a, opp] = await Promise.all([
+          loadArchetype(args, up, opts),
+          args.opponent?.trim() ? resolveLeader(args.opponent, up) : Promise.resolve(null),
+        ]);
+        if (!a.detail) {
+          const refs = (a.bases ?? []).filter((b) => !isBaseGroupLabel(b.baseName)).map((b) => ({ name: b.baseName, type: "Base" }));
+          return text(noDecks(a, await ids(refs, up)));
+        }
+        const view = { a, minMatches: args.min_matches ?? 5, sort: args.sort ?? "matches", limit: args.limit ?? 25, opponent: opp };
+        return text(formatMatchups({ ...view, idMap: await ids(matchupRefs(view), up) }));
       } catch (e) {
         return fail(e);
       }

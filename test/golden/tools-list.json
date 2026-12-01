@@ -384,5 +384,67 @@
         }
       }
     }
+  },
+  {
+    "name": "get_matchups",
+    "description": "How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta (\"Vigilance 30 HP\"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered. For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.\nleader: card id (e.g. \"HMW_010\") or name. base: optional; card id, base name or group label; without it the leader's most played base is used and its other bases are listed. opponent: optional leader (id or name) to show only matchups against it.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "type": "string",
+          "description": "Leader card id (\"HMW_010\") or name"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\"). Default: the leader's most played base.",
+          "type": "string"
+        },
+        "opponent": {
+          "description": "Only matchups against this leader (card id or name), on any base.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "min_matches": {
+          "description": "Hide opponents with fewer matches than this (default 5). The output counts what it hid.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "sort": {
+          "description": "\"matches\" (most played first, default), \"best\" or \"worst\" win rate first.",
+          "type": "string",
+          "enum": [
+            "matches",
+            "best",
+            "worst"
+          ]
+        },
+        "limit": {
+          "description": "Rows to show, default 25, max 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "leader"
+      ]
+    }
   }
 ]
