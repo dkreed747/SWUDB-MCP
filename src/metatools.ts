@@ -381,6 +381,18 @@ function cardRefs(names: string[], detail: any): NameRef[] {
   }));
 }
 
+/** Thin-window note, and a warning when the archetype itself has few decks. Placed before the numbers. */
+function sampleNotes(a: LoadedArchetype, decks: number): string[] {
+  const out: string[] = [];
+  const thin = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
+  if (thin) out.push(thin);
+  if (decks > 0 && decks < 10)
+    out.push(
+      `Note: only ${plural(decks, "deck")} of this archetype, so each deck moves its percentages by ${Math.round(100 / decks)} points; treat them as anecdotes.`,
+    );
+  return out;
+}
+
 // ---- get_archetype ---------------------------------------------------------------------------
 
 export const BREAKDOWNS = ["all", "top8", "winners"] as const;
@@ -526,6 +538,8 @@ export function formatArchetype(v: ArchetypeView): string {
     `Record: ${plural(decks, "deck")}${a.windowDecks ? ` (${pct(decks / a.windowDecks)} of ${a.windowDecks} in the window)` : ""} | top 8: ${num(counts.top8)} (${pct(decks ? num(counts.top8) / decks : 0)}), ${plural(num(counts.winners), "tournament win")} | WR ${pct(num(st.overallWinRate))} over ${plural(num(st.totalGames), "match", "matches")} (${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)})`,
   );
 
+  out.push(...sampleNotes(a, decks));
+
   // Bases actually played, for a grouped archetype: check_deck needs a real base card.
   const lists = bestLists(d);
   if (isBaseGroupLabel(a.baseName) && lists.length) {
@@ -578,8 +592,6 @@ export function formatArchetype(v: ArchetypeView): string {
       `Next: search_decklists {"leader": "${lid}", "tournament_id": ${top.tournamentId}, "full": true} gives that list ready for check_deck; search_decklists {"leader": "${lid}", "base": "${a.baseName}", "placement": "top8"} lists the top-8 lists with dates and players.`,
     );
   }
-  const note = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
-  if (note) out.push(note);
   return out.join("\n");
 }
 
@@ -650,6 +662,7 @@ export function formatMatchups(v: MatchupsView): string {
   out.push(
     `Overall: ${plural(num(d.totalDecks), "deck")}, ${plural(num(st.totalGames), "match", "matches")} ${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)}, WR ${pct(num(st.overallWinRate))}.`,
   );
+  out.push(...sampleNotes(a, num(d.totalDecks)));
   const rows = matchupRows(d);
   const p = matchupPage(rows, v.minMatches, v.sort, v.limit, v.opponent?.name);
   const sortText: Record<MatchupSort, string> = {
@@ -669,8 +682,6 @@ export function formatMatchups(v: MatchupsView): string {
   out.push(
     "Key: one row per opponent leader + base, with plain bases grouped by aspect and HP as in get_meta (SWU Meta Stats records the actual base; these are its group totals). Matches are best-of-three rounds, W-L-D from this archetype's side; WR = matches won / matches played. 95% range: where the true win rate plausibly lies given the sample (Wilson interval); a wide range means too few matches to call the matchup.",
   );
-  const note = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
-  if (note) out.push(note);
   return out.join("\n");
 }
 

@@ -267,6 +267,13 @@ test("get_archetype in a thin current window says so", async (t) => {
   const fake = fakeUpstream(t, archRoutes({ [`${META_API}/api/archetypes/${TARFFUL}/Vigilance%2030%20HP?${CUR}`]: json(detail) }));
   const res = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP" });
   assert.match(res.text, /\nNote: only 558 decks in this window \(it started 2026-11-27, 5 days ago\), so these numbers are noisy\. For a larger sample, call again with window "previous"/);
+  // The note comes before the numbers, right after the record.
+  assert.match(res.text, /\nRecord: [^\n]+\nNote: only 558 decks/);
+  clearMetaMemo();
+  detail.totalDecks = 5;
+  const few = fakeUpstream(t, archRoutes({ [`${META_API}/api/archetypes/${TARFFUL}/Vigilance%2030%20HP?${CUR}`]: json(detail) }));
+  const r5 = await call(few.upstream, "get_archetype", { leader: "HMW_010", base: "Vigilance 30 HP" });
+  assert.match(r5.text, /\nNote: only 5 decks of this archetype, so each deck moves its percentages by 20 points; treat them as anecdotes\.\n/);
 });
 
 test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
