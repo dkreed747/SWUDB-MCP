@@ -8,17 +8,23 @@
 // and parsing it alone takes 4-16 ms.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { type Card, cardId, fullName, parseId } from "./deck.ts";
 import {
   type CardIdResult,
+  metaName,
   type NameRef,
+  nameKey,
   type ResolvedBase,
   type ResolvedLeader,
   resolveBase,
   resolveCardIds,
   resolveLeader,
+  splitDisplayName,
   withId,
 } from "./metacards.ts";
+import { getCard } from "./swudb.ts";
 import {
+  ApiError,
   archetypePath,
   baseGroupLabel,
   isBaseGroupLabel,
@@ -776,6 +782,367 @@ export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResul
 
 const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
 
+// ---- get_card_usage --------------------------------------------------------------------------
+//
+// /api/cards?type=all&includeUsage=true, checked live against all 67 decklists of 2026-11-22..23
+// (every one of the 200 rows matched exactly):
+//   usage.appearances = decks in the window running the card anywhere: main deck, sideboard, or
+//     as the deck's leader or base. Every placement counts.
+//   usage.totalUsage  = appearances / decks in the window * 100 (a percentage, not a fraction).
+//   usage.pct1/2/3    = % of all decks in the window with exactly 1, 2 or 3+ copies in at least
+//     one section; main deck and sideboard are counted apart, so a deck with 2 in the main deck
+//     and 1 in the sideboard is in both pct2 and pct1, and the three can add up to more than totalUsage.
+// One row per card name (usage covers every printing; set/number is the earliest printing, and
+// its case and padding vary: "sec"/"78", "SEC"/"015"). winRate is never sent; sortBy=winrate
+// falls back to name order. Undocumented but working: aspects=A,B (cards with all of them) and
+// types=Unit,Event (any of them); aspect= and cardType= are ignored. pageSize below 10 is
+// served as 10, above 200 as 200. 50 rows are about 78 KB.
+
+/** Cards per upstream page for the most-played listing: fixed, so every caller shares cached pages. */
+const USAGE_PAGE = 50;
+/** Cards per name search: upstream's minimum page, sorted by usage, so a common name shows its most played versions. */
+const SEARCH_PAGE = 10;
+/** Cards a lookup takes, and matches shown for one name. */
+const MAX_LOOKUP = 10;
+const MAX_MATCHES = 6;
+/** Meta Stats searches in flight at once for a lookup (it answers bursts with 429). */
+const SEARCH_CONCURRENCY = 4;
+
+export const USAGE_TYPES = ["unit", "event", "upgrade", "leader", "base"] as const;
+type UsageType = (typeof USAGE_TYPES)[number];
+const DEFAULT_TYPES: UsageType[] = ["unit", "event", "upgrade"];
+const typeName = (t: UsageType) => t[0].toUpperCase() + t.slice(1);
+
+/** One card of /api/cards with usage, in plain units. */
+export interface UsageRow {
+  /** "Name | Subtitle" as SWU Meta Stats spells it. */
+  name: string;
+  /** Connector id built from Meta Stats' set and number, or the id the caller gave; null if neither. */
+  id: string | null;
+  type: string;
+  /** "Vigilance/Villainy", or "" for none. */
+  aspects: string;
+  cost: number | null;
+  /** Decks running the card (main deck, sideboard, leader or base). */
+  decks: number;
+  /** 0-1 share of all decks in the window. */
+  share: number;
+  /** 0-1 shares of all decks with 1, 2 and 3+ copies in the main deck or in the sideboard. */
+  copies: [number, number, number];
+}
+
+/** "sec" + "78" -> "SEC_078"; null when either is missing. */
+export function metaCardId(set: unknown, number: unknown): string | null {
+  const n = Number.parseInt(String(number ?? ""), 10);
+  const s = String(set ?? "").trim();
+  if (!s || !Number.isFinite(n)) return null;
+  return `${s.toUpperCase()}_${String(n).padStart(3, "0")}`;
+}
+
+/** A row of /api/cards in plain units (percentages -> 0-1 fractions). */
+export function usageRow(c: any): UsageRow {
+  const u = c?.usage ?? {};
+  const cost = c?.cost === null || c?.cost === undefined || c?.cost === "" ? null : num(c.cost);
+  return {
+    name: String(c?.name ?? "?"),
+    id: metaCardId(c?.set, c?.number),
+    type: String(c?.type ?? ""),
+    aspects: String(c?.aspect ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join("/"),
+    cost,
+    decks: num(u.appearances),
+    share: num(u.totalUsage) / 100,
+    copies: [num(u.pct1) / 100, num(u.pct2) / 100, num(u.pct3) / 100],
+  };
+}
+
+/** Decks in the window, from any row with usage (appearances / share); 0 if no row has any. */
+export function usageWindowDecks(rows: UsageRow[]): number {
+  const r = rows.find((x) => x.decks > 0 && x.share > 0);
+  return r ? Math.round(r.decks / r.share) : 0;
+}
+
+/** "Name (SEC_078) | Event, Vigilance, cost 7 | 357 decks (29.4%) | 3x 1.2%, 2x 18.0%, 1x 15.1%". */
+export function formatUsageRow(r: UsageRow): string {
+  const what = [r.type || "card", r.aspects, r.cost === null || r.type === "Leader" || r.type === "Base" ? "" : `cost ${r.cost}`]
+    .filter(Boolean)
+    .join(", ");
+  const head = `${r.name}${r.id ? ` (${r.id})` : ""} | ${what}`;
+  if (!r.decks) return `${head} | in no decks`;
+  const share = `${plural(r.decks, "deck")} (${pct(r.share)})`;
+  if (r.type === "Leader") return `${head} | leader of ${share}`;
+  if (r.type === "Base") return `${head} | base of ${share}`;
+  const copies = [3, 2, 1]
+    .filter((k) => r.copies[k - 1] > 0)
+    .map((k) => `${k}x ${pct(r.copies[k - 1])}`)
+    .join(", ");
+  return `${head} | ${share} | ${copies}`;
+}
+
+const USAGE_KEY =
+  "Key: deck counts and % are of all decks in the window (every placement). A deck counts if it runs the card in its main deck, its sideboard or both: SWU Meta Stats does not tell them apart (get_archetype does, for one leader + base). 3x/2x/1x = % of all decks with that many copies in the main deck or in the sideboard; a deck running different counts in the two is in both, so these can add up to more than the total. Usage is per card name, so all printings count together. SWU Meta Stats has no per-card win rates.";
+
+function usageParams(w: MetaWindow, extra: Record<string, string | number | undefined>) {
+  return { type: "all", includeUsage: true, format: w.format, ...w.params, ...extra };
+}
+
+function usageCards(json: any): any[] {
+  if (!Array.isArray(json?.cards)) throw new Error("SWU Meta Stats returned its card list in an unexpected shape. Try again later.");
+  return json.cards;
+}
+
+/** A most-played page: upstream pages of USAGE_PAGE covering offset..offset+limit (one or two requests). */
+async function usagePage(w: MetaWindow, types: UsageType[], aspects: string[], offset: number, limit: number, up: Upstream) {
+  const first = Math.floor(offset / USAGE_PAGE);
+  const last = Math.floor((offset + limit - 1) / USAGE_PAGE);
+  const wanted = types.map(typeName);
+  const pages = await Promise.all(
+    Array.from({ length: last - first + 1 }, (_, i) =>
+      metaGet(
+        "/api/cards",
+        usageParams(w, {
+          aspects: aspects.join(",") || undefined,
+          types: wanted.join(","),
+          sortBy: "usage",
+          sortDir: "desc",
+          page: first + i,
+          pageSize: USAGE_PAGE,
+        }),
+        up,
+      ),
+    ),
+  );
+  const cards = pages.flatMap(usageCards);
+  // aspects and types are not in the API docs: if upstream ever drops them, say so rather than
+  // label an unfiltered list as filtered.
+  const off = cards.find(
+    (c) => !wanted.includes(String(c?.type)) || aspects.some((a) => !String(c?.aspect ?? "").includes(a)),
+  );
+  if (off)
+    throw new Error(
+      `SWU Meta Stats ignored the card type or aspect filter (it sent ${String(off?.name)}, a ${String(off?.type)}). Try again without aspect/card_type.`,
+    );
+  return {
+    rows: cards.slice(offset - first * USAGE_PAGE, offset - first * USAGE_PAGE + limit).map(usageRow),
+    total: num(pages[0]?.total),
+    windowDecks: usageWindowDecks(cards.map(usageRow)),
+  };
+}
+
+/** Decks in the window from the top of the default listing (shares its cached first page). */
+async function probeWindowDecks(w: MetaWindow, up: Upstream): Promise<number> {
+  return (await usagePage(w, DEFAULT_TYPES, [], 0, 1, up)).windowDecks;
+}
+
+/** The longest stretch without a quote: "Boba Fett's Rancor" -> "Boba Fett". */
+function searchText(s: string): string {
+  return s
+    .split(/['"‘’“”]/)
+    .map((x) => x.trim())
+    .reduce((a, b) => (b.length > a.length ? b : a), "");
+}
+
+/** What one entry of `cards` came to. */
+export interface Lookup {
+  input: string;
+  /** The rows to show: one for an exact match, several for a name with versions or a partial name. */
+  rows: UsageRow[];
+  /** Matches found in all (rows may be fewer); at least this many when `more`. */
+  matches: number;
+  more: boolean;
+  /** Why nothing matched, or other text for the model. */
+  note?: string;
+}
+
+async function searchUsage(w: MetaWindow, text: string, up: Upstream): Promise<{ rows: UsageRow[]; more: boolean }> {
+  const json = await metaGet("/api/cards", usageParams(w, { search: text, sortBy: "usage", sortDir: "desc", pageSize: SEARCH_PAGE }), up);
+  const rows = usageCards(json).map(usageRow);
+  return { rows, more: num(json?.total) > rows.length };
+}
+
+const namePart = (s: string) => nameKey(splitDisplayName(s).name);
+
+/** A card given by connector id: its swu-db name, found on Meta Stats. Null when swu-db has no such card. */
+async function lookupId(input: string, w: MetaWindow, up: Upstream): Promise<Lookup | null> {
+  const p = parseId(input);
+  if (!p) return null;
+  let card: Card | undefined;
+  try {
+    [card] = await getCard(p, up);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null;
+    throw e;
+  }
+  if (!card) return null;
+  const id = cardId(card);
+  if (/token/i.test(card.Type))
+    return { input, rows: [], matches: 0, more: false, note: `${id} is ${fullName(card)}, a token: tokens are not deck cards.` };
+  const want = metaName(card);
+  const sub = card.Type !== "Base" && card.Subtitle ? card.Subtitle.split(" // ")[0] : "";
+  // Search by subtitle where there is one: swu-db and Meta Stats spell a few names differently (C-3P0 / C-3PO).
+  const { rows } = await searchUsage(w, searchText(sub || want), up);
+  const typed = (r: UsageRow) => sameType(card.Type, r.type);
+  const exact = rows.filter((r) => nameKey(r.name) === nameKey(want));
+  let hit = exact.find(typed) ?? exact[0];
+  if (!hit && sub) {
+    const bySub = rows.filter((r) => typed(r) && nameKey(splitDisplayName(r.name).subtitle ?? "") === nameKey(sub));
+    if (bySub.length === 1) hit = bySub[0];
+  }
+  if (!hit)
+    return {
+      input,
+      rows: [],
+      matches: 0,
+      more: false,
+      note: `${id} is ${want}, which SWU Meta Stats does not list, so it has no usage data.`,
+    };
+  return { input, rows: [{ ...hit, id }], matches: 1, more: false };
+}
+
+const sameType = (swu: string, meta: string) => !!meta && swu.toLowerCase().includes(meta.toLowerCase());
+
+/** A card given by name: exact name, every version of a name without subtitle, or partial matches. */
+async function lookupName(input: string, w: MetaWindow, up: Upstream): Promise<Lookup> {
+  const text = input.trim();
+  // "Han Solo | Reluctant Hero", "Han Solo, Reluctant Hero": search the name part, match on everything.
+  const head = text.split(/\s*[|,]\s*/)[0];
+  let found = await searchUsage(w, searchText(head) || text, up);
+  if (!found.rows.length) {
+    const word = searchText(head)
+      .split(/\s+/)
+      .reduce((a, b) => (b.length > a.length ? b : a), "");
+    if (word.length >= 3 && word !== searchText(head)) found = await searchUsage(w, word, up);
+  }
+  const k = nameKey(text);
+  const pick = (rows: UsageRow[]): Lookup => ({
+    input,
+    rows: rows.slice(0, MAX_MATCHES),
+    matches: rows.length,
+    more: found.more && rows.length === found.rows.length,
+  });
+  const exact = found.rows.filter((r) => nameKey(r.name) === k);
+  if (exact.length) return pick(exact);
+  const versions = found.rows.filter((r) => namePart(r.name) === k);
+  if (versions.length) return pick(versions);
+  const partial = k ? found.rows.filter((r) => nameKey(r.name).includes(k)) : [];
+  if (partial.length) return pick(partial);
+  const near = found.rows.slice(0, 3).map((r) => r.name);
+  return {
+    input,
+    rows: [],
+    matches: 0,
+    more: false,
+    note: `no card of this name on SWU Meta Stats.${near.length ? ` Similar names: ${near.join("; ")}.` : ""} Use a full name ("Name | Subtitle") or a card id; search_cards finds cards by text.`,
+  };
+}
+
+async function lookupCard(input: string, w: MetaWindow, up: Upstream): Promise<Lookup> {
+  return (await lookupId(input, w, up)) ?? lookupName(input, w, up);
+}
+
+/** Run `fn` over `items` with at most `n` in flight, keeping order. */
+async function mapLimit<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+/** Lines for one lookup. */
+export function formatLookup(l: Lookup): string[] {
+  if (!l.rows.length) return [`"${l.input}": ${l.note ?? "not found."}`];
+  // One card: its row names it, whatever the input was.
+  if (l.matches === 1 && !l.more) return [formatUsageRow(l.rows[0])];
+  const count = `${l.more ? "at least " : ""}${plural(l.matches, "card")}`;
+  const shown = l.rows.length < l.matches || l.more ? `; the ${l.rows.length} most played` : ", most played first";
+  return [`"${l.input}" matches ${count}${shown}:`, ...l.rows.map((r) => `  ${formatUsageRow(r)}`)];
+}
+
+function windowLines(w: MetaWindow, windowDecks: number): string[] {
+  const out = [`${plural(windowDecks, "deck")} in the window.`];
+  const thin = thinWindowNote(w, windowDecks);
+  if (thin) out.push(thin);
+  return out;
+}
+
+function emptyWindow(w: MetaWindow, title: string): string {
+  const out = [`${title}: ${w.description}`, "No decks were recorded in this window."];
+  if (w.current && w.previous) out.push(`The current window started ${w.startDate}; try window "previous" ("${w.previous.label}").`);
+  return out.join("\n");
+}
+
+interface UsageArgs extends WindowArgs {
+  cards?: string[];
+  aspect?: string;
+  card_type?: UsageType;
+  limit?: number;
+  offset?: number;
+}
+
+async function cardUsage(args: UsageArgs, up: Upstream, opts: MetaToolOptions): Promise<string> {
+  const cards = [...new Set((args.cards ?? []).map((c) => c.trim()).filter(Boolean))];
+  if (cards.length) {
+    const extra = (["aspect", "card_type", "limit", "offset"] as const).filter((k) => args[k] !== undefined);
+    if (extra.length)
+      throw new MetaInputError(
+        `${extra.join(", ")} ${extra.length === 1 ? "applies" : "apply"} only to the most-played listing (no cards); leave ${extra.length === 1 ? "it" : "them"} out when giving cards.`,
+      );
+    const w = await metaWindow(args, up, opts);
+    const found = await mapLimit(cards, SEARCH_CONCURRENCY, (c) => lookupCard(c, w, up));
+    const windowDecks = usageWindowDecks(found.flatMap((l) => l.rows)) || (await probeWindowDecks(w, up));
+    if (!windowDecks) return emptyWindow(w, "Card usage");
+    return [
+      `Card usage: ${w.description}`,
+      ...windowLines(w, windowDecks),
+      ...found.flatMap(formatLookup),
+      USAGE_KEY,
+      "Next: get_archetype shows how one leader + base plays its cards (main deck and sideboard apart); get_card gives a card's text.",
+    ].join("\n");
+  }
+
+  const aspects = parseAspects(args.aspect, "aspect", 2);
+  const types = args.card_type ? [args.card_type] : DEFAULT_TYPES;
+  const offset = args.offset ?? 0;
+  const limit = args.limit ?? 20;
+  const w = await metaWindow(args, up, opts);
+  const page = await usagePage(w, types, aspects, offset, limit, up);
+  const windowDecks = page.windowDecks || (offset ? await probeWindowDecks(w, up) : 0);
+  if (!windowDecks) return emptyWindow(w, "Most played cards");
+  const what = args.card_type
+    ? `${args.card_type}s only`
+    : "units, events and upgrades (leaders and bases: card_type, or get_meta for archetypes)";
+  const out = [
+    `Most played cards: ${w.description}`,
+    ...windowLines(w, windowDecks),
+    `Filters: ${what}${aspects.length ? `; cards with ${aspects.join(" + ")}` : ""}. Ranked by decks playing them.`,
+  ];
+  const played = page.rows.filter((r) => r.decks > 0);
+  if (!page.rows.length) out.push(`${plural(page.total, "card")} match; offset ${offset} is past the end.`);
+  else if (!played.length) out.push(`No card from rank ${offset + 1} on was played in this window.`);
+  else {
+    const end = offset + played.length;
+    const unplayed = played.length < page.rows.length;
+    out.push(
+      `Ranks ${offset + 1}-${end}${unplayed ? `; no card after rank ${end} was played in this window` : end < page.total ? `; next page: offset ${end}` : ""}:`,
+    );
+    played.forEach((r, i) => {
+      out.push(`${offset + i + 1}. ${formatUsageRow(r)}`);
+    });
+  }
+  out.push(USAGE_KEY);
+  out.push("Next: cards [ids or names] to check a shortlist; get_archetype for one leader + base's card choices; get_card for a card's text.");
+  return out.join("\n");
+}
+
 // ---- Registration ----------------------------------------------------------------------------
 
 const PLACEMENT_DESC =
@@ -1083,6 +1450,45 @@ ${META_SOURCE}`,
         }
         const view = { a, minMatches: args.min_matches ?? 5, sort: args.sort ?? "matches", limit: args.limit ?? 25, opponent: opp };
         return text(formatMatchups({ ...view, idMap: await ids(matchupRefs(view), up) }));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_card_usage",
+    {
+      description: `Is a card actually played in tournaments, how widely, and in how many copies: for each card, the number and share of all decks in a meta window that run it, and the share running 3, 2 or 1 copies, with its card id, type, aspects and cost. Give cards (ids or names, up to ${MAX_LOOKUP}) to check one card or compare a shortlist; a name without subtitle ("Han Solo") lists every card of that name. Leave cards out for the most played cards of the window, optionally by aspect and card_type (units, events and upgrades by default).
+It counts every deck of the window, whatever its leader, and does not separate main deck from sideboard. For what one leader + base plays (main deck and sideboard apart) use get_archetype; for the field of archetypes get_meta; for card text, or finding cards by what they do, search_cards / get_card. No per-card win rates exist on SWU Meta Stats.
+${META_SOURCE}`,
+      inputSchema: z.object({
+        cards: z
+          .array(z.string())
+          .min(1)
+          .max(MAX_LOOKUP)
+          .optional()
+          .describe(
+            `Cards to look up, each a card id ("HMW_117") or a name ("Chewbacca | Resourceful Wookiee", or "Han Solo" for every Han Solo). Up to ${MAX_LOOKUP}. Leave out for the most played cards.`,
+          ),
+        ...windowFields,
+        aspect: z
+          .string()
+          .optional()
+          .describe('Most-played listing only: cards with all these aspects, e.g. "Vigilance" or "Vigilance,Villainy" (at most 2).'),
+        card_type: z
+          .enum(USAGE_TYPES)
+          .optional()
+          .describe(
+            'Most-played listing only: one card type. Default: units, events and upgrades together (every deck has one leader and one base, so they would crowd the list; get_meta ranks them as archetypes).',
+          ),
+        limit: z.number().int().min(1).max(50).optional().describe("Most-played listing: rows to show, default 20, max 50."),
+        offset: z.number().int().min(0).optional().describe("Most-played listing: rows to skip, for the next page."),
+      }),
+    },
+    async (args) => {
+      try {
+        return text(await cardUsage(args, up, opts));
       } catch (e) {
         return fail(e);
       }

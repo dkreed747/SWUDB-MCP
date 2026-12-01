@@ -1,0 +1,13 @@
+Card usage: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26
+1213 decks in the window.
+Chewbacca | Resourceful Wookiee (HMW_117) | Unit, Command/Heroism, cost 3 | 10 decks (0.8%) | 3x 0.3%, 2x 0.4%, 1x 0.1%
+Hyperspace Disaster (SEC_078) | Event, Vigilance, cost 7 | 357 decks (29.4%) | 3x 5.2%, 2x 18.6%, 1x 12.7%
+"Han Solo" matches at least 10 cards; the 6 most played:
+  Han Solo | Has His Moments (JTL_203) | Unit, Cunning/Heroism, cost 5 | 125 decks (10.3%) | 3x 8.7%, 2x 1.4%, 1x 0.2%
+  Han Solo | Hibernation Sick (LAW_037) | Unit, Vigilance/Command, cost 1 | 89 decks (7.3%) | 3x 6.8%, 2x 0.5%, 1x 0.2%
+  Han Solo | Never Tell Me the Odds (JTL_017) | Leader, Cunning/Heroism | leader of 40 decks (3.3%)
+  Han Solo | It'll Work (ASH_158) | Unit, Aggression/Heroism, cost 4 | 7 decks (0.6%) | 3x 0.2%, 2x 0.3%
+  Han Solo | My Team's Ready (HMW_170) | Unit, Aggression/Heroism, cost 5 | 3 decks (0.2%) | 3x 0.1%, 2x 0.2%
+  Han Solo | Gamblin' Man (IC27_155) | Unit, Cunning/Heroism, cost 3 | in no decks
+Key: deck counts and % are of all decks in the window (every placement). A deck counts if it runs the card in its main deck, its sideboard or both: SWU Meta Stats does not tell them apart (get_archetype does, for one leader + base). 3x/2x/1x = % of all decks with that many copies in the main deck or in the sideboard; a deck running different counts in the two is in both, so these can add up to more than the total. Usage is per card name, so all printings count together. SWU Meta Stats has no per-card win rates.
+Next: get_archetype shows how one leader + base plays its cards (main deck and sideboard apart); get_card gives a card's text.

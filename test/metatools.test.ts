@@ -506,10 +506,152 @@ test("get_matchups in a thin window, with no decks, and on errors", async (t) =>
 
 test("the meta tools are registered by createServer", async (t) => {
   const names = (await listTools(fakeUpstream(t, {}).upstream)).map((x) => x.name);
-  for (const n of ["get_meta", "get_archetype", "search_decklists", "get_matchups"]) assert.ok(names.includes(n), n);
+  for (const n of ["get_meta", "get_archetype", "search_decklists", "get_matchups", "get_card_usage"]) assert.ok(names.includes(n), n);
   for (const x of await listTools(fakeUpstream(t, {}).upstream))
-    if (["get_meta", "get_archetype", "search_decklists", "get_matchups"].includes(x.name))
+    if (["get_meta", "get_archetype", "search_decklists", "get_matchups", "get_card_usage"].includes(x.name))
       assert.match(x.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
   const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
   assert.match(res.text, /^Error: Unknown format "standard"/);
+});
+
+// ---- get_card_usage --------------------------------------------------------------------------
+
+const CARDS = `${META_API}/api/cards?type=all&includeUsage=true`;
+const DEFAULT_TYPES_Q = "types=Unit%2CEvent%2CUpgrade&sortBy=usage&sortDir=desc";
+const TOP_CUR = `${CARDS}&${CUR}&${DEFAULT_TYPES_Q}&page=0&pageSize=50`;
+const TOP_PREV = `${CARDS}&${PREV}&${DEFAULT_TYPES_Q}&page=0&pageSize=50`;
+const search = (q: string) => `${CARDS}&${PREV}&search=${q}&sortBy=usage&sortDir=desc&pageSize=10`;
+const SEARCH_CHEWIE = search("Resourceful+Wookiee");
+const SEARCH_HD = search("Hyperspace+Disaster");
+const SEARCH_HAN = search("Han+Solo");
+const NO_CARDS = json({ cards: [], page: 0, pageSize: 20, total: 0, hasMore: false });
+
+const usageRoutes = (extra: Record<string, Reply> = {}) =>
+  routes({
+    [`${API}/cards/hmw/117`]: fixture("swumetastats/swudb-card-hmw-117.json"),
+    [SEARCH_CHEWIE]: fixture("swumetastats/cards-usage-chewbacca-prev.json"),
+    [SEARCH_HD]: fixture("swumetastats/cards-usage-hyperspace-disaster-prev.json"),
+    [search("hyperspace+disaster")]: fixture("swumetastats/cards-usage-hyperspace-disaster-prev.json"),
+    [SEARCH_HAN]: fixture("swumetastats/cards-usage-han-solo-prev.json"),
+    [TOP_CUR]: fixture("swumetastats/cards-usage-top-current.json"),
+    ...extra,
+  });
+
+test("get_card_usage default: the most played cards of the current window, explicit dates, thin note first", async (t) => {
+  const fake = fakeUpstream(t, usageRoutes());
+  const res = await call(fake.upstream, "get_card_usage", { format: "premier" });
+  assert.equal(res.isError, false, res.text);
+  // One request beyond the window list: ids come from Meta Stats' own set and number.
+  assert.deepEqual(fake.calls, [BOUNDS, TOP_CUR]);
+  assert.match(res.text, /^Most played cards: Premier meta window "Icons 2027" \(IC27\), 2026-11-27 to now \(5 days so far\), the current window\n560 decks in the window\.\nNote: only 560 decks in this window \(it started 2026-11-27, 5 days ago\)/);
+  assert.match(res.text, /\nFilters: units, events and upgrades \(leaders and bases: card_type, or get_meta for archetypes\)\. Ranked by decks playing them\.\nRanks 1-6; next page: offset 6:\n/);
+  // totalUsage and pct1-3 are percentages upstream; shown as % of the window's decks.
+  assert.match(res.text, /\n1\. Hyperspace Disaster \(SEC_078\) \| Event, Vigilance, cost 7 \| 223 decks \(39\.8%\) \| 3x 5\.2%, 2x 25\.9%, 1x 20\.4%\n/);
+  assert.match(res.text, /\nKey: deck counts and % are of all decks in the window \(every placement\)\./);
+  assertGolden("get_card_usage.txt", res.text);
+});
+
+test("get_card_usage cards: an id, a name in any case and a name without subtitle", async (t) => {
+  const fake = fakeUpstream(t, usageRoutes());
+  const res = await call(fake.upstream, "get_card_usage", { cards: ["HMW_117", "hyperspace disaster", "Han Solo"], window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls.slice(0, 1), [BOUNDS]);
+  assert.deepEqual(new Set(fake.calls.slice(1)), new Set([`${API}/cards/hmw/117`, SEARCH_CHEWIE, search("hyperspace+disaster"), SEARCH_HAN]));
+  assert.equal(fake.calls.length, 5);
+  assert.match(res.text, /^Card usage: Premier meta window "HMW \(Post Suspension\)" \(HMW\), 2026-11-09 to 2026-11-26\n1213 decks in the window\.\n/);
+  assert.doesNotMatch(res.text, /Note: only/);
+  // Given by id: searched by subtitle, shown with the caller's id; rows keep the input order.
+  const body = res.text.split("\n").slice(2, 5);
+  assert.match(body[0], /^Chewbacca \| Resourceful Wookiee \(HMW_117\) \| Unit, Command\/Heroism, cost 3 \| 10 decks \(0\.8%\) \| /);
+  assert.match(body[1], /^Hyperspace Disaster \(SEC_078\) \| Event, Vigilance, cost 7 \| 357 decks \(29\.4%\) \| /);
+  assert.equal(body[2], '"Han Solo" matches at least 10 cards; the 6 most played:');
+  assert.match(res.text, /\n {2}Han Solo \| Never Tell Me the Odds \(JTL_017\) \| Leader, Cunning\/Heroism \| leader of 40 decks \(3\.3%\)\n/);
+  assert.match(res.text, /\n {2}Han Solo \| Gamblin' Man \(IC27_155\) \| Unit, Cunning\/Heroism, cost \d+ \| in no decks\n/);
+  assertGolden("get_card_usage_cards.txt", res.text);
+});
+
+test("get_card_usage: an unknown card says so; with nothing found the window size is still known", async (t) => {
+  const fake = fakeUpstream(
+    t,
+    usageRoutes({ [search("Nobody+Atall")]: NO_CARDS, [search("Nobody")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json") }),
+  );
+  const res = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall", "Hyperspace Disaster"], window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.match(res.text, /\n"Nobody Atall": no card of this name on SWU Meta Stats\. Use a full name \("Name \| Subtitle"\) or a card id; search_cards finds cards by text\.\n/);
+  assert.ok(fake.calls.includes(search("Nobody"))); // one retry with the longest word
+  assert.ok(!fake.calls.includes(TOP_PREV)); // the other card gave the window's size
+  const alone = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall"], window: "previous" });
+  assert.ok(fake.calls.includes(TOP_PREV));
+  assert.match(alone.text, /\n560 decks in the window\./);
+  // A swu-db id with no card falls back to the name search.
+  const none = fakeUpstream(t, usageRoutes({ [`${API}/cards/hmw/999`]: { status: 404, body: "{}" }, [search("HMW_999")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json") }));
+  const r404 = await call(none.upstream, "get_card_usage", { cards: ["HMW_999"], window: "previous" });
+  assert.match(r404.text, /\n"HMW_999": no card of this name on SWU Meta Stats\./);
+});
+
+test("get_card_usage listing filters reach upstream; a dropped filter is an error, not a mislabelled list", async (t) => {
+  const url = `${CARDS}&${PREV}&aspects=Vigilance&types=Event&sortBy=usage&sortDir=desc&page=0&pageSize=50`;
+  const events = JSON.parse(fixture("swumetastats/cards-usage-top-current.json").body as string);
+  events.cards = events.cards.filter((c: any) => c.type === "Event" && /Vigilance/.test(c.aspect));
+  events.total = events.cards.length;
+  const fake = fakeUpstream(t, usageRoutes({ [url]: json(events) }));
+  const res = await call(fake.upstream, "get_card_usage", { window: "previous", aspect: "vigilance", card_type: "event", limit: 5 });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls, [BOUNDS, url]);
+  assert.match(res.text, /\nFilters: events only; cards with Vigilance\. Ranked by decks playing them\.\nRanks 1-2:\n1\. Hyperspace Disaster \(SEC_078\) [^\n]+\n2\. Lost and Forgotten \(LAW_133\) /);
+  // Two aspects: upstream takes them comma-separated and keeps cards with both.
+  const two = `${CARDS}&${PREV}&aspects=Vigilance%2CVillainy&types=Event&sortBy=usage&sortDir=desc&page=0&pageSize=50`;
+  const ignored = fakeUpstream(t, usageRoutes({ [two]: fixture("swumetastats/cards-usage-top-current.json") }));
+  const bad = await call(ignored.upstream, "get_card_usage", { window: "previous", aspect: "Villainy,Vigilance", card_type: "event" });
+  assert.equal(bad.isError, true);
+  assert.equal(bad.text, "Error: SWU Meta Stats ignored the card type or aspect filter (it sent Hyperspace Disaster, a Event). Try again without aspect/card_type.");
+});
+
+test("get_card_usage listing pages across upstream pages and stops at unplayed cards", async (t) => {
+  const top = JSON.parse(fixture("swumetastats/cards-usage-top-current.json").body as string);
+  const filler = (n: number, used: boolean) => ({ ...top.cards[1], name: `Card ${n}`, number: String(n), usage: used ? top.cards[5].usage : { appearances: 0, totalUsage: 0, pct1: 0, pct2: 0, pct3: 0 } });
+  const page0 = { ...top, cards: Array.from({ length: 50 }, (_, i) => filler(i, true)) };
+  const page1 = { ...top, cards: Array.from({ length: 50 }, (_, i) => filler(50 + i, i < 3)) };
+  const fake = fakeUpstream(t, usageRoutes({ [TOP_CUR]: json(page0), [TOP_CUR.replace("page=0", "page=1")]: json(page1) }));
+  const res = await call(fake.upstream, "get_card_usage", { offset: 45, limit: 10 });
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls, [BOUNDS, TOP_CUR, TOP_CUR.replace("page=0", "page=1")]);
+  assert.match(res.text, /\nRanks 46-53; no card after rank 53 was played in this window:\n46\. Card 45 /);
+  assert.equal(lines(res.text, /^\d+\. /).length, 8);
+  const past = await call(fake.upstream, "get_card_usage", { offset: 60, limit: 5 });
+  assert.match(past.text, /\nNo card from rank 61 on was played in this window\.\n/);
+});
+
+test("get_card_usage: 429, timeout and bad input are model-readable errors", async (t) => {
+  const limited = fakeUpstream(t, routes({ [`${CARDS}*`]: { status: 429, body: "Too Many Requests" } }));
+  const r429 = await call(limited.upstream, "get_card_usage", { cards: ["Hyperspace Disaster"], window: "previous" });
+  assert.equal(r429.isError, true);
+  assert.match(r429.text, /^Error: SWU Meta Stats is rate limiting requests \(HTTP 429\)\. Wait at least a minute/);
+  clearMetaMemo();
+  const slow = fakeUpstream(t, routes({ [`${CARDS}*`]: hang() }), { timeoutMs: 20 });
+  assert.match((await call(slow.upstream, "get_card_usage")).text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/cards\)/);
+  const none = fakeUpstream(t, {});
+  const mixed = await call(none.upstream, "get_card_usage", { cards: ["HMW_117"], limit: 5, card_type: "unit" });
+  assert.equal(mixed.text, "Error: card_type, limit apply only to the most-played listing (no cards); leave them out when giving cards.");
+  const asp = await call(none.upstream, "get_card_usage", { aspect: "Force" });
+  assert.match(asp.text, /^Error: aspect: "Force" is not an aspect\./);
+  const many = await call(none.upstream, "get_card_usage", { cards: Array.from({ length: 11 }, (_, i) => `SOR_${i + 1}`) });
+  assert.equal(many.isError, true);
+});
+
+test("usage units: upstream percentages become shares of the window; ids from set and number", async () => {
+  const { usageRow, usageWindowDecks, formatUsageRow, metaCardId } = await import("../src/metatools.ts");
+  assert.equal(metaCardId("sec", "78"), "SEC_078");
+  assert.equal(metaCardId("SEC", "015"), "SEC_015"); // upstream case and padding vary
+  assert.equal(metaCardId("ts26", 15), "TS26_015");
+  assert.equal(metaCardId(null, "5"), null);
+  // 34 of 67 decks; a deck with different counts in main deck and sideboard is in two buckets.
+  const r = usageRow({ name: "Arvel Skeen | Win and Walk Away", set: "law", number: "191", type: "Unit", aspect: "Aggression", cost: 3, usage: { appearances: 34, totalUsage: 50.74626865671642, pct1: 10.44776119402985, pct2: 29.850746268656714, pct3: 17.91044776119403 } });
+  assert.equal(usageWindowDecks([r]), 67);
+  assert.equal(formatUsageRow(r), "Arvel Skeen | Win and Walk Away (LAW_191) | Unit, Aggression, cost 3 | 34 decks (50.7%) | 3x 17.9%, 2x 29.9%, 1x 10.4%");
+  assert.equal(usageWindowDecks([usageRow({ usage: { appearances: 0, totalUsage: 0 } })]), 0);
+  const base = usageRow({ name: "Data Vault", set: "jtl", number: "24", type: "Base", aspect: "", cost: null, usage: { appearances: 4, totalUsage: 5.970149253731343, pct1: 5.970149253731343 } });
+  assert.equal(formatUsageRow(base), "Data Vault (JTL_024) | Base | base of 4 decks (6.0%)");
+  const one = usageRow({ name: "X", set: "sor", number: "1", type: "Event", aspect: "", cost: 0, usage: { appearances: 1, totalUsage: 0.0824, pct1: 0.0824 } });
+  assert.equal(formatUsageRow(one), "X (SOR_001) | Event, cost 0 | 1 deck (0.1%) | 1x 0.1%");
 });

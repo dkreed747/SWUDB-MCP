@@ -446,5 +446,67 @@
         "leader"
       ]
     }
+  },
+  {
+    "name": "get_card_usage",
+    "description": "Is a card actually played in tournaments, how widely, and in how many copies: for each card, the number and share of all decks in a meta window that run it, and the share running 3, 2 or 1 copies, with its card id, type, aspects and cost. Give cards (ids or names, up to 10) to check one card or compare a shortlist; a name without subtitle (\"Han Solo\") lists every card of that name. Leave cards out for the most played cards of the window, optionally by aspect and card_type (units, events and upgrades by default).\nIt counts every deck of the window, whatever its leader, and does not separate main deck from sideboard. For what one leader + base plays (main deck and sideboard apart) use get_archetype; for the field of archetypes get_meta; for card text, or finding cards by what they do, search_cards / get_card. No per-card win rates exist on SWU Meta Stats.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cards": {
+          "description": "Cards to look up, each a card id (\"HMW_117\") or a name (\"Chewbacca | Resourceful Wookiee\", or \"Han Solo\" for every Han Solo). Up to 10. Leave out for the most played cards.",
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "aspect": {
+          "description": "Most-played listing only: cards with all these aspects, e.g. \"Vigilance\" or \"Vigilance,Villainy\" (at most 2).",
+          "type": "string"
+        },
+        "card_type": {
+          "description": "Most-played listing only: one card type. Default: units, events and upgrades together (every deck has one leader and one base, so they would crowd the list; get_meta ranks them as archetypes).",
+          "type": "string",
+          "enum": [
+            "unit",
+            "event",
+            "upgrade",
+            "leader",
+            "base"
+          ]
+        },
+        "limit": {
+          "description": "Most-played listing: rows to show, default 20, max 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "description": "Most-played listing: rows to skip, for the next page.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
   }
 ]
