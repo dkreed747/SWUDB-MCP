@@ -115,6 +115,33 @@ test("get_card by a bare name still returns every card whose name contains it", 
   assert.deepEqual(fake.calls, [HAN]);
 });
 
+test("get_card by a bare name with more than 8 matches lists the rest by id, exact names and leaders first", async (t) => {
+  const card = (set: string, n: number, name: string, subtitle: string, type: string) => ({
+    Set: set, Number: String(n).padStart(3, "0"), Name: name, Subtitle: subtitle, Type: type, Cost: "3", VariantType: "Normal",
+  });
+  // swu-db's set-code order, with a partial match and the leaders late in it.
+  const data = [
+    card("ASH", 1, "Han Solo's Blaster", "", "Upgrade"),
+    ...Array.from({ length: 8 }, (_, i) => card("HMW", 100 + i, "Han Solo", `Unit ${i}`, "Unit")),
+    card("JTL", 17, "Han Solo", "Never Tell Me the Odds", "Leader"),
+    card("SOR", 17, "Han Solo", "Audacious Smuggler", "Leader"),
+    card("SOR", 198, "Han Solo", "Reluctant Hero", "Unit"),
+  ];
+  const fake = fakeUpstream(t, { [HAN]: json({ total_cards: data.length, data }) });
+  const res = await callTool(fake.upstream, "get_card", { name: "Han Solo" });
+  assert.equal(res.isError, false, res.text);
+  const [head, ...rows] = firstLines(res.text);
+  assert.equal(
+    head,
+    "12 cards matched; the first 8 are shown in full below (exact name first, leaders first). The other 4, by id for get_card: HMW_106 Han Solo, Unit 6 (Unit, cost 3); HMW_107 Han Solo, Unit 7 (Unit, cost 3); SOR_198 Han Solo, Reluctant Hero (Unit, cost 3); ASH_001 Han Solo's Blaster (Upgrade, cost 3).",
+  );
+  assert.deepEqual(
+    rows.map((l) => l.split(" | ")[0]),
+    ["JTL_017", "SOR_017", "HMW_100", "HMW_101", "HMW_102", "HMW_103", "HMW_104", "HMW_105"],
+  );
+  assert.deepEqual(fake.calls, [HAN]);
+});
+
 test("get_card by name with a subtitle no card has lists the subtitles that exist, with ids", async (t) => {
   const fake = fakeUpstream(t, {
     [HAN]: fixture("swudb/search-han-solo.json"),

@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   analyzeDeck,
   baseName,
+  candidate,
   FORMATS,
   formatCard,
   formatPrintings,
@@ -12,6 +13,7 @@ import {
   parseDeckJson,
   parseId,
   pickBySubtitle,
+  normName,
   printingLabel,
   tokensOf,
   useLegalReprints,
@@ -61,6 +63,34 @@ export function instructions(plan: Plan): string {
     "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
     `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
   ].join("\n");
+}
+
+/** Cards get_card shows in full for one name; the rest are listed by id. */
+const SHOWN = 8;
+/** Cards past SHOWN listed by id before the list is cut short. */
+const LISTED = 40;
+
+/**
+ * get_card's order for a bare name, which matches every card whose name contains it: cards named
+ * exactly that first ("Han Solo" before "Han Solo's Blaster"), leaders first among them (one per
+ * deck, and what the meta tools ask for), otherwise swu-db's set and number order. Stable.
+ */
+export function byNameMatch(name: string, groups: Printings[]): Printings[] {
+  const q = normName(name);
+  const rank = (g: Printings) => (normName(g.card.Name) === q ? 0 : 2) + (g.card.Type === "Leader" ? 0 : 1);
+  return groups
+    .map((g, i) => ({ g, i }))
+    .sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i)
+    .map((x) => x.g);
+}
+
+/** The head line naming the matches get_card does not show in full, or "" when all are shown. */
+export function hiddenMatches(groups: Printings[]): string {
+  if (groups.length <= SHOWN) return "";
+  const rest = groups.slice(SHOWN);
+  const listed = rest.slice(0, LISTED).map((g) => candidate(g.card));
+  const more = rest.length > LISTED ? `; and ${rest.length - LISTED} more (narrow the name or use search_cards)` : "";
+  return `${groups.length} cards matched; the first ${SHOWN} are shown in full below (exact name first, leaders first). The other ${rest.length}, by id for get_card: ${listed.join("; ")}${more}.\n\n`;
 }
 
 /**
@@ -136,7 +166,7 @@ ${SYNTAX}`,
     "get_card",
     {
       description:
-        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
+        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, 8 in full and the rest by id (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
       inputSchema: z.object({
         id: z.string().optional().describe("Card or token id, e.g. 'SOR_010', 'jtl-106' or 'HMW_T03'"),
         name: z
@@ -174,10 +204,10 @@ ${SYNTAX}`,
             if ("problem" in r) return fail(new Error(r.problem));
             groups = groupPrintings(r.cards);
           } else {
-            groups = groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up));
+            groups = byNameMatch(name, groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up)));
           }
           tokens = tokensFor(
-            groups.slice(0, 8).map((g) => g.card),
+            groups.slice(0, SHOWN).map((g) => g.card),
             up,
           );
         } else {
@@ -185,11 +215,10 @@ ${SYNTAX}`,
         }
         if (!groups.length) return fail(new Error(`Card not found: ${id ?? name}.`));
         const made = await tokens;
-        const more = groups.length > 8 ? `${groups.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
         return text(
-          more +
+          hiddenMatches(groups) +
           groups
-            .slice(0, 8)
+            .slice(0, SHOWN)
             .map(({ card: c, others }) => {
               const extra = [
                 c.Keywords?.length ? `Keywords: ${c.Keywords.join(", ")}` : "",

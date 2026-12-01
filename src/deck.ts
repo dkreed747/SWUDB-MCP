@@ -263,7 +263,8 @@ export function baseName(s: string): string {
   return s.split("|")[0].split(",")[0].replace(/\s+/g, " ").trim();
 }
 
-const candidate = (c: Card) => `${cardId(c)} ${fullName(c)} (${c.Type}${c.Cost && !isToken(c) && c.Type !== "Base" ? `, cost ${c.Cost}` : ""})`;
+/** "SOR_010 Name, Subtitle (Leader, cost 6)": one card in a list of choices. */
+export const candidate = (c: Card) => `${cardId(c)} ${fullName(c)} (${c.Type}${c.Cost && !isToken(c) && c.Type !== "Base" ? `, cost ${c.Cost}` : ""})`;
 
 /**
  * The card a name means, from swu-db search results for it (substring matches included).

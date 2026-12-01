@@ -63,7 +63,9 @@ block.
 - `get_card` by name returns every card whose name contains the text (up to 8), not only an
   exact match; tokens print without swu-db's placeholder cost, rarity and price. It also
   accepts `Name, Subtitle` and `Name | Subtitle` (any case) for one card, and when no card
-  has that subtitle it lists the subtitles that exist, with their ids.
+  has that subtitle it lists the subtitles that exist, with their ids. A bare name puts
+  cards of exactly that name first and leaders first among them; past the 8 shown in full,
+  every other match is listed by id, name and type.
 - `list_sets` lists main sets first, oldest first, with ISO dates and each set's Premier
   status, then promo and special sets.
 - `check_deck` output: the verdict can now also read NOT FULLY CHECKED (the legality lookup
