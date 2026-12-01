@@ -213,7 +213,7 @@ ${SYNTAX}`,
     "list_sets",
     {
       description:
-        "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count and release date: main sets oldest first, each marked Premier legal, legal except N cards (suspended), or not Premier legal; then promo and special sets.",
+        "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count and release date: main sets oldest first, each marked Premier legal, legal except N cards (suspended), not Premier legal, or unclear (X of Y cards legal), or unmarked with a note when legality could not be looked up; then promo and special sets.",
       inputSchema: z.object({}),
     },
     async () => {
