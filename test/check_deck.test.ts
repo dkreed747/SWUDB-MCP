@@ -126,3 +126,123 @@ test("check_deck checks an Eternal list against the Eternal pool", async (t) => 
   assert.match(res.text, /^# Tarfful \(Eternal check\)\nLEGAL by the checks below\n/);
   assert.match(res.text, /\nCard pool checked against swu-db's Eternal legality/);
 });
+
+// The Tarfful deck again, partly by name in every accepted form, mixed with ids.
+const tarffulByName = {
+  ...tarfful,
+  leader: "tarfful",
+  base: "Origin Tree", // a bare base name; swu-db has it as "Origin Tree, Kashyyyk"
+  deck: [
+    { id: "HMW_135", count: 3 },
+    { name: "Assault Frigate", count: 3 },
+    { id: "hmw-120", count: 3 },
+    { id: "Boga, Loyal Varactyl", count: 3 },
+    { id: "HMW_147", count: 3 },
+    { id: "Ben Kenobi, Don’t Be Afraid", count: 3 }, // curly apostrophe; swu-db has a straight one
+    { id: "chewbacca | resourceful wookiee", count: 3 },
+    { id: "HMW_255", count: 3 },
+    { id: "HMW_254", count: 3 },
+    { id: "HMW_129", count: 3 },
+    { id: "Commander Gree", count: 3 },
+    { id: "HMW_130", count: 3 },
+    { id: "EWOK ARCHERS", count: 3 },
+    { name: "Ewok Brigade", count: 3 },
+    { id: "HMW_139", count: 3 },
+    { id: "Hijacked AT-ST", count: 3 },
+    { id: "Leia Organa | These are My Friends", count: 2 },
+  ],
+  sideboard: [
+    { id: "Log Trap", count: 2 },
+    { id: "HMW_150", count: 2 },
+    { id: "Overgrowth", count: 2 },
+    { name: "Lifetree Caravan", count: 2 },
+    { id: "Local Support", count: 2 },
+  ],
+};
+const NAMES = `${API}/cards/search?q=%28name*`;
+const importJson = (text: string) => text.slice(text.indexOf("## SWUDB import JSON"));
+
+test("check_deck accepts names in every form, mixed with ids, and shows the ids they became", async (t) => {
+  const byId = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  const fake = fakeUpstream(t, { ...tarffulRoutes(), [NAMES]: fixture("swudb/search-names-tarfful.json") });
+  const res = await callTool(fake.upstream, "check_deck", tarffulByName);
+  assert.equal(res.isError, false);
+  // Same cards as the deck given by id: same report, same import JSON.
+  assert.equal(res.text, byId.text);
+  assert.match(importJson(res.text), /"leader":\{"id":"HMW_010","count":1\},"base":\{"id":"HMW_024","count":1\},"deck":\[\{"id":"HMW_135","count":3\},\{"id":"HMW_140","count":3\},/);
+  assert.match(res.text, /\n3x HMW_261 \| Ben Kenobi, Don't Be Afraid \|/);
+  assert.match(res.text, /\n3x HMW_117 \| Chewbacca, Resourceful Wookiee \|/);
+  // One search for all 15 names next to the one set fetch, then the two legality searches.
+  assert.equal(fake.calls.length, 4);
+  const q = new URL(fake.calls.find((u) => u.includes("q=%28name")) ?? "").searchParams.get("q");
+  assert.match(q ?? "", /^\(name:"tarfful" or name:"Origin Tree" or name:"Assault Frigate" or name:"Boga" or name:"Ben Kenobi" or /);
+});
+
+test("check_deck accepts names in deck_json too", async (t) => {
+  const fake = fakeUpstream(t, { ...tarffulRoutes(), [NAMES]: fixture("swudb/search-names-tarfful.json") });
+  const { name, ...deck } = tarffulByName;
+  const res = await callTool(fake.upstream, "check_deck", { deck_json: JSON.stringify({ metadata: { name }, ...deck }) });
+  assert.match(res.text, /^# Tarfful \(Premier check\)\nLEGAL by the checks below\n/);
+  assert.match(importJson(res.text), /"leader":\{"id":"HMW_010","count":1\},"base":\{"id":"HMW_024","count":1\}/);
+});
+
+test("check_deck reports main deck and sideboard prices separately, with a total", async (t) => {
+  const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  assert.match(
+    res.text,
+    /\nEst\. market price, excl\. leader\/base: main deck \$25\.55 \(50 cards\), sideboard \$2\.06 \(10 cards\), total \$27\.61\n/,
+  );
+  assert.doesNotMatch(res.text, /60 priced cards/);
+});
+
+test("check_deck: ambiguous and unknown names list what to use instead; id-shaped names and bare base names resolve", async (t) => {
+  const fake = fakeUpstream(t, {
+    [`${API}/cards/hmw`]: fixture("swudb/cards-hmw-deck.json"),
+    [`${API}/cards/ig`]: none, // "IG-88" reads like set IG, card 88; there is no such set
+    [`${API}/cards/ig/88`]: fixture("swudb/card-not-found.json", 404),
+    [NAMES]: fixture("swudb/search-names-problems.json"),
+    [`${API}/cards/search?q=name%3A%22IG-88%22*`]: fixture("swudb/search-ig-88.json"),
+    [OUT]: fixture("swudb/search-out-problems.json"),
+    [SUSPENDED]: none,
+    [REPRINTS]: fixture("swudb/search-reprints-problems.json"),
+  });
+  const res = await callTool(fake.upstream, "check_deck", {
+    name: "Problems",
+    leader: "IG-88",
+    base: "Sundari",
+    deck: [
+      { id: "Chewbacca", count: 3 },
+      { id: "Ewok", count: 1 },
+      { id: "Chewbaca", count: 1 },
+      { id: "HMW_135", count: 3 },
+    ],
+  });
+  assert.equal(res.isError, false);
+  const lines = res.text.split("\n");
+  const has = (l: string) => assert.ok(lines.includes(l), `missing line: ${l}\n---\n${res.text}`);
+  // A bare name picks the card that fits where it is used: IG-88 the leader, Sundari the base.
+  assert.match(res.text, /\nLeader: SOR_012 \| IG-88, Ruthless Bounty Hunter \| Leader \|/);
+  assert.match(res.text, /\nBase: TWI_020 \| Sundari, Mandalore \| Base \|/);
+  // Seven Chewbacca units: the leaders of that name are left out, since this is the main deck.
+  has(
+    '  ERROR: "Chewbacca" matches 7 different cards; give one of these ids instead: HMW_117 Chewbacca, Resourceful Wookiee (Unit, cost 3); IBH_003 Chewbacca, Rrruuuurrr (Unit, cost 5); IC27_162 Chewbacca, Cool Backpack (Unit, cost 6); JTL_103 Chewbacca, Faithful First Mate (Unit, cost 5); LAW_034 Chewbacca, Mighty Rescuer (Unit, cost 4); SHD_050 Chewbacca, Pykesbane (Unit, cost 8); SOR_196 Chewbacca, Loyal Companion (Unit, cost 5).',
+  );
+  has(
+    '  ERROR: No card named "Ewok". Similar names: ASH_166 Ewok Warrior (Unit, cost 2); HMW_116 Ewok Brigade (Unit, cost 2); HMW_177 Adamant Ewoks (Unit, cost 2); HMW_257 Ewok Archers (Unit, cost 3). Check the spelling, or give the card\'s id.',
+  );
+  has('  ERROR: No card named "Chewbaca". Check the spelling, or give the card\'s id.');
+  // Unresolved names stay out of the import JSON, which takes ids only.
+  assert.match(
+    importJson(res.text),
+    /"leader":\{"id":"SOR_012","count":1\},"base":\{"id":"TWI_020","count":1\},"deck":\[\{"id":"HMW_135","count":3\}\],/,
+  );
+});
+
+test("check_deck rejects a card entry with neither id nor name", async (t) => {
+  const res = await callTool(fakeUpstream(t, {}).upstream, "check_deck", {
+    leader: "HMW_010",
+    base: "HMW_024",
+    deck: [{ count: 3 }],
+  });
+  assert.deepEqual(res, { text: 'Error: Each card entry needs an id or a name: {"count":3}.', isError: true });
+});

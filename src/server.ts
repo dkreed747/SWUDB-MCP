@@ -12,6 +12,7 @@ import {
   parseId,
   printingLabel,
   tokensOf,
+  useLegalReprints,
   type Card,
   type DeckInput,
   type Printings,
@@ -24,7 +25,7 @@ import {
   checkLegality,
   getCard,
   otherPrintings,
-  resolveCards,
+  resolveDeck,
   searchCards,
   tokensFor,
   type Upstream,
@@ -184,7 +185,11 @@ export function createServer(up: Upstream) {
   );
 
   const entry = z.object({
-    id: z.string().describe("Card id, e.g. 'SOR_095'"),
+    id: z.string().optional().describe("Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case"),
+    name: z
+      .string()
+      .optional()
+      .describe("Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'"),
     count: z.number().int().min(1),
   });
 
@@ -196,8 +201,11 @@ export function createServer(up: Upstream) {
       inputSchema: z.object({
         deck_json: z.string().optional().describe("SWUDB deck JSON export, as text"),
         name: z.string().optional(),
-        leader: z.string().optional().describe("Leader card id"),
-        base: z.string().optional().describe("Base card id"),
+        leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case"),
+        base: z
+          .string()
+          .optional()
+          .describe("Base card id, e.g. 'HMW_024'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case (a base name alone is enough, e.g. 'Sundari')"),
         deck: z.array(entry).optional(),
         sideboard: z.array(entry).optional(),
         format: z
@@ -217,12 +225,18 @@ export function createServer(up: Upstream) {
         } else {
           if (!args.leader || !args.base || !args.deck?.length)
             return fail(new Error("Provide deck_json, or leader, base and deck."));
-          input = { name: args.name, leader: args.leader, base: args.base, deck: args.deck, sideboard: args.sideboard };
+          const list = (es: { id?: string; name?: string; count: number }[] = []) =>
+            es.map((e) => {
+              const id = e.id?.trim() || e.name?.trim();
+              if (!id) throw new Error(`Each card entry needs an id or a name: ${JSON.stringify(e)}.`);
+              return { id, count: e.count };
+            });
+          input = { name: args.name, leader: args.leader, base: args.base, deck: list(args.deck), sideboard: list(args.sideboard) };
         }
-        const ids = [input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)];
-        const cards = await resolveCards(ids, up);
-        const legality = await checkLegality([...cards.values()], args.format ?? "premier", up);
-        return text(analyzeDeck(input, cards, legality));
+        const deck = await resolveDeck(input, up);
+        const legality = await checkLegality([...deck.cards.values()], args.format ?? "premier", up);
+        useLegalReprints(deck.input, deck.named, deck.cards, legality);
+        return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems));
       } catch (e) {
         return fail(e);
       }

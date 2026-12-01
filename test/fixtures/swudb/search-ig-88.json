@@ -1,0 +1,102 @@
+{
+ "total_cards": 3,
+ "data": [
+  {
+   "Set": "JTL",
+   "Number": "141",
+   "Name": "IG-88",
+   "Subtitle": "Murderous Phlutdroid",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER",
+    "PILOT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "4",
+   "HP": "5",
+   "FrontText": "While an enemy unit is damaged, this unit gets +3/+0.\nPiloting [C=2 Aggression Villainy] \nAttached unit gains: \u201cWhile an enemy unit is damaged, this unit gets +3/+0.\u201d",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Piloting"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.21"
+  },
+  {
+   "Set": "LAW",
+   "Number": "042",
+   "Name": "IG-88",
+   "Subtitle": "Programmed to Kill",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "6",
+   "HP": "3",
+   "FrontText": "Shielded",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Shielded"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.28"
+  },
+  {
+   "Set": "SOR",
+   "Number": "012",
+   "Name": "IG-88",
+   "Subtitle": "Ruthless Bounty Hunter",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "5",
+   "HP": "4",
+   "FrontText": "Action [{Exhaust}]: Attack with a unit. If you control more units than the defending player, the attacker gets +1/+0 for this attack.",
+   "EpicAction": "Epic Action: If you control 5 or more resources, deploy this leader.",
+   "BackText": "Each other friendly unit gains Raid 1. (They get +1/+0 while attacking.)",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.05"
+  }
+ ]
+}

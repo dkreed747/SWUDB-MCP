@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analyzeDeck, aspectPenalty, cardId, flagNotLegal, formatCard, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  analyzeDeck, aspectPenalty, baseName, cardId, flagNotLegal, formatCard, normName, pickByName, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
   tokenNames, type Card,
 } from "../src/deck.ts";
 
@@ -222,4 +222,51 @@ test("deck_json rejects null and bad entries with readable errors", () => {
   assert.throws(() => parseDeckJson(deck([{ id: "SOR_130", count: 1.5 }])), /invalid card entry/);
   const ok = parseDeckJson(deck([{ id: "SOR_128", count: "3" }, { id: "SOR_129" }]));
   assert.deepEqual(ok.deck, [{ id: "SOR_128", count: 3 }, { id: "SOR_129", count: 1 }]);
+});
+
+test("names match in any case and form; reprints are one card; different cards are ambiguous", () => {
+  const leia = (set: string, num: string, extra: Partial<Card> = {}): Card =>
+    card(set, num, "Leia Organa", "Unit", ["Command", "Heroism"], { Subtitle: "These are My Friends", ...extra });
+  const found = [
+    leia("HMW", "115"),
+    leia("XYZ", "009"), // a reprint: same card
+    card("SOR", "009", "Leia Organa", "Leader", ["Command", "Heroism"], { Subtitle: "Alliance General" }),
+    card("SOR", "001", "Leia Organa", "Unit", ["Heroism"], { Subtitle: "Defiant Princess" }),
+  ];
+  const id = (r: ReturnType<typeof pickByName>) => ("card" in r ? cardId(r.card) : r.problem);
+  for (const raw of ["Leia Organa, These are My Friends", "leia organa | these are my friends", "LEIA ORGANA |These are  My Friends"])
+    assert.equal(id(pickByName(raw, "deck", found)), "HMW_115");
+  assert.equal(id(pickByName("Leia Organa", "leader", found)), "SOR_009");
+  assert.match(id(pickByName("Leia Organa", "deck", found)), /^"Leia Organa" matches 2 different cards; give one of these ids instead: HMW_115 Leia Organa, These are My Friends \(Unit, cost 2\); SOR_001 Leia Organa, Defiant Princess \(Unit, cost 2\)\.$/);
+  // A leader named in the main deck still resolves, so the report can say it cannot go there.
+  assert.equal(id(pickByName("Leia Organa, Alliance General", "deck", found)), "SOR_009");
+  assert.equal(normName("Don’t  Be | Afraid"), "don't be, afraid");
+  assert.equal(baseName("Sundari | Mandalore"), "Sundari");
+});
+
+test("a card given by name switches to its legal reprint; one given by id keeps its printing", () => {
+  const old = card("SOR", "237", "Alliance X-Wing", "Unit", ["Heroism"]);
+  const reprint = card("LAW", "253", "Alliance X-Wing", "Unit", ["Heroism"]);
+  const byName = { id: "SOR_237", count: 3 };
+  const input = { leader: "SOR_010", base: "SOR_026", deck: [byName, { id: "SOR_100", count: 1 }] };
+  const cards = new Map([["SOR_237", old]]);
+  const legality = { format: "premier" as const, notLegal: new Map(), viaReprint: new Map([["SOR_237", reprint]]) };
+  useLegalReprints(input, new Set([byName]), cards, legality);
+  assert.deepEqual(input.deck.map((e) => e.id), ["LAW_253", "SOR_100"]);
+  assert.equal(cards.get("LAW_253"), reprint);
+  assert.equal(legality.viaReprint.size, 0);
+});
+
+test("prices are split between main deck and sideboard", () => {
+  const cards = new Map<string, Card>([
+    ["SOR_010", card("SOR", "010", "L", "Leader", ["Aggression"], { MarketPrice: "9.00" })],
+    ["SOR_021", card("SOR", "021", "B", "Base", ["Aggression"])],
+    ["SOR_100", card("SOR", "100", "A", "Unit", ["Aggression"], { MarketPrice: "1.50" })],
+    ["SOR_101", card("SOR", "101", "B", "Unit", ["Aggression"])],
+    ["SOR_102", card("SOR", "102", "C", "Unit", ["Aggression"], { MarketPrice: "0.25" })],
+  ]);
+  const report = (sideboard: { id: string; count: number }[]) =>
+    analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: [{ id: "SOR_100", count: 2 }, { id: "SOR_101", count: 1 }], sideboard }, cards);
+  assert.match(report([{ id: "SOR_102", count: 4 }]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\), sideboard \$1\.00 \(4 cards\), total \$4\.00\n/);
+  assert.match(report([]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\)\n/);
 });

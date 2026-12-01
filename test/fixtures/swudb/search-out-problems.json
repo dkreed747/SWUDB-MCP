@@ -1,0 +1,183 @@
+{
+ "total_cards": 7,
+ "data": [
+  {
+   "Set": "SHD",
+   "Number": "098",
+   "Name": "Sundari Peacekeeper",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "MANDALORIAN",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "1",
+   "HP": "5",
+   "FrontText": "Raid 2 (This unit gets +2/+0 while attacking.) \nRestore 2 (When this unit attacks, heal 2 damage from your base.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Raid",
+    "Restore"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "SOR",
+   "Number": "012",
+   "Name": "IG-88",
+   "Subtitle": "Ruthless Bounty Hunter",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "5",
+   "HP": "4",
+   "FrontText": "Action [{Exhaust}]: Attack with a unit. If you control more units than the defending player, the attacker gets +1/+0 for this attack.",
+   "EpicAction": "Epic Action: If you control 5 or more resources, deploy this leader.",
+   "BackText": "Each other friendly unit gains Raid 1. (They get +1/+0 while attacking.)",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.05"
+  },
+  {
+   "Set": "SOR",
+   "Number": "237",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "TS26",
+   "Number": "12",
+   "Name": "Sundari Palace",
+   "Subtitle": "Mandalore",
+   "Type": "Base",
+   "Aspects": [
+    "Cunning"
+   ],
+   "HP": "27",
+   "FrontText": "Epic Action: For each friendly leader unit, you may resource a card from your hand and ready it. If you do, defeat that many friendly resources at the start of the regroup phase.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.59"
+  },
+  {
+   "Set": "TS26",
+   "Number": "24",
+   "Name": "Sundari Gauntlet",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Aggression"
+   ],
+   "Traits": [
+    "MANDALORIAN",
+    "VEHICLE",
+    "TRANSPORT"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "5",
+   "Power": "6",
+   "HP": "5",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)\nOn Defense: Deal 1 damage to your base.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.29"
+  },
+  {
+   "Set": "TS26",
+   "Number": "44",
+   "Name": "Arena Reek",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "4",
+   "HP": "5",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.44"
+  },
+  {
+   "Set": "TWI",
+   "Number": "020",
+   "Name": "Sundari",
+   "Subtitle": "Mandalore",
+   "Type": "Base",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "HP": "30",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  }
+ ]
+}

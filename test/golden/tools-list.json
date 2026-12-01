@@ -101,11 +101,11 @@
           "type": "string"
         },
         "leader": {
-          "description": "Leader card id",
+          "description": "Leader card id, e.g. 'HMW_010'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
           "type": "string"
         },
         "base": {
-          "description": "Base card id",
+          "description": "Base card id, e.g. 'HMW_024'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case (a base name alone is enough, e.g. 'Sundari')",
           "type": "string"
         },
         "deck": {
@@ -114,8 +114,12 @@
             "type": "object",
             "properties": {
               "id": {
-                "type": "string",
-                "description": "Card id, e.g. 'SOR_095'"
+                "description": "Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
               },
               "count": {
                 "type": "integer",
@@ -124,7 +128,6 @@
               }
             },
             "required": [
-              "id",
               "count"
             ]
           }
@@ -135,8 +138,12 @@
             "type": "object",
             "properties": {
               "id": {
-                "type": "string",
-                "description": "Card id, e.g. 'SOR_095'"
+                "description": "Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
               },
               "count": {
                 "type": "integer",
@@ -145,7 +152,6 @@
               }
             },
             "required": [
-              "id",
               "count"
             ]
           }

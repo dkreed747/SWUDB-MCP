@@ -230,6 +230,65 @@ function epicAction(t: string): string {
   return /^[A-Z][^:.]*:/.test(s) ? s : `Epic Action: ${s}`;
 }
 
+/** Where a card goes in a deck; a name is matched against the card types that fit there. */
+export type Role = "leader" | "base" | "deck";
+
+function fits(c: Card, role: Role): boolean {
+  if (role === "leader") return c.Type === "Leader";
+  if (role === "base") return c.Type === "Base";
+  return c.Type !== "Leader" && c.Type !== "Base" && !isToken(c);
+}
+
+/** A name compared loosely: any case, curly quotes, "Name | Subtitle" as "Name, Subtitle". */
+export function normName(s: string): string {
+  return s
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\s*\|\s*/g, ", ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/** The card name part of "Name", "Name, Subtitle" or "Name | Subtitle": what to search swu-db for. */
+export function baseName(s: string): string {
+  return s.split("|")[0].split(",")[0].trim();
+}
+
+const candidate = (c: Card) => `${cardId(c)} ${fullName(c)} (${c.Type}${c.Cost && !isToken(c) && c.Type !== "Base" ? `, cost ${c.Cost}` : ""})`;
+
+/**
+ * The card a name means, from swu-db search results for it (substring matches included).
+ * The name may be "Name", "Name, Subtitle" or "Name | Subtitle" in any case; a bare name matches
+ * every card of that name, so "Sundari" finds the base Sundari, Mandalore. Cards that cannot go
+ * where the name is used (a leader named in the main deck) are set aside when others remain.
+ * Reprints of one card (groupPrintings) are not an ambiguity: the first printing in the results
+ * is taken, the one search_cards and get_card list first. Several different cards are, and the
+ * problem lists them with ids.
+ */
+export function pickByName(
+  raw: string,
+  role: Role,
+  found: Card[],
+): { card: Card } | { problem: string; /** No card has this name at all. */ unknown?: boolean } {
+  const q = normName(raw);
+  const full = found.filter((c) => normName(fullName(c)) === q);
+  const matches = full.length ? full : found.filter((c) => normName(c.Name) === q);
+  const quoted = JSON.stringify(raw.trim());
+  if (!matches.length) {
+    const part = normName(baseName(raw));
+    const near = groupPrintings(found.filter((c) => normName(c.Name).includes(part) && fits(c, role))).slice(0, 5);
+    const hint = near.length ? ` Similar names: ${near.map((g) => candidate(g.card)).join("; ")}.` : "";
+    return { problem: `No card named ${quoted}.${hint} Check the spelling, or give the card's id.`, unknown: true };
+  }
+  const fitting = matches.filter((c) => fits(c, role));
+  const groups = groupPrintings(fitting.length ? fitting : matches);
+  if (groups.length === 1) return { card: groups[0].card };
+  const list = groups.slice(0, 10).map((g) => candidate(g.card));
+  const more = groups.length > 10 ? `; and ${groups.length - 10} more` : "";
+  return { problem: `${quoted} matches ${groups.length} different cards; give one of these ids instead: ${list.join("; ")}${more}.` };
+}
+
 /** Parse a SWUDB-style JSON export into DeckInput. Throws with a readable message. */
 export function parseDeckJson(text: string): DeckInput {
   let j: any;
@@ -239,11 +298,12 @@ export function parseDeckJson(text: string): DeckInput {
     throw new Error("deck_json is not valid JSON.");
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("deck_json must be a JSON object.");
-  const one = (x: any) => (typeof x === "string" ? x : x?.id);
+  // Ids or names (see pickByName), as in the direct parameters.
+  const one = (x: any) => (typeof x === "string" ? x : (x?.id ?? x?.name));
   const list = (x: any): Entry[] =>
     Array.isArray(x)
       ? x.map((e) => {
-          const id = e?.id;
+          const id = e?.id ?? e?.name;
           const count = Number(e?.count ?? 1);
           if (typeof id !== "string" || !id.trim() || !Number.isInteger(count) || count < 1)
             throw new Error(`deck_json has an invalid card entry: ${JSON.stringify(e)} (need {"id": "SET_NUM", "count": 1+}).`);
@@ -295,12 +355,14 @@ function table(m: Map<string, number>, sortNumeric = false): string {
 
 /**
  * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
- * Without `legality` the card pool counts as not checked.
+ * Without `legality` the card pool counts as not checked. `problems` explains, by normalized
+ * id (normId of what was given), why a card did not resolve, e.g. an ambiguous name.
  */
 export function analyzeDeck(
   input: DeckInput,
   cards: Map<string, Card>,
   legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
+  problems: Map<string, string> = new Map(),
 ): string {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -337,10 +399,10 @@ export function analyzeDeck(
   const main = mergeEntries(input.deck);
   const side = mergeEntries(input.sideboard ?? []);
 
-  if (!leader) errors.push(`Leader ${leaderId} not found.`);
+  if (!leader) errors.push(problems.has(leaderId) ? `Leader: ${problems.get(leaderId)}` : `Leader ${leaderId} not found.`);
   else if (leader.Type !== "Leader") errors.push(`${fullName(leader)} is a ${leader.Type}, not a Leader.`);
   const leaderMark = leader ? pool(leader, "leader") : "";
-  if (!base) errors.push(`Base ${baseId} not found.`);
+  if (!base) errors.push(problems.has(baseId) ? `Base: ${problems.get(baseId)}` : `Base ${baseId} not found.`);
   else if (base.Type !== "Base") errors.push(`${fullName(base)} is a ${base.Type}, not a Base.`);
   const baseMark = base ? pool(base, "base") : "";
 
@@ -363,15 +425,16 @@ export function analyzeDeck(
   const offAspect: string[] = [];
   const lines: string[] = [];
   const sideLines: string[] = [];
-  let price = 0;
-  let priced = 0;
+  // Market price per section: [main deck, sideboard].
+  const price = [0, 0];
+  const priced = [0, 0];
   let penaltyCards = 0;
 
   const walk = (m: Map<string, number>, isMain: boolean) => {
     for (const [id, n] of m) {
       const c = cards.get(id);
       if (!c) {
-        errors.push(`Card ${id} not found.`);
+        errors.push(problems.get(id) ?? `Card ${id} not found.`);
         continue;
       }
       if (c.Type === "Leader" || c.Type === "Base" || /token/i.test(c.Type))
@@ -381,8 +444,8 @@ export function analyzeDeck(
       const prev = copies.get(key);
       copies.set(key, { n: (prev?.n ?? 0) + n, card: c });
       if (c.MarketPrice && !Number.isNaN(Number(c.MarketPrice))) {
-        price += Number(c.MarketPrice) * n;
-        priced += n;
+        price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
+        priced[isMain ? 0 : 1] += n;
       }
       if (!isMain) {
         sideLines.push(`${n}x ${formatCard(c, false)}${mark}`);
@@ -439,7 +502,13 @@ export function analyzeDeck(
   out.push(`Keywords: ${table(keywords)}`);
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
-  if (priced) out.push(`Est. market price (${priced} priced cards, excl. leader/base): $${price.toFixed(2)}`);
+  if (priced[0] + priced[1]) {
+    const part = (label: string, i: number, total: number) =>
+      `${label} $${price[i].toFixed(2)} (${priced[i] === total ? `${total} card${total === 1 ? "" : "s"}` : `${priced[i]} of ${total} cards priced`})`;
+    const parts = [part("main deck", 0, mainTotal)];
+    if (sideTotal) parts.push(part("sideboard", 1, sideTotal), `total $${(price[0] + price[1]).toFixed(2)}`);
+    out.push(`Est. market price, excl. leader/base: ${parts.join(", ")}`);
+  }
   out.push("");
   out.push("## Main deck");
   out.push(...lines);
@@ -462,7 +531,8 @@ export function analyzeDeck(
 }
 
 export function exportJson(input: DeckInput) {
-  const list = (m: Map<string, number>) => [...m.entries()].map(([id, count]) => ({ id, count }));
+  // A name that did not resolve to a card is left out: SWUDB imports ids only.
+  const list = (m: Map<string, number>) => [...m.entries()].filter(([id]) => parseId(id)).map(([id, count]) => ({ id, count }));
   return {
     metadata: { name: input.name ?? "Untitled deck", author: "" },
     leader: { id: normId(input.leader), count: 1 },
@@ -470,4 +540,35 @@ export function exportJson(input: DeckInput) {
     deck: list(mergeEntries(input.deck)),
     sideboard: list(mergeEntries(input.sideboard ?? [])),
   };
+}
+
+/**
+ * Where a card given by name got a printing that swu-db lists as not legal although a reprint
+ * is (Legality.viaReprint), switch to the reprint: the name did not ask for a printing.
+ * Updates `input`, `cards` and `legality` in place.
+ */
+export function useLegalReprints(
+  input: DeckInput,
+  named: Set<Entry | "leader" | "base">,
+  cards: Map<string, Card>,
+  legality: Legality,
+): void {
+  const swap = (id: string): string => {
+    const r = legality.viaReprint.get(normId(id));
+    if (!r) return id;
+    cards.set(cardId(r), r);
+    return cardId(r);
+  };
+  const swapped = new Set<string>();
+  const one = (id: string) => {
+    const to = swap(id);
+    if (to !== id) swapped.add(normId(id));
+    return to;
+  };
+  if (named.has("leader")) input.leader = one(input.leader);
+  if (named.has("base")) input.base = one(input.base);
+  for (const e of [...input.deck, ...(input.sideboard ?? [])]) if (named.has(e)) e.id = one(e.id);
+  // The warning is only for printings still in the deck because they were given by id.
+  const still = new Set([input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)].map(normId));
+  for (const id of swapped) if (!still.has(id)) legality.viaReprint.delete(id);
 }

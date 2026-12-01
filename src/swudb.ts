@@ -1,6 +1,9 @@
 // Client for the swu-db.com card API. All network access goes through the Upstream passed in.
 import {
+  baseName,
   cardId,
+  type DeckInput,
+  type Entry,
   flagNotLegal,
   type Format,
   groupPrintings,
@@ -9,7 +12,9 @@ import {
   namesToken,
   normId,
   parseId,
+  pickByName,
   printingKey,
+  type Role,
   refNumber,
   tokenNames,
   type Card,
@@ -167,8 +172,11 @@ export async function checkLegality(cards: Card[], format: Format, up: Upstream)
   return { format, notLegal, viaReprint };
 }
 
-/** Resolve ids by fetching whole sets (few requests), then single cards for variants. */
-export async function resolveCards(ids: string[], up: Upstream): Promise<Map<string, Card>> {
+/**
+ * Resolve ids by fetching whole sets (few requests), then single cards for variants.
+ * Set codes whose set came back empty (no such set) are added to `emptySets` when given.
+ */
+export async function resolveCards(ids: string[], up: Upstream, emptySets?: Set<string>): Promise<Map<string, Card>> {
   const found = new Map<string, Card>();
   const wanted = new Map<string, CardRef>();
   for (const raw of ids) {
@@ -179,7 +187,9 @@ export async function resolveCards(ids: string[], up: Upstream): Promise<Map<str
   await Promise.all(
     sets.map(async (set) => {
       try {
-        for (const c of asCards(await api(`/cards/${set.toLowerCase()}`, up))) {
+        const all = asCards(await api(`/cards/${set.toLowerCase()}`, up));
+        if (!all.length) emptySets?.add(set);
+        for (const c of all) {
           const id = cardId(c);
           if (wanted.has(id)) found.set(id, c);
         }
@@ -203,4 +213,81 @@ export async function resolveCards(ids: string[], up: Upstream): Promise<Map<str
     }),
   );
   return found;
+}
+
+/** A deck with its cards looked up, by id or by name. */
+export interface ResolvedDeck {
+  /** The input with each name that resolved replaced by the id of the card picked. */
+  input: DeckInput;
+  /** Normalized id -> Card for everything that resolved. */
+  cards: Map<string, Card>;
+  /** Why a name did not resolve (ambiguous or unknown), keyed by normId of the name as given. */
+  problems: Map<string, string>;
+  /** The places in `input` that were given as names: entries, and "leader" / "base". */
+  named: Set<Entry | "leader" | "base">;
+}
+
+/**
+ * Look up a deck's cards. Each leader, base and entry may be an id or a name ("Name",
+ * "Name, Subtitle", "Name | Subtitle", any case; see pickByName). Ids come from whole-set
+ * fetches as before; all names share one search (per 40 names) run alongside them. A string
+ * shaped like an id whose set does not exist ("IG-88", "BB-8") is tried as a name afterwards.
+ */
+export async function resolveDeck(input: DeckInput, up: Upstream): Promise<ResolvedDeck> {
+  const side = input.sideboard ?? [];
+  const raws = [input.leader, input.base, ...input.deck.map((e) => e.id), ...side.map((e) => e.id)];
+  const ids = raws.filter((r) => parseId(r));
+  const searchable = (rs: string[]) => [...new Set(rs.map(baseName).filter((n) => /[\p{L}\p{N}]/u.test(n)))];
+  const emptySets = new Set<string>();
+  const [cards, found] = await Promise.all([
+    resolveCards(ids, up, emptySets),
+    (async () => {
+      const names = searchable(raws.filter((r) => !parseId(r)));
+      return names.length ? searchNames(names, up) : [];
+    })(),
+  ]);
+  const late = new Set(ids.filter((r) => !cards.has(normId(r)) && emptySets.has(parseId(r)?.set ?? "")));
+  const lateNames = searchable([...late]);
+  const pool = lateNames.length ? [...found, ...(await searchNames(lateNames, up))] : found;
+
+  const problems = new Map<string, string>();
+  const named: ResolvedDeck["named"] = new Set();
+  // The id to use for one leader, base or entry; the raw string when it is an id or did not resolve.
+  const resolve = (raw: string, role: Role): string | undefined => {
+    const isLate = late.has(raw);
+    if (parseId(raw) && !isLate) return undefined;
+    const r = pickByName(raw, role, pool);
+    if ("card" in r) {
+      const id = cardId(r.card);
+      cards.set(id, r.card);
+      return id;
+    }
+    // An id-shaped string that is not a name either stays an id that was not found.
+    if (!(isLate && r.unknown)) problems.set(normId(raw), r.problem);
+    return undefined;
+  };
+  const entries = (list: Entry[]) =>
+    list.map((e) => {
+      const id = resolve(e.id, "deck");
+      if (!id) return e;
+      const out = { id, count: e.count };
+      named.add(out);
+      return out;
+    });
+  const leader = resolve(input.leader, "leader");
+  const base = resolve(input.base, "base");
+  if (leader) named.add("leader");
+  if (base) named.add("base");
+  return {
+    input: {
+      ...input,
+      leader: leader ?? input.leader,
+      base: base ?? input.base,
+      deck: entries(input.deck),
+      sideboard: entries(side),
+    },
+    cards,
+    problems,
+    named,
+  };
 }
