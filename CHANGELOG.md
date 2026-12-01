@@ -77,6 +77,10 @@ block.
 - `check_deck` output: the verdict can now also read NOT FULLY CHECKED (the legality lookup
   failed), and the price line gives main deck and sideboard separately with a total.
 - Tool descriptions rewritten as one consistent set.
+- Every tool rejects an argument it does not define, with an error that names it, lists the
+  valid ones and, where clear, the one probably meant (`card_id`: did you mean `id`?). Unknown
+  arguments used to be dropped silently, so `get_meta {"leader": ...}` answered for the whole
+  field. The published input schemas now say `"additionalProperties": false`.
 - Upstream requests time out (10 s; 30 s for the larger meta requests) with an error that
   says what to do.
 - The repository's `wrangler.jsonc` sets `SWU_PLAN` to `paid`, which needs the Workers paid plan.

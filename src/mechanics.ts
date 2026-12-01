@@ -11,6 +11,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type Card, cardId, formatCard, groupPrintings, isToken } from "./deck.ts";
+import { toolInput } from "./schema.ts";
 import { isoDate, type SetInfo } from "./sets.ts";
 import { api, searchCards, type Upstream } from "./swudb.ts";
 
@@ -347,7 +348,7 @@ export function registerMechanicsTool(server: McpServer, up: Upstream): void {
 With set (e.g. "HMW"): the keywords the set introduced (no card in an earlier main set has them) and the earlier keywords it uses with the set each first appeared in, each with a card count and its reminder text quoted from a named card, then the set's token cards, marked new or not.
 With keyword (e.g. "Fortify"): the first main set with it, its reminder text and older wordings, and how many cards per main set have it.
 Use it instead of reading cards to learn what a set adds or what a keyword does; then search_cards with k:<keyword> (and s:<set>) lists the cards. Derived from swu-db card data at request time: keywords and tokens only, not named abilities, traits or set themes.`,
-      inputSchema: z.object({
+      inputSchema: toolInput({
         set: z.string().optional().describe('Main set code, any case, e.g. "HMW" or "sor" (list_sets has the codes)'),
         keyword: z.string().optional().describe('One keyword, any case, e.g. "Fortify" or "raid"'),
       }),

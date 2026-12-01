@@ -1,6 +1,7 @@
 // MCP tool registrations. Kept free of Worker-only imports so tests can build the server in Node.
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { toolInput } from "./schema.ts";
 import {
   analyzeDeck,
   baseName,
@@ -168,7 +169,7 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
     {
       description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality. One row per card: id, name, type, aspects, cost, power/HP, arena, traits, rarity, market price and rules text; reprints share a row ("also printed as ...", see all_printings), variant printings are labelled, tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
 ${SYNTAX}`,
-      inputSchema: z.object({
+      inputSchema: toolInput({
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
         order: z
           .enum(["name", "setnumber", "power", "cost", "hp", "type", "rarity", "traits", "aspects", "artist", "arenas", "price"])
@@ -186,7 +187,7 @@ ${SYNTAX}`,
           .describe(
             "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and the match count, limit and offset count those rows.",
           ),
-      }),
+      }, { q: 'the search goes in "query"' }),
     },
     async ({ query, order, dir, limit, offset, include_text, all_printings }) => {
       try {
@@ -214,7 +215,7 @@ ${SYNTAX}`,
     {
       description:
         "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, 8 in full and the rest by id (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
-      inputSchema: z.object({
+      inputSchema: toolInput({
         id: z.string().optional().describe("Card or token id, e.g. 'SOR_010', 'jtl-106' or 'HMW_T03'"),
         name: z
           .string()
@@ -292,7 +293,7 @@ ${SYNTAX}`,
     {
       description:
         "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count and release date: main sets oldest first, each marked Premier legal, legal except N cards (suspended), not Premier legal, or unclear (X of Y cards legal), or unmarked with a note when legality could not be looked up; then promo and special sets.",
-      inputSchema: z.object({}),
+      inputSchema: toolInput({}),
     },
     async () => {
       try {
@@ -317,7 +318,7 @@ ${SYNTAX}`,
     },
   );
 
-  const entry = z.object({
+  const entry = toolInput({
     id: z.string().optional().describe("Card id, e.g. 'SOR_095', or a name"),
     name: z
       .string()
@@ -331,7 +332,7 @@ ${SYNTAX}`,
     {
       description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve, type/arena/keyword/trait breakdown, market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
-      inputSchema: z.object({
+      inputSchema: toolInput({
         deck_json: z.string().optional().describe("SWUDB deck JSON export, as text; entries may use names too"),
         name: z.string().optional().describe("Deck name for the report and the export"),
         leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010', or name"),

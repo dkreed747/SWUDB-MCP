@@ -57,7 +57,8 @@
       },
       "required": [
         "query"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   {
@@ -75,7 +76,8 @@
           "description": "Used when id is not given: 'Name, Subtitle' or 'Name | Subtitle' for one card (e.g. 'Han Solo, Worth the Risk'), or a name or part of one, which may match several cards",
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -84,7 +86,8 @@
     "inputSchema": {
       "type": "object",
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "properties": {}
+      "properties": {},
+      "additionalProperties": false
     }
   },
   {
@@ -131,7 +134,8 @@
             },
             "required": [
               "count"
-            ]
+            ],
+            "additionalProperties": false
           }
         },
         "sideboard": {
@@ -155,7 +159,8 @@
             },
             "required": [
               "count"
-            ]
+            ],
+            "additionalProperties": false
           }
         },
         "format": {
@@ -166,7 +171,8 @@
             "eternal"
           ]
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -243,7 +249,8 @@
           "minimum": 0,
           "maximum": 9007199254740991
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -307,7 +314,8 @@
       },
       "required": [
         "leader"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   {
@@ -384,7 +392,8 @@
           "minimum": 0,
           "maximum": 9007199254740991
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -446,7 +455,8 @@
       },
       "required": [
         "leader"
-      ]
+      ],
+      "additionalProperties": false
     }
   },
   {
@@ -497,7 +507,8 @@
             },
             "required": [
               "leader"
-            ]
+            ],
+            "additionalProperties": false
           }
         },
         "min_matches": {
@@ -506,7 +517,8 @@
           "minimum": 1,
           "maximum": 9007199254740991
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -568,7 +580,8 @@
           "minimum": 0,
           "maximum": 9007199254740991
         }
-      }
+      },
+      "additionalProperties": false
     }
   },
   {
@@ -586,7 +599,8 @@
           "description": "One keyword, any case, e.g. \"Fortify\" or \"raid\"",
           "type": "string"
         }
-      }
+      },
+      "additionalProperties": false
     }
   }
 ]
