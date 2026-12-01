@@ -146,6 +146,7 @@ test("get_card by name with a subtitle no card has lists the subtitles that exis
   const fake = fakeUpstream(t, {
     [HAN]: fixture("swudb/search-han-solo.json"),
     [HAN.replace("Han+Solo", "Han+Soloist")]: json({ total_cards: 0, data: [] }),
+    [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json"),
   });
   const res = await callTool(fake.upstream, "get_card", { name: "Han Solo, No Such Subtitle" });
   assert.equal(res.isError, true);
@@ -154,7 +155,27 @@ test("get_card by name with a subtitle no card has lists the subtitles that exis
     'Error: No Han Solo has the subtitle "No Such Subtitle". Cards named Han Solo: JTL_017 Han Solo, Never Tell Me the Odds (Leader, cost 5); SHD_013 Han Solo, Worth the Risk (Leader, cost 5); SOR_017 Han Solo, Audacious Smuggler (Leader, cost 6); SOR_198 Han Solo, Reluctant Hero (Unit, cost 7).',
   );
   const none = await callTool(fake.upstream, "get_card", { name: "Han Soloist, Worth the Risk" });
-  assert.equal(none.text, "Error: Card not found: Han Soloist, Worth the Risk.");
+  assert.equal(none.text, "Error: Card not found: Han Soloist, Worth the Risk. Did you mean: Han Solo, Worth the Risk?");
+});
+
+test("get_card offers close names for a misspelt name, from one request for swu-db's name list, and picks none", async (t) => {
+  const TARFUL = `${API}/cards/search?q=name%3A%22Tarful%22&order=setnumber`;
+  const NAMES = `${API}/catalog/card-names`;
+  const fake = fakeUpstream(t, { [TARFUL]: json({ total_cards: 0, data: [] }), [NAMES]: fixture("swudb/catalog-card-names.json") });
+  const full = await callTool(fake.upstream, "get_card", { name: "Tarful, Fighting From the Shadowlands" });
+  assert.equal(full.isError, true);
+  assert.equal(full.text, "Error: Card not found: Tarful, Fighting From the Shadowlands. Did you mean: Tarfful, Fighting From the Shadowlands?");
+  assert.deepEqual(fake.calls, [TARFUL, NAMES]);
+  const bare = await callTool(fake.upstream, "get_card", { name: "Tarful" });
+  assert.equal(bare.text, "Error: Card not found: Tarful. Did you mean: Tarfful?");
+  const nothing = fakeUpstream(t, {
+    [`${API}/cards/search?q=name%3A%22Xqzvw%22&order=setnumber`]: json({ total_cards: 0, data: [] }),
+    [NAMES]: fixture("swudb/catalog-card-names.json"),
+  });
+  assert.equal((await callTool(nothing.upstream, "get_card", { name: "Xqzvw" })).text, "Error: Card not found: Xqzvw.");
+  // Without the name list the answer is as before.
+  const down = fakeUpstream(t, { [TARFUL]: json({ total_cards: 0, data: [] }), [NAMES]: { status: 503, body: "down" } });
+  assert.equal((await callTool(down.upstream, "get_card", { name: "Tarful" })).text, "Error: Card not found: Tarful.");
 });
 
 test("get_card by name with an apostrophe and a subtitle searches the part without the apostrophe", async (t) => {

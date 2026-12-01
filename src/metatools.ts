@@ -23,7 +23,7 @@ import {
   splitDisplayName,
   withId,
 } from "./metacards.ts";
-import { getCard } from "./swudb.ts";
+import { catalogNames, getCard, nearNames } from "./swudb.ts";
 import {
   ApiError,
   archetypePath,
@@ -1319,8 +1319,11 @@ async function lookupId(input: string, w: MetaWindow, up: Upstream): Promise<Loo
 
 const sameType = (swu: string, meta: string) => !!meta && swu.toLowerCase().includes(meta.toLowerCase());
 
-/** A card given by name: exact name, every version of a name without subtitle, or partial matches. */
-async function lookupName(input: string, w: MetaWindow, up: Upstream): Promise<Lookup> {
+/**
+ * A card given by name: exact name, every version of a name without subtitle, or partial matches.
+ * `names` gives swu-db's list of card names (catalogNames), for close names when nothing matched.
+ */
+async function lookupName(input: string, w: MetaWindow, up: Upstream, names: () => Promise<string[]>): Promise<Lookup> {
   const text = input.trim();
   // "Han Solo | Reluctant Hero", "Han Solo, Reluctant Hero": search the name part, match on everything.
   const head = text.split(/\s*[|,]\s*/)[0];
@@ -1345,17 +1348,19 @@ async function lookupName(input: string, w: MetaWindow, up: Upstream): Promise<L
   const partial = k ? found.rows.filter((r) => nameKey(r.name).includes(k)) : [];
   if (partial.length) return pick(partial);
   const near = found.rows.slice(0, 3).map((r) => r.name);
+  // Nothing like it on Meta Stats: offer close names from swu-db's list (offered, not looked up).
+  const guess = near.length ? [] : nearNames(input, await names());
   return {
     input,
     rows: [],
     matches: 0,
     more: false,
-    note: `no card of this name on SWU Meta Stats.${near.length ? ` Similar names: ${near.join("; ")}.` : ""} Use a full name ("Name | Subtitle") or a card id; search_cards finds cards by text.`,
+    note: `no card of this name on SWU Meta Stats.${near.length ? ` Similar names: ${near.join("; ")}.` : ""}${guess.length ? ` Did you mean: ${guess.join("; ")}?` : ""} Use a full name ("Name | Subtitle") or a card id; search_cards finds cards by text.`,
   };
 }
 
-async function lookupCard(input: string, w: MetaWindow, up: Upstream): Promise<Lookup> {
-  return (await lookupId(input, w, up)) ?? lookupName(input, w, up);
+async function lookupCard(input: string, w: MetaWindow, up: Upstream, names: () => Promise<string[]>): Promise<Lookup> {
+  return (await lookupId(input, w, up)) ?? lookupName(input, w, up, names);
 }
 
 /** Run `fn` over `items` with at most `n` in flight, keeping order. */
@@ -1420,7 +1425,13 @@ async function cardUsage(args: UsageArgs, up: Upstream, opts: MetaToolOptions): 
         `${extra.join(", ")} ${extra.length === 1 ? "applies" : "apply"} only to the most-played listing (no cards); leave ${extra.length === 1 ? "it" : "them"} out when giving cards.`,
       );
     const w = await metaWindow(args, up, opts);
-    const found = await mapLimit(cards, SEARCH_CONCURRENCY, (c) => lookupCard(c, w, up));
+    // swu-db's name list, fetched at most once, only if a name matches nothing.
+    let names: Promise<string[]> | undefined;
+    const lazyNames = () => {
+      names ??= catalogNames(up);
+      return names;
+    };
+    const found = await mapLimit(cards, SEARCH_CONCURRENCY, (c) => lookupCard(c, w, up, lazyNames));
     const windowDecks = usageWindowDecks(found.flatMap((l) => l.rows)) || (await probeWindowDecks(w, up));
     if (!windowDecks) return emptyWindow(w, "Card usage");
     return [

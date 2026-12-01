@@ -305,7 +305,7 @@ export function pickByName(
  * without its subtitle), every card whose name contains the text, as a bare name gets. If a card
  * name matches but no subtitle does, the problem lists that name's cards with their ids.
  */
-export function pickBySubtitle(raw: string, found: Card[]): { cards: Card[] } | { problem: string } {
+export function pickBySubtitle(raw: string, found: Card[]): { cards: Card[] } | { problem: string; /** No card has this name. */ unknown?: boolean } {
   const q = normName(raw);
   const full = found.filter((c) => normName(fullName(c)) === q);
   if (full.length) return { cards: full };
@@ -316,7 +316,7 @@ export function pickBySubtitle(raw: string, found: Card[]): { cards: Card[] } | 
     .map((c) => c.Name)
     .filter((n) => q.startsWith(`${normName(n)}, `))
     .reduce((a, b) => (b.length > a.length ? b : a), "");
-  if (!name) return { problem: `Card not found: ${raw.trim()}.` };
+  if (!name) return { problem: `Card not found: ${raw.trim()}.`, unknown: true };
   const subtitle = raw.trim().split(/\s*[,|]\s*/).slice(name.split(",").length).join(", ");
   const cards = groupPrintings(found.filter((c) => normName(c.Name) === normName(name))).map((g) => candidate(g.card));
   return { problem: `No ${name} has the subtitle "${subtitle}". Cards named ${name}: ${cards.join("; ")}.` };
@@ -604,4 +604,71 @@ export function useLegalReprints(
   // The warning is only for printings still in the deck because they were given by id.
   const still = new Set([input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)].map(normId));
   for (const id of swapped) if (!still.has(id)) legality.viaReprint.delete(id);
+}
+
+// ---- Close names -----------------------------------------------------------------------------
+
+/** Comparison key: accents, case, punctuation and spacing dropped. "Padmé Amidala | Follow My Lead" -> "padmeamidalafollowmylead". */
+export function nameKey(s: string): string {
+  // NFD only where needed: it is the costly step, and most names are plain ASCII.
+  const t = /[^ -~]/.test(s) ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s;
+  return t.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Dice coefficient over character bigrams, 0..1. */
+export function similarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = new Map<number, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const g = a.charCodeAt(i) * 65536 + a.charCodeAt(i + 1);
+    grams.set(g, (grams.get(g) ?? 0) + 1);
+  }
+  let hits = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.charCodeAt(i) * 65536 + b.charCodeAt(i + 1);
+    const n = grams.get(g) ?? 0;
+    if (n > 0) {
+      hits++;
+      grams.set(g, n - 1);
+    }
+  }
+  return (2 * hits) / (a.length + b.length - 2);
+}
+
+/** The name part of "Name | Subtitle", "Name - Subtitle" (swu-db's catalog) or "Name, Subtitle". */
+export function headName(s: string): string {
+  const m = / \| | - |, /.exec(s);
+  return m ? s.slice(0, m.index) : s;
+}
+
+/**
+ * Up to `n` of `options` closest to `input`, best first, scoring at least `min`. Each option is
+ * compared whole and by its name alone (headName), so "Tarful" finds "Tarfful | Fighting From the
+ * Shadowlands" as well as "Tarful, Fighting From the Shadowlands" does. An option that contains
+ * the input (a start typed, "Tarkin") scores higher; an input that contains a short option does
+ * not ("Shadowlands" is not close to "Tarful, Fighting From the Shadowlands").
+ */
+export function closest(input: string, options: string[], n = 5, min = 0.3): string[] {
+  return closestScored(input, options, n, min).map((x) => x.o);
+}
+
+/** closest with each option's score (0 to 1.5), best first. */
+export function closestScored(input: string, options: string[], n = 5, min = 0.3): { o: string; s: number }[] {
+  const k = nameKey(input);
+  const scored = [...new Set(options)].map((o) => {
+    const whole = nameKey(o);
+    const head = headName(o);
+    const keys = head === o ? [whole] : [whole, nameKey(head)];
+    let s = 0;
+    for (const ok of keys) {
+      const contains = k.length >= 3 && (ok.includes(k) || (ok === whole && ok.length >= 3 && k.includes(ok)));
+      s = Math.max(s, similarity(k, ok) + (contains ? 0.5 : 0));
+    }
+    return { o, s };
+  });
+  return scored
+    .filter((x) => x.s >= min)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, n);
 }

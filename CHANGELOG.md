@@ -44,6 +44,9 @@ block.
   entries and inside `deck_json`: `Name`, `Name, Subtitle`, `Name | Subtitle`, or a base's
   name alone. Ambiguous or unknown names are reported with the ids to use instead.
 - `search_cards` has an `all_printings` parameter to list each printing on its own row.
+- A misspelt card name gets a "Did you mean" in `get_card`, `check_deck` and
+  `get_card_usage`, from swu-db's list of card names (one extra request, only when a name
+  matches nothing). Close names are offered, never used in its place.
 - Token ids such as `HMW_T03` work in `get_card` and `check_deck`; `get_card` shows the
   tokens a card's text creates or gives, and the card's other printings.
 - `SWU_PLAN` variable in `wrangler.jsonc` to choose between paid mode (all tools) and
@@ -83,6 +86,8 @@ block.
   left out; it now shows "(no rules text)".
 - A leader's epic action that carries its own label ("Epic Action [C=4]: ...", or a plain
   action) is printed as written instead of gaining a second "Epic Action:".
+- A misspelt leader or base in the meta tools ("Tarful") now lists the close names; the
+  short name was compared with the whole "Name | Subtitle" and never came close enough.
 - Closed meta windows and custom date ranges no longer lose their last day: SWU Meta Stats
   treats its end date as exclusive, so the server now sends the day after.
 - Mirror matchups (an archetype against itself) no longer show a win rate or 95% range in

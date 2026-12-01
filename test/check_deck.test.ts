@@ -233,6 +233,7 @@ test("check_deck: ambiguous and unknown names list what to use instead; id-shape
     [OUT]: fixture("swudb/search-out-problems.json"),
     [SUSPENDED]: none,
     [REPRINTS]: fixture("swudb/search-reprints-problems.json"),
+    [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json"),
   });
   const res = await callTool(fake.upstream, "check_deck", {
     name: "Problems",
@@ -258,7 +259,9 @@ test("check_deck: ambiguous and unknown names list what to use instead; id-shape
   has(
     '  ERROR: No card named "Ewok". Similar names: ASH_166 Ewok Warrior (Unit, cost 2); HMW_116 Ewok Brigade (Unit, cost 2); HMW_177 Adamant Ewoks (Unit, cost 2); HMW_257 Ewok Archers (Unit, cost 3). Check the spelling, or give the card\'s id.',
   );
-  has('  ERROR: No card named "Chewbaca". Check the spelling, or give the card\'s id.');
+  // A name no search found gets close names from swu-db's name list: offered, not substituted.
+  has('  ERROR: No card named "Chewbaca". Did you mean: Chewbacca; Chewbacca\'s Bowcaster? Check the spelling, or give the card\'s id.');
+  assert.equal(fake.calls.filter((u) => u.endsWith("/catalog/card-names")).length, 1);
   // Unresolved names stay out of the import JSON, which takes ids only.
   assert.match(
     importJson(res.text),

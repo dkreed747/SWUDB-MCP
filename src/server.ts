@@ -28,7 +28,9 @@ import {
   ApiError,
   api,
   asCards,
+  catalogNames,
   checkLegality,
+  didYouMean,
   getCard,
   nameTerm,
   otherPrintings,
@@ -201,7 +203,7 @@ ${SYNTAX}`,
             // "Name, Subtitle" or "Name | Subtitle": swu-db's name: never searches subtitles, so
             // search the name part and match the whole text here.
             const r = pickBySubtitle(name, await searchCards(nameTerm(baseName(name)), "setnumber", undefined, up));
-            if ("problem" in r) return fail(new Error(r.problem));
+            if ("problem" in r) return fail(new Error(r.unknown ? r.problem + didYouMean(name, await catalogNames(up)) : r.problem));
             groups = groupPrintings(r.cards);
           } else {
             groups = byNameMatch(name, groupPrintings(await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up)));
@@ -213,7 +215,8 @@ ${SYNTAX}`,
         } else {
           return fail(new Error("Provide id or name."));
         }
-        if (!groups.length) return fail(new Error(`Card not found: ${id ?? name}.`));
+        // By name only: one more (cached) request for swu-db's name list, to offer close names.
+        if (!groups.length) return fail(new Error(`Card not found: ${id ?? name}.${name ? didYouMean(name, await catalogNames(up)) : ""}`));
         const made = await tokens;
         return text(
           hiddenMatches(groups) +

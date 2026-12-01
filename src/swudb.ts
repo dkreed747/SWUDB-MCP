@@ -2,6 +2,9 @@
 import {
   baseName,
   cardId,
+  closest,
+  closestScored,
+  headName,
   type DeckInput,
   type Entry,
   flagNotLegal,
@@ -53,6 +56,46 @@ export async function searchCards(q: string, order: string | undefined, dir: str
       throw new ApiError(e.status, `${e.message} (swu-db could not run this query; check the query syntax)`);
     throw e;
   }
+}
+
+/**
+ * Every card name on swu-db, from its documented /catalog/card-names (about 2,600 names, 70 KB,
+ * one request, cached like every swu-db response), spelled "Name - Subtitle". [] if unavailable.
+ * Fetched only after a name found nothing, for a "did you mean".
+ */
+export async function catalogNames(up: Upstream): Promise<string[]> {
+  try {
+    const json = await api("/catalog/card-names", up);
+    const all: unknown[] = Array.isArray(json?.data) ? json.data : [];
+    return all.filter((x): x is string => typeof x === "string");
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Names in `names` (catalogNames) close to `name`, as "Name, Subtitle", best first; never picks
+ * one, callers offer them. Card names first (about 1,500 distinct, short), then the subtitles of
+ * only the close ones: scoring every full name against the input cost about 5 ms of CPU, half the
+ * free plan's budget; this is about 2 ms.
+ */
+export function nearNames(name: string, names: string[], n = 5): string[] {
+  const head = headName(name.trim());
+  const heads = closest(head, [...new Set(names.map(headName))], n, 0.5);
+  if (!heads.length) return [];
+  const subtitled = head !== name.trim();
+  const pool = subtitled ? names.filter((x) => heads.includes(headName(x))) : heads;
+  // With a subtitle, only the subtitles about as close as the best (not every Darth Vader).
+  const scored = closestScored(name, pool, n, subtitled ? 0.5 : 0);
+  const best = scored[0]?.s ?? 0;
+  // swu-db spells these "Name - Subtitle"; the tools take "Name, Subtitle".
+  return scored.filter((x) => !subtitled || x.s >= best - 0.1).map((x) => x.o.replace(" - ", ", "));
+}
+
+/** " Did you mean: A; B?" for `name` from `names` (catalogNames), or "" when nothing is close. */
+export function didYouMean(name: string, names: string[]): string {
+  const near = nearNames(name, names);
+  return near.length ? ` Did you mean: ${near.join("; ")}?` : "";
 }
 
 /**
@@ -264,8 +307,11 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
     }
     // An id-shaped string that is not a name either stays an id that was not found.
     if (!(isLate && r.unknown)) problems.set(normId(raw), r.problem);
+    // Offered from swu-db's name list below, unless the search already found similar names.
+    if (r.unknown && !isLate && !r.problem.includes("Similar names")) unknown.push(raw);
     return undefined;
   };
+  const unknown: string[] = [];
   const entries = (list: Entry[]) =>
     list.map((e) => {
       const id = resolve(e.id, "deck");
@@ -278,13 +324,25 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
   const base = resolve(input.base, "base");
   if (leader) named.add("leader");
   if (base) named.add("base");
+  const deck = entries(input.deck);
+  const sideboard = entries(side);
+  // Names no card has: one more (cached) request for swu-db's name list, shared by all of them.
+  if (unknown.length) {
+    const names = await catalogNames(up);
+    for (const raw of unknown) {
+      const near = didYouMean(raw, names);
+      const key = normId(raw);
+      const p = problems.get(key);
+      if (near && p) problems.set(key, p.replace(" Check the spelling", `${near} Check the spelling`));
+    }
+  }
   return {
     input: {
       ...input,
       leader: leader ?? input.leader,
       base: base ?? input.base,
-      deck: entries(input.deck),
-      sideboard: entries(side),
+      deck,
+      sideboard,
     },
     cards,
     problems,

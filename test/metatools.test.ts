@@ -308,6 +308,19 @@ test("get_archetype in a thin current window says so", async (t) => {
   assert.match(r5.text, /\nNote: only 5 decks of this archetype, so each deck moves its percentages by 20 points; treat them as anecdotes\.\n/);
 });
 
+test("a misspelt leader, base or opponent gets the close names, not a silent pick", async (t) => {
+  const fake = fakeUpstream(t, archRoutes());
+  const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
+  assert.equal(leader.isError, true);
+  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  const full = await call(fake.upstream, "get_matchups", { leader: "Tarful | Fighting From the Shadowlands", window: "previous" });
+  assert.match(full.text, /^Error: No leader matches "Tarful \| Fighting From the Shadowlands" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  const opp = await call(fake.upstream, "get_matchups", { leader: "HMW_010", opponent: "Tarful", window: "previous" });
+  assert.match(opp.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  const base = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Kachiro", window: "previous" });
+  assert.match(base.text, /^Error: No base matches "Kachiro"\. Closest: Kachirho[;.]/);
+});
+
 test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
   const fake = fakeUpstream(t, archRoutes());
   const unknown = await call(fake.upstream, "get_archetype", { leader: "Grand Mof Tarkn" });
@@ -587,6 +600,7 @@ const search = (q: string) => `${CARDS}&${PREV}&search=${q}&sortBy=usage&sortDir
 const SEARCH_CHEWIE = search("Resourceful+Wookiee");
 const SEARCH_HD = search("Hyperspace+Disaster");
 const SEARCH_HAN = search("Han+Solo");
+const CATALOG = `${API}/catalog/card-names`;
 const NO_CARDS = json({ cards: [], page: 0, pageSize: 20, total: 0, hasMore: false });
 
 const usageRoutes = (extra: Record<string, Reply> = {}) =>
@@ -636,18 +650,28 @@ test("get_card_usage cards: an id, a name in any case and a name without subtitl
 test("get_card_usage: an unknown card says so; with nothing found the window size is still known", async (t) => {
   const fake = fakeUpstream(
     t,
-    usageRoutes({ [search("Nobody+Atall")]: NO_CARDS, [search("Nobody")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json") }),
+    usageRoutes({
+      [search("Nobody+Atall")]: NO_CARDS,
+      [search("Nobody")]: NO_CARDS,
+      [search("Tarful")]: NO_CARDS,
+      [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json"),
+      [CATALOG]: fixture("swudb/catalog-card-names.json"),
+    }),
   );
-  const res = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall", "Hyperspace Disaster"], window: "previous" });
+  const res = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall", "Hyperspace Disaster", "Tarful"], window: "previous" });
   assert.equal(res.isError, false, res.text);
   assert.match(res.text, /\n"Nobody Atall": no card of this name on SWU Meta Stats\. Use a full name \("Name \| Subtitle"\) or a card id; search_cards finds cards by text\.\n/);
+  // A misspelling gets close names from swu-db's name list, fetched once for every miss; offered, not looked up.
+  assert.match(res.text, /\n"Tarful": no card of this name on SWU Meta Stats\. Did you mean: Tarfful\? Use a full name/);
+  assert.equal(fake.calls.filter((u) => u === CATALOG).length, 1);
   assert.ok(fake.calls.includes(search("Nobody"))); // one retry with the longest word
   assert.ok(!fake.calls.includes(TOP_PREV)); // the other card gave the window's size
+  clearMetaMemo();
   const alone = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall"], window: "previous" });
   assert.ok(fake.calls.includes(TOP_PREV));
   assert.match(alone.text, /\n560 decks in the window by SWU Meta Stats' card-usage count/);
   // A swu-db id with no card falls back to the name search.
-  const none = fakeUpstream(t, usageRoutes({ [`${API}/cards/hmw/999`]: { status: 404, body: "{}" }, [search("HMW_999")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json") }));
+  const none = fakeUpstream(t, usageRoutes({ [`${API}/cards/hmw/999`]: { status: 404, body: "{}" }, [search("HMW_999")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json"), [CATALOG]: fixture("swudb/catalog-card-names.json") }));
   const r404 = await call(none.upstream, "get_card_usage", { cards: ["HMW_999"], window: "previous" });
   assert.match(r404.text, /\n"HMW_999": no card of this name on SWU Meta Stats\./);
 });

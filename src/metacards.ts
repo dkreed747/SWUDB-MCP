@@ -6,7 +6,7 @@
 // a Meta Stats card search for the few names swu-db spells differently. Results are memoised per
 // isolate. Leaders and bases given by a caller are resolved against Meta Stats' own leader and
 // base lists so the name sent upstream is exactly the one Meta Stats uses.
-import { type Card, cardId, fullName, normId, parseId } from "./deck.ts";
+import { type Card, cardId, closest, fullName, nameKey, normId, parseId, similarity } from "./deck.ts";
 import { api, asCards } from "./swudb.ts";
 import {
   ApiError,
@@ -26,14 +26,7 @@ import {
 
 // ---- Name keys -------------------------------------------------------------------------------
 
-/** Comparison key: accents, case, punctuation and spacing dropped. "Padmé Amidala | Follow My Lead" -> "padmeamidalafollowmylead". */
-export function nameKey(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
+export { nameKey } from "./deck.ts";
 
 /** "Han Solo | Reluctant Hero" -> name and subtitle. A trailing "…" (Meta Stats truncates some) is reported. */
 export function splitDisplayName(display: string): { name: string; subtitle: string | null; truncated: boolean } {
@@ -53,42 +46,6 @@ export function metaName(c: Card): string {
 
 // Double-sided leaders: swu-db "Grand Moff Tarkin // The Death Star"; Meta Stats uses the front.
 const front = (s: string | undefined) => (s ?? "").split(" // ")[0].trim();
-
-/** Dice coefficient over character bigrams, 0..1. */
-function similarity(a: string, b: string): number {
-  if (a === b) return 1;
-  if (a.length < 2 || b.length < 2) return 0;
-  const grams = new Map<string, number>();
-  for (let i = 0; i < a.length - 1; i++) {
-    const g = a.slice(i, i + 2);
-    grams.set(g, (grams.get(g) ?? 0) + 1);
-  }
-  let hits = 0;
-  for (let i = 0; i < b.length - 1; i++) {
-    const g = b.slice(i, i + 2);
-    const n = grams.get(g) ?? 0;
-    if (n > 0) {
-      hits++;
-      grams.set(g, n - 1);
-    }
-  }
-  return (2 * hits) / (a.length + b.length - 2);
-}
-
-/** Up to `n` of `options` closest to `input`, best first. */
-function closest(input: string, options: string[], n = 5): string[] {
-  const k = nameKey(input);
-  const scored = [...new Set(options)].map((o) => {
-    const ok = nameKey(o);
-    const contains = k.length >= 3 && (ok.includes(k) || k.includes(ok));
-    return { o, s: similarity(k, ok) + (contains ? 0.5 : 0) };
-  });
-  return scored
-    .filter((x) => x.s >= 0.3)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, n)
-    .map((x) => x.o);
-}
 
 // ---- Names -> ids ----------------------------------------------------------------------------
 
