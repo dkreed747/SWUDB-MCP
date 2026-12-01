@@ -45,7 +45,7 @@ export function formatSets(sets: SetInfo[], notLegal: Map<string, number> | unde
   const cmp = (a: [string | undefined, string], b: [string | undefined, string]) =>
     (a[0] ?? "9999") === (b[0] ?? "9999") ? a[1].localeCompare(b[1]) : (a[0] ?? "9999") < (b[0] ?? "9999") ? -1 : 1;
   const row = (s: SetInfo, extra: (string | undefined)[]) =>
-    [s.setId, s.fullName ?? "?", `${s.numberCards ?? "?"} cards`, ...extra].filter(Boolean).join(" | ");
+    [s.setId, s.fullName ?? "?", `${s.numberCards ?? "?"} card${s.numberCards === 1 ? "" : "s"}`, ...extra].filter(Boolean).join(" | ");
 
   const main = sets.filter((s) => s.isBaseSet).sort((a, b) => cmp([date(a), a.setId], [date(b), b.setId]));
   const other = sets

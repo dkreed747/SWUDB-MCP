@@ -527,7 +527,9 @@ export function analyzeDeck(
   const marked = (c: Card, mark: string) => formatCard(c).replace(/\n|$/, `${mark}$&`);
   if (leader) out.push(`Leader: ${marked(leader, leaderMark)}`);
   if (base) out.push(`Base: ${marked(base, baseMark)}`);
-  out.push(`Aspects provided: ${provided.join(", ") || "none"}`);
+  // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
+  const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
+  out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve: ${table(curve, true)}`);
   out.push(`Types: ${table(types)}`);

@@ -144,7 +144,8 @@ test("a single day (start_date == end_date) reaches upstream as that day to the 
   const res = await call(fake.upstream, "get_meta", { start_date: "2026-11-22", end_date: "2026-11-22", limit: 1 });
   assert.equal(res.isError, false, res.text);
   assert.deepEqual(fake.calls.slice(0, 3), [BOUNDS, `${META_API}/api/archetypes?${q}`, `${META_API}/api/tierlist?mode=kyberscore&${q}`]);
-  assert.match(res.text, /^Meta: Premier, custom dates 2026-11-22 to 2026-11-22 \(spans meta windows: HMW \(Post Suspension\)\)\n558 decks in the window\./);
+  assert.match(res.text, /^Meta: Premier, custom dates 2026-11-22 to 2026-11-22 \(inside meta window "HMW \(Post Suspension\)", 2026-11-09 to 2026-11-26\)\n558 decks in the date range\./);
+  assert.match(res.text, /\nKey: deck % = share of all decks in the date range; .* tier = SWU Meta Stats' KyberScore tier computed over the same dates, before any filter here/);
 });
 
 test("get_meta by win rate hides small samples and says how many", async (t) => {
@@ -249,7 +250,8 @@ test("get_archetype with only a leader id picks its most played base and lists t
   // Copies: raw counts over the breakdown's deck count, so the three buckets add up to the play rate.
   assert.match(res.text, /\n {2}Latts Razzi \| Deadly Whipmaster \(LAW_039\) \| 94% of decks \| 3x 72%, 2x 22%\n/);
   assert.match(res.text, /\nBase cards played: Kachirho \(HMW_021\) 6\n/);
-  assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579, "full": true\}/);
+  // A tournament can hold several lists of one leader: the hint goes through the standing, not "full".
+  assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579\} lists this leader's lists from that tournament \(often several\), each with its standing and player; the best finish above placed #7\. Then add "player"/);
   assert.doesNotMatch(res.text, /Note: only/); // 1210 decks is not thin
   assertGolden("get_archetype.txt", res.text);
 });

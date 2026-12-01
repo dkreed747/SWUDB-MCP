@@ -18,7 +18,7 @@ PSOR | Spark of Rebellion - Prerelease Promos | 2 cards | promo for SOR
 PSORJ | Spark of Rebellion - Prerelease Judge Promos | 2 cards | promo for SOR
 SOROP | Spark of Rebellion - OP Promo | 20 cards | promo for SOR
 SOROPJ | Spark of Rebellion - OP Promo - Judge | 2 cards | promo for SOR
-ESHD | Shadows of the Galaxy - Event Exclusive | 1 cards | promo for SHD
+ESHD | Shadows of the Galaxy - Event Exclusive | 1 card | promo for SHD
 PSHD | Shadows of the Galaxy - Prerelease Promos | 2 cards | promo for SHD
 PSHDJ | Shadows of the Galaxy - Prerelease Promos (Judge) | 2 cards | promo for SHD
 SHDOP | Shadows of the Galaxy - OP Promo | 20 cards | promo for SHD
@@ -44,13 +44,13 @@ J25 | 2025 Judge Promos | 19 cards
 MV26 | The Mandalorian and Grogu Movie Promo | 2 cards
 P25 | 2025 Promos | 36 cards
 P26 | 2026 Promos | 48 cards
-SHDPQJ | Shadows of the Galaxy - Planetary Qualifier (Judge) | 1 cards
+SHDPQJ | Shadows of the Galaxy - Planetary Qualifier (Judge) | 1 card
 SS1 | Store Showdown - 1 | 5 cards
-SS1J | Store Showdown - 1 (Judge) | 1 cards
+SS1J | Store Showdown - 1 (Judge) | 1 card
 SS2 | Store Showdown - 2 | 5 cards
-SS2J | Store Showdown - 2 (Judge) | 1 cards
-TWIPQJ | Twilight of the Republic - Planetary Qualifier (Judge) | 1 cards
+SS2J | Store Showdown - 2 (Judge) | 1 card
+TWIPQJ | Twilight of the Republic - Planetary Qualifier (Judge) | 1 card
 TWISS | Store Showdown - 3 | 5 cards
-TWISSJ | Store Showdown - 3 (Judge) | 1 cards
+TWISSJ | Store Showdown - 3 (Judge) | 1 card
 
 Premier legality per main set is derived from swu-db's format:premier search; check single cards with format:premier or suspended:premier in search_cards.

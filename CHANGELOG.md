@@ -93,6 +93,13 @@ block.
   left out; it now shows "(no rules text)".
 - A leader's epic action that carries its own label ("Epic Action [C=4]: ...", or a plain
   action) is printed as written instead of gaining a second "Epic Action:".
+- Wording that was not true: `get_archetype`'s hint and `search_decklists`' description said
+  leader + `tournament_id` usually finds exactly one list (a tournament can hold several; the
+  hint now goes through the standing and the player); a custom date range inside one meta
+  window said it "spans" it, and `get_meta`'s key now says the tier is computed over the same
+  dates; `list_sets` printed "1 cards"; `check_deck` printed a base's aspect after the leader's
+  as if repeated by mistake ("Command, Heroism (leader) + Command (base)" now); `search_cards`'
+  description promised an arena on every row, which tokens such as Beast do not have.
 - A misspelt leader or base in the meta tools ("Tarful") now lists the close names; the
   short name was compared with the whole "Name | Subtitle" and never came close enough.
 - Closed meta windows and custom date ranges no longer lose their last day: SWU Meta Stats

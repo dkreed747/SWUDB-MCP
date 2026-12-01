@@ -306,6 +306,15 @@ function pick(bounds: MetaBoundary[], spec: string, format: MetaFormat): { b: Me
   throw new MetaInputError(`Unknown meta window "${spec}". ${help()}`);
 }
 
+/** " (inside meta window X)" for a range within one window, " (spans meta windows: X; Y)" for one across several. */
+function rangeWindows(spans: MetaBoundary[], first: string, last: string): string {
+  if (!spans.length) return "";
+  const [one] = spans;
+  if (spans.length === 1 && one.start <= first && (one.end === null || last <= one.end))
+    return ` (inside meta window "${one.label}", ${one.start} to ${one.end ?? "now"})`;
+  return ` (spans meta windows: ${spans.map((b) => b.label).join("; ")})`;
+}
+
 /**
  * Turn a caller's window choice into explicit dates plus a description for the output.
  * Fetches /api/meta-boundaries (memoised). `now` is for tests.
@@ -342,7 +351,7 @@ export async function resolveWindow(
       current: false,
       days: daysBetween(startDate, end),
       params: endDate ? { startDate, endDate: upstreamEnd(endDate) } : { startDate },
-      description: `${format}, custom dates ${startDate} to ${endDate ?? "now"}${spans.length ? ` (spans meta windows: ${spans.map((b) => b.label).join("; ")})` : ""}`,
+      description: `${format}, custom dates ${startDate} to ${endDate ?? "now"}${rangeWindows(spans, startDate, end)}`,
       previous: first > 0 ? bounds[first - 1] : null,
     };
   }

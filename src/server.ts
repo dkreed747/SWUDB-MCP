@@ -167,7 +167,7 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   server.registerTool(
     "search_cards",
     {
-      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality. One row per card: id, name, type, aspects, cost, power/HP, arena, traits, rarity, market price and rules text; reprints share a row ("also printed as ...", see all_printings), variant printings are labelled, tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
+      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality. One row per card: id, name, type, aspects, cost, power/HP, arena (where swu-db lists one), traits, rarity, market price and rules text; reprints share a row ("also printed as ...", see all_printings), variant printings are labelled, tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
 ${SYNTAX}`,
       inputSchema: toolInput({
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),

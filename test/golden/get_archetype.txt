@@ -61,4 +61,4 @@ Best finishes (5 of 6 lists):
   #12 Planetary Qualifier - Homeworlds | base Kachirho (HMW_021) | tournament_id 50665
   #14 Beskar Forge Gaming Homeworlds Planetary Qualifier | base Kachirho (HMW_021) | tournament_id 50710
   #16 Homeworlds Planetary Qualifier | base Kachirho (HMW_021) | tournament_id 50156
-Next: search_decklists {"leader": "HMW_010", "tournament_id": 50579, "full": true} gives that list ready for check_deck; search_decklists {"leader": "HMW_010", "base": "Vigilance 30 HP", "placement": "top8"} lists the top-8 lists with dates and players.
+Next: search_decklists {"leader": "HMW_010", "tournament_id": 50579} lists this leader's lists from that tournament (often several), each with its standing and player; the best finish above placed #7. Then add "player" (from that line) and "full": true for that list ready for check_deck. search_decklists {"leader": "HMW_010", "base": "Vigilance 30 HP", "placement": "top8"} lists the top-8 lists with dates and players.

@@ -265,9 +265,11 @@ export function formatMeta(v: MetaView): string {
     top8_rate: "top-8 rate",
     kyberscore: "KyberScore (SWU Meta Stats' tier list score)",
   };
+  // A custom range is not a meta window; the tier list is computed for whatever was asked.
+  const span = v.window.label === "custom dates" ? "date range" : "window";
   const out = [`Meta: ${v.window.description}`];
   out.push(
-    `${v.windowDecks ? `${plural(v.windowDecks, "deck")} in the window. ` : ""}${v.filters.length ? `Filters: ${v.filters.join("; ")}. ` : ""}Ranked by ${sortText[v.sort]}.`,
+    `${v.windowDecks ? `${plural(v.windowDecks, "deck")} in the ${span}. ` : ""}${v.filters.length ? `Filters: ${v.filters.join("; ")}. ` : ""}Ranked by ${sortText[v.sort]}.`,
   );
   if (!kept.length) {
     out.push(
@@ -287,7 +289,7 @@ export function formatMeta(v: MetaView): string {
   const note = v.windowDecks ? thinWindowNote(v.window, v.windowDecks) : null;
   if (note) out.push(note);
   out.push(
-    "Key: deck % = share of all decks in the window; WR = matches won / matches played (W-L-D, draws count as not won, mirror matches left out); top 8 = decks that made a top 8 (% of the archetype's decks), wins = tournaments won; tier = KyberScore tier for the whole window (lower is better) and its trend. Plain bases are grouped by aspect and HP (\"Vigilance 30 HP\"); special bases are named.",
+    `Key: deck % = share of all decks in the ${span}; WR = matches won / matches played (W-L-D, draws count as not won, mirror matches left out); top 8 = decks that made a top 8 (% of the archetype's decks), wins = tournaments won; tier = SWU Meta Stats' KyberScore tier computed over the same ${span === "window" ? "window" : "dates"}, before any filter here (lower is better), and its trend. Plain bases are grouped by aspect and HP ("Vigilance 30 HP"); special bases are named.`,
   );
   if (v.tierNote) out.push(v.tierNote);
   if (page.length)
@@ -619,8 +621,10 @@ export function formatArchetype(v: ArchetypeView): string {
     }
     const lid = a.leader.id ?? a.leader.name;
     const top = lists[0];
+    // The finishes carry tournament and standing but no player, and a tournament can hold several
+    // lists of one leader (9 in one live check), so the hint goes through the standing.
     out.push(
-      `Next: search_decklists {"leader": "${lid}", "tournament_id": ${top.tournamentId}, "full": true} gives that list ready for check_deck; search_decklists {"leader": "${lid}", "base": "${a.baseName}", "placement": "top8"} lists the top-8 lists with dates and players.`,
+      `Next: search_decklists {"leader": "${lid}", "tournament_id": ${top.tournamentId}} lists this leader's lists from that tournament (often several), each with its standing and player; the best finish above placed #${top.standing ?? "?"}. Then add "player" (from that line) and "full": true for that list ready for check_deck. search_decklists {"leader": "${lid}", "base": "${a.baseName}", "placement": "top8"} lists the top-8 lists with dates and players.`,
     );
   }
   return out.join("\n");
@@ -1592,7 +1596,7 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_archetype",
     {
-      description: `What tournament decks of one archetype (leader + base) actually play, and how they do: record, win rate, top-8s and tournament wins; the bases played; the card choices (core: in 90%+ of decks, popular: 50-90%, flex: under 50%), each with the share of decks running 3, 2 or 1 copies, main deck and sideboard apart; the most played matchups; and the best finishes with their tournament_id. Cards come with ids for get_card and check_deck. Use it before writing a list for a leader, after get_meta or on its own. Next: search_decklists for complete lists (leader + tournament_id finds a best finish), get_matchups for every matchup with sample sizes. Without base, the output also lists the leader's other bases.
+      description: `What tournament decks of one archetype (leader + base) actually play, and how they do: record, win rate, top-8s and tournament wins; the bases played; the card choices (core: in 90%+ of decks, popular: 50-90%, flex: under 50%), each with the share of decks running 3, 2 or 1 copies, main deck and sideboard apart; the most played matchups; and the best finishes with their tournament_id. Cards come with ids for get_card and check_deck. Use it before writing a list for a leader, after get_meta or on its own. Next: search_decklists for complete lists (leader + tournament_id lists a best finish's tournament), get_matchups for every matchup with sample sizes. Without base, the output also lists the leader's other bases.
 ${META_SOURCE}`,
       inputSchema: toolInput({
         leader: z.string().describe(LEADER_DESC),
@@ -1635,7 +1639,7 @@ ${META_SOURCE}`,
     "search_decklists",
     {
       description: `Complete tournament decklists from Melee.gg events, newest first, by leader, base, aspect, placement, tournament, player and window. One line per list: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and tournament_id. With full: true each list is followed by "check_deck: {...}", exactly check_deck's arguments (cards as {id, count}, or {name, count} where no id was found): pass it to check_deck unchanged to validate and analyse that list, or edit it into your own deck.
-Use it for real lists once get_meta or get_archetype show what is played; get_archetype's best finishes give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (10 per page), then ask for the lists you want with full: true (3 per page; narrow with tournament_id, player or offset). A base card filters that exact base; a group label is filtered from the lists of its aspect, so pages can be short.
+Use it for real lists once get_meta or get_archetype show what is played; get_archetype's best finishes give a tournament_id and standing: leader + tournament_id lists that tournament's lists for the leader (often several), and player narrows to one. Scan summaries first (10 per page), then ask for the lists you want with full: true (3 per page; narrow with tournament_id, player or offset). A base card filters that exact base; a group label is filtered from the lists of its aspect, so pages can be short.
 ${META_SOURCE}`,
       inputSchema: toolInput({
         leader: z.string().optional().describe(LEADER_DESC),

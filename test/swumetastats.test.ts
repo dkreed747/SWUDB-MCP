@@ -193,7 +193,8 @@ test("explicit dates are validated and described", async (t) => {
   const day = await resolveWindow("Premier", { startDate: "2026-11-22", endDate: "2026-11-22" }, up, NOW);
   assert.deepEqual(day.params, { startDate: "2026-11-22", endDate: "2026-11-23" });
   assert.equal(day.days, 1);
-  assert.equal(day.description, "Premier, custom dates 2026-11-22 to 2026-11-22 (spans meta windows: HMW (Post Suspension))");
+  // A range inside one window says so, rather than "spans" one window.
+  assert.equal(day.description, 'Premier, custom dates 2026-11-22 to 2026-11-22 (inside meta window "HMW (Post Suspension)", 2026-11-09 to 2026-11-26)');
   // Month and year ends roll over.
   assert.equal((await resolveWindow("Premier", { startDate: "2026-12-31", endDate: "2026-12-31" }, up, NOW)).params.endDate, "2027-01-01");
   assert.equal((await resolveWindow("Premier", { startDate: "2028-02-28", endDate: "2028-02-28" }, up, NOW)).params.endDate, "2028-02-29");

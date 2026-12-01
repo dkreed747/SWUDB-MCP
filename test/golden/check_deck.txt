@@ -17,7 +17,7 @@ Leader: SOR_010 | Darth Vader, Dark Lord of the Sith | Leader | Aggression/Villa
     Back: On Attack: You may deal 2 damage to a unit.
 Base: SOR_026 | Catacombs of Cadera, Jedha | Base | Aggression | -/30 | Common | $0.11 | NOT IN PREMIER POOL
     (no rules text)
-Aspects provided: Aggression, Villainy, Aggression
+Aspects provided: Aggression, Villainy (leader) + Aggression (base)
 Main deck: 13 cards | Sideboard: 1
 Cost curve: 1: 3, 2: 9
 Types: Unit: 12
