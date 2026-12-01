@@ -5,6 +5,9 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Serve only the one workers.dev address; no per-version Preview URLs (each would be another
+  // address to find). Explicit so a deploy never leaves them as the account default.
+  "preview_urls": false,
   // Deployment mode: "paid" adds tools that need the Workers paid plan's limits (CPU time,
   // larger upstream responses); "free", unset or anything else leaves them out. Needs a deploy to change.
   "vars": { "SWU_PLAN": "paid" }

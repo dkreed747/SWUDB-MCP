@@ -1,4 +1,5 @@
 import { createMcpHandler } from "agents/mcp/server";
+import { requireToken } from "./auth.ts";
 import { createServer, parsePlan } from "./server.ts";
 import type { Upstream } from "./upstream.ts";
 
@@ -6,6 +7,8 @@ import type { Upstream } from "./upstream.ts";
 export interface Env {
   /** "paid" turns on tools that need the Workers paid plan's limits; anything else means free. Set in wrangler.jsonc. */
   SWU_PLAN?: string;
+  /** The token every request must present (see auth.ts). A Worker secret, or .dev.vars locally; never a var. */
+  MCP_AUTH_TOKEN?: string;
 }
 
 /** Real network and edge cache for one request. */
@@ -18,14 +21,12 @@ function workerUpstream(ctx: ExecutionContext): Upstream {
 }
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext) {
-    const url = new URL(request.url);
-    if (url.pathname === "/") {
-      return new Response("SWU deck-building MCP server. Connect an MCP client to /mcp", {
-        headers: { "Content-Type": "text/plain" },
-      });
-    }
-    const plan = parsePlan(env.SWU_PLAN);
-    return createMcpHandler(() => createServer(workerUpstream(ctx), { plan }))(request, env, ctx);
-  },
+  // Authentication runs first, so nothing below (not even CORS preflight answers) is reachable without the token.
+  fetch: requireToken<Env, ExecutionContext>(
+    (env) => env.MCP_AUTH_TOKEN,
+    (request, env, ctx) => {
+      const plan = parsePlan(env.SWU_PLAN);
+      return createMcpHandler(() => createServer(workerUpstream(ctx), { plan }))(request, env, ctx);
+    },
+  ),
 } satisfies ExportedHandler<Env>;
