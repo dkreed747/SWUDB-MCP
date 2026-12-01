@@ -1,5 +1,5 @@
 Most played cards: Premier meta window "Icons 2027" (IC27), 2026-11-27 to now (5 days so far), the current window
-560 decks in the window.
+560 decks in the window by SWU Meta Stats' card-usage count, which the % below are of (its archetype figures, as in get_meta, can count a few decks fewer).
 Note: only 560 decks in this window (it started 2026-11-27, 5 days ago), so these numbers are noisy. For a larger sample, call again with window "previous" ("HMW (Post Suspension)", 2026-11-09 to 2026-11-26).
 Filters: units, events and upgrades (leaders and bases: card_type, or get_meta for archetypes). Ranked by decks playing them.
 Ranks 1-6; next page: offset 6:

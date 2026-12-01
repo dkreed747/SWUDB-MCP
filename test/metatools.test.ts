@@ -245,7 +245,7 @@ test("get_archetype with only a leader id picks its most played base and lists t
     res.text,
     /\nNo base given, so this is the leader's most played base\. Its bases in this window: Vigilance 30 HP 18 decks \(1\.5%\); Vigilance 27 HP - Splash 1 deck \(0\.1%\)\. Pass base to see another\.\n/,
   );
-  assert.match(res.text, /\nRecord: 18 decks \(1\.5% of 1210 in the window\) \| top 8: 1 \(5\.6%\), 0 tournament wins \| WR 31\.5% over 89 matches \(28-54-7\)\n/);
+  assert.match(res.text, /\nRecord: 18 decks \(1\.5% of 1210 in the window\) \| top 8: 1 \(5\.6%\), 0 tournament wins \| WR 31\.5% over 89 matches \(28-54-7, mirrors not included\)\n/);
   // Copies: raw counts over the breakdown's deck count, so the three buckets add up to the play rate.
   assert.match(res.text, /\n {2}Latts Razzi \| Deadly Whipmaster \(LAW_039\) \| 94% of decks \| 3x 72%, 2x 22%\n/);
   assert.match(res.text, /\nBase cards played: Kachirho \(HMW_021\) 6\n/);
@@ -506,6 +506,37 @@ test("matchupRows sums an opponent's rows into its base group; wilson ranges", a
   assert.equal(Math.round(hi * 100), 59);
 });
 
+test("a mirror shows its match count and upstream's one-sided record, never a win rate, in get_matchups and get_archetype", async (t) => {
+  // Archetype detail lists each mirror match once, from one player's side: 14-15-9 live for Mace Windu.
+  const detail = JSON.parse(fixture("swumetastats/meta-detail-tarfful-prev.json").body as string);
+  const tarfful = "Tarfful | Fighting From the Shadowlands";
+  detail.archetypeStats.matchups.push({ oppLeader: tarfful, oppBase: "Vigilance 30 HP", oppBaseRaw: "Kachirho", games: 38, wins: 14, losses: 15, draws: 9 });
+  const fake = fakeUpstream(t, archRoutes({ [DETAIL_PREV]: json(detail) }));
+  const args = { leader: "HMW_010", base: "Vigilance 30 HP", window: "previous" };
+  const mirror =
+    "| 38 matches | no win rate: both players are this archetype (SWU Meta Stats' 14-15-9 counts each match from one player's side, so it is not a result)";
+  const mu = await call(fake.upstream, "get_matchups", args);
+  assert.equal(mu.isError, false, mu.text);
+  const row = lines(mu.text, /\(mirror\)/);
+  assert.deepEqual(row, [`vs ${tarfful} (HMW_010) / Vigilance 30 HP (mirror) ${mirror}`]);
+  assert.match(mu.text, /\nOverall: 18 decks, 89 matches 28-54-7, WR 31\.5% \(mirror matches not included\)\.\n/);
+  // Sorting by win rate puts the mirror last: it has none.
+  for (const sort of ["best", "worst"]) {
+    const sorted = lines((await call(fake.upstream, "get_matchups", { ...args, sort })).text, /^vs /);
+    assert.match(sorted[sorted.length - 1], /\(mirror\)/, sort);
+  }
+  const arch = await call(fake.upstream, "get_archetype", args);
+  assert.deepEqual(lines(arch.text, /\(mirror\)/), [`  vs ${tarfful} (HMW_010) / Vigilance 30 HP (mirror) ${mirror}`]);
+  assert.doesNotMatch(arch.text, /mirror\).*WR/);
+});
+
+test("card usage is cached as long as the archetype statistics, other card lists for a day", async () => {
+  const { metaTtl, META_TTL } = await import("../src/swumetastats.ts");
+  assert.equal(metaTtl("/api/cards", { type: "all", includeUsage: true }), META_TTL.stats);
+  assert.equal(metaTtl("/api/cards", { type: "leaders" }), META_TTL.cards);
+  assert.equal(metaTtl("/api/archetypes"), META_TTL.stats);
+});
+
 test("get_matchups in a thin window, with no decks, and on errors", async (t) => {
   const detail = JSON.parse(fixture("swumetastats/meta-detail-tarfful-prev.json").body as string);
   detail.totalMetaDecks = 558;
@@ -575,7 +606,7 @@ test("get_card_usage default: the most played cards of the current window, expli
   assert.equal(res.isError, false, res.text);
   // One request beyond the window list: ids come from Meta Stats' own set and number.
   assert.deepEqual(fake.calls, [BOUNDS, TOP_CUR]);
-  assert.match(res.text, /^Most played cards: Premier meta window "Icons 2027" \(IC27\), 2026-11-27 to now \(5 days so far\), the current window\n560 decks in the window\.\nNote: only 560 decks in this window \(it started 2026-11-27, 5 days ago\)/);
+  assert.match(res.text, /^Most played cards: Premier meta window "Icons 2027" \(IC27\), 2026-11-27 to now \(5 days so far\), the current window\n560 decks in the window by SWU Meta Stats' card-usage count, which the % below are of \(its archetype figures, as in get_meta, can count a few decks fewer\)\.\nNote: only 560 decks in this window \(it started 2026-11-27, 5 days ago\)/);
   assert.match(res.text, /\nFilters: units, events and upgrades \(leaders and bases: card_type, or get_meta for archetypes\)\. Ranked by decks playing them\.\nRanks 1-6; next page: offset 6:\n/);
   // totalUsage and pct1-3 are percentages upstream; shown as % of the window's decks.
   assert.match(res.text, /\n1\. Hyperspace Disaster \(SEC_078\) \| Event, Vigilance, cost 7 \| 223 decks \(39\.8%\) \| 3x 5\.2%, 2x 25\.9%, 1x 20\.4%\n/);
@@ -590,7 +621,7 @@ test("get_card_usage cards: an id, a name in any case and a name without subtitl
   assert.deepEqual(fake.calls.slice(0, 1), [BOUNDS]);
   assert.deepEqual(new Set(fake.calls.slice(1)), new Set([`${API}/cards/hmw/117`, SEARCH_CHEWIE, search("hyperspace+disaster"), SEARCH_HAN]));
   assert.equal(fake.calls.length, 5);
-  assert.match(res.text, /^Card usage: Premier meta window "HMW \(Post Suspension\)" \(HMW\), 2026-11-09 to 2026-11-26\n1213 decks in the window\.\n/);
+  assert.match(res.text, /^Card usage: Premier meta window "HMW \(Post Suspension\)" \(HMW\), 2026-11-09 to 2026-11-26\n1213 decks in the window by SWU Meta Stats' card-usage count, /);
   assert.doesNotMatch(res.text, /Note: only/);
   // Given by id: searched by subtitle, shown with the caller's id; rows keep the input order.
   const body = res.text.split("\n").slice(2, 5);
@@ -614,7 +645,7 @@ test("get_card_usage: an unknown card says so; with nothing found the window siz
   assert.ok(!fake.calls.includes(TOP_PREV)); // the other card gave the window's size
   const alone = await call(fake.upstream, "get_card_usage", { cards: ["Nobody Atall"], window: "previous" });
   assert.ok(fake.calls.includes(TOP_PREV));
-  assert.match(alone.text, /\n560 decks in the window\./);
+  assert.match(alone.text, /\n560 decks in the window by SWU Meta Stats' card-usage count/);
   // A swu-db id with no card falls back to the name search.
   const none = fakeUpstream(t, usageRoutes({ [`${API}/cards/hmw/999`]: { status: 404, body: "{}" }, [search("HMW_999")]: NO_CARDS, [TOP_PREV]: fixture("swumetastats/cards-usage-top-current.json") }));
   const r404 = await call(none.upstream, "get_card_usage", { cards: ["HMW_999"], window: "previous" });

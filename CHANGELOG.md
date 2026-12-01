@@ -83,6 +83,15 @@ block.
   action) is printed as written instead of gaining a second "Epic Action:".
 - Closed meta windows and custom date ranges no longer lose their last day: SWU Meta Stats
   treats its end date as exclusive, so the server now sends the day after.
+- Mirror matchups (an archetype against itself) no longer show a win rate or 95% range in
+  `get_matchups` and `get_archetype`: SWU Meta Stats records each mirror match from one
+  player's side only, so its W-L-D there is not a result. Every meta tool now shows a mirror's
+  match count only, quotes upstream's record as such, and says that the overall W-L-D leaves
+  mirrors out (as upstream's does).
+- `get_card_usage` no longer prints a window total under the same label as `get_meta` when
+  the two disagree: SWU Meta Stats' card usage counts a few more decks per window than its
+  archetype figures (560 against 558), so the line now says whose count it is. Card usage is
+  cached for 3 hours like the other statistics, not 24.
 
 ### Security
 

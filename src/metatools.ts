@@ -286,7 +286,7 @@ export function formatMeta(v: MetaView): string {
   const note = v.windowDecks ? thinWindowNote(v.window, v.windowDecks) : null;
   if (note) out.push(note);
   out.push(
-    "Key: deck % = share of all decks in the window; WR = matches won / matches played (W-L-D, draws count as not won); top 8 = decks that made a top 8 (% of the archetype's decks), wins = tournaments won; tier = KyberScore tier for the whole window (lower is better) and its trend. Plain bases are grouped by aspect and HP (\"Vigilance 30 HP\"); special bases are named.",
+    "Key: deck % = share of all decks in the window; WR = matches won / matches played (W-L-D, draws count as not won, mirror matches left out); top 8 = decks that made a top 8 (% of the archetype's decks), wins = tournaments won; tier = KyberScore tier for the whole window (lower is better) and its trend. Plain bases are grouped by aspect and HP (\"Vigilance 30 HP\"); special bases are named.",
   );
   if (v.tierNote) out.push(v.tierNote);
   if (page.length)
@@ -560,7 +560,7 @@ export function formatArchetype(v: ArchetypeView): string {
   const decks = num(d.totalDecks);
   const counts = d.deckCounts ?? {};
   out.push(
-    `Record: ${plural(decks, "deck")}${a.windowDecks ? ` (${pct(decks / a.windowDecks)} of ${a.windowDecks} in the window)` : ""} | top 8: ${num(counts.top8)} (${pct(decks ? num(counts.top8) / decks : 0)}), ${plural(num(counts.winners), "tournament win")} | WR ${pct(num(st.overallWinRate))} over ${plural(num(st.totalGames), "match", "matches")} (${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)})`,
+    `Record: ${plural(decks, "deck")}${a.windowDecks ? ` (${pct(decks / a.windowDecks)} of ${a.windowDecks} in the window)` : ""} | top 8: ${num(counts.top8)} (${pct(decks ? num(counts.top8) / decks : 0)}), ${plural(num(counts.winners), "tournament win")} | WR ${pct(num(st.overallWinRate))} over ${plural(num(st.totalGames), "match", "matches")} (${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)}, mirrors not included)`,
   );
 
   out.push(...sampleNotes(a, decks));
@@ -600,8 +600,13 @@ export function formatArchetype(v: ArchetypeView): string {
     out.push(
       `Most played matchups (${Math.min(rows.length, v.maxMatchups)} of ${plural(rows.length, "opponent")}; get_matchups lists them all with sample-size filtering):`,
     );
+    const self = `${a.leader.name}::${a.baseName}`;
     for (const r of rows.slice(0, v.maxMatchups))
-      out.push(`  vs ${opponent(r, idMap)} | ${plural(r.matches, "match", "matches")} ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)}`);
+      out.push(
+        isMirror(r, self)
+          ? `  vs ${opponent(r, idMap)} (mirror) | ${plural(r.matches, "match", "matches")} | ${mirrorNote(r)}`
+          : `  vs ${opponent(r, idMap)} | ${plural(r.matches, "match", "matches")} ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)}`,
+      );
   }
 
   if (lists.length && v.maxLists > 0) {
@@ -636,19 +641,46 @@ export function wilson(k: number, n: number): [number, number] {
 export const MATCHUP_SORTS = ["matches", "best", "worst"] as const;
 export type MatchupSort = (typeof MATCHUP_SORTS)[number];
 
-export function formatMatchupRow(r: MatchupRow, idMap: Map<string, CardIdResult>, self: string): string {
-  const [lo, hi] = wilson(r.wins, r.matches);
-  const mirror = `${r.oppLeader}::${r.oppBase}` === self ? " (mirror)" : "";
-  return `vs ${opponent(r, idMap)}${mirror} | ${plural(r.matches, "match", "matches")} | ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)} (95% range ${Math.round(lo * 100)}-${Math.round(hi * 100)}%)`;
+/**
+ * The mirror's line after its match count. Archetype detail lists each mirror match once, from
+ * one player's side (checked live: Mace Windu / Vigilance 30 HP, Icons 2027, 38 distinct match
+ * ids recorded 14-15-9), so its W-L-D depends on who was which player and its win rate means
+ * nothing: from the archetype's side every decided mirror is one win and one loss. Upstream's
+ * overall record leaves mirrors out (that archetype's other rows add up to 166-158-33 of its
+ * 168-158-33; Lando Calrissian / Vigilance 30 HP in HMW (Post Suspension) the same way).
+ */
+export function mirrorNote(r: MatchupRow): string {
+  return `no win rate: both players are this archetype (SWU Meta Stats' ${r.wins}-${r.losses}-${r.draws} counts each match from one player's side, so it is not a result)`;
 }
 
-/** Rows to show after the threshold, opponent filter and sort; plus what was hidden. Pure. */
-export function matchupPage(rows: MatchupRow[], minMatches: number, sort: MatchupSort, limit: number, opponentLeader?: string) {
+export function formatMatchupRow(r: MatchupRow, idMap: Map<string, CardIdResult>, self: string): string {
+  const head = `vs ${opponent(r, idMap)}`;
+  if (isMirror(r, self)) return `${head} (mirror) | ${plural(r.matches, "match", "matches")} | ${mirrorNote(r)}`;
+  const [lo, hi] = wilson(r.wins, r.matches);
+  return `${head} | ${plural(r.matches, "match", "matches")} | ${r.wins}-${r.losses}-${r.draws} | WR ${pct(r.matches ? r.wins / r.matches : 0)} (95% range ${Math.round(lo * 100)}-${Math.round(hi * 100)}%)`;
+}
+
+/** True for the row of the archetype against itself; `self` is "leader::base" as the rows key it. */
+const isMirror = (r: MatchupRow, self: string | undefined) => `${r.oppLeader}::${r.oppBase}` === self;
+
+/**
+ * Rows to show after the threshold, opponent filter and sort; plus what was hidden. Pure.
+ * `self` marks the mirror row, which has no win rate: sorts by win rate put it last.
+ */
+export function matchupPage(
+  rows: MatchupRow[],
+  minMatches: number,
+  sort: MatchupSort,
+  limit: number,
+  opponentLeader?: string,
+  self?: string,
+) {
   const scoped = opponentLeader ? rows.filter((r) => r.oppLeader === opponentLeader) : rows;
   const kept = scoped.filter((r) => r.matches >= minMatches);
   const hidden = scoped.filter((r) => r.matches < minMatches);
   const wr = (r: MatchupRow) => (r.matches ? r.wins / r.matches : 0);
   const sorted = [...kept].sort((a, b) => {
+    if (sort !== "matches" && isMirror(a, self) !== isMirror(b, self)) return isMirror(a, self) ? 1 : -1;
     if (sort === "best") return wr(b) - wr(a) || b.matches - a.matches;
     if (sort === "worst") return wr(a) - wr(b) || b.matches - a.matches;
     return b.matches - a.matches || wr(b) - wr(a);
@@ -685,11 +717,12 @@ export function formatMatchups(v: MatchupsView): string {
       `No base given, so this is the leader's most played base. Its bases in this window: ${formatBases(a.bases, a.windowDecks, idMap)}. Pass base to see another.`,
     );
   out.push(
-    `Overall: ${plural(num(d.totalDecks), "deck")}, ${plural(num(st.totalGames), "match", "matches")} ${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)}, WR ${pct(num(st.overallWinRate))}.`,
+    `Overall: ${plural(num(d.totalDecks), "deck")}, ${plural(num(st.totalGames), "match", "matches")} ${num(st.totalWins)}-${num(st.totalLosses)}-${num(st.totalDraws)}, WR ${pct(num(st.overallWinRate))} (mirror matches not included).`,
   );
   out.push(...sampleNotes(a, num(d.totalDecks)));
   const rows = matchupRows(d);
-  const p = matchupPage(rows, v.minMatches, v.sort, v.limit, v.opponent?.name);
+  const self = `${a.leader.name}::${a.baseName}`;
+  const p = matchupPage(rows, v.minMatches, v.sort, v.limit, v.opponent?.name, self);
   const sortText: Record<MatchupSort, string> = {
     matches: "most played first",
     best: "best win rate first",
@@ -701,11 +734,10 @@ export function formatMatchups(v: MatchupsView): string {
     out.push(
       `${plural(p.scoped.length, "opponent archetype")}${scope}; ${p.kept} with at least ${plural(v.minMatches, "match", "matches")} (min_matches), ${sortText[v.sort]}${p.page.length < p.kept ? `, showing ${p.page.length}` : ""}.${p.hiddenRows ? ` Hidden as too small to judge: ${plural(p.hiddenRows, "opponent")} with ${plural(p.hiddenMatches, "match", "matches")} between them.` : ""}`,
     );
-    const self = `${a.leader.name}::${a.baseName}`;
     for (const r of p.page) out.push(formatMatchupRow(r, idMap, self));
   }
   out.push(
-    "Key: one row per opponent leader + base, with plain bases grouped by aspect and HP as in get_meta (SWU Meta Stats records the actual base; these are its group totals). Matches are best-of-three rounds, W-L-D from this archetype's side; WR = matches won / matches played. 95% range: where the true win rate plausibly lies given the sample (Wilson interval); a wide range means too few matches to call the matchup.",
+    "Key: one row per opponent leader + base, with plain bases grouped by aspect and HP as in get_meta (SWU Meta Stats records the actual base; these are its group totals). Matches are best-of-three rounds, W-L-D from this archetype's side; WR = matches won / matches played. 95% range: where the true win rate plausibly lies given the sample (Wilson interval); a wide range means too few matches to call the matchup. A mirror shows only its match count.",
   );
   return out.join("\n");
 }
@@ -758,7 +790,7 @@ function rowArchetype(leader: unknown, baseGroup: unknown, aspect: unknown, base
  * Cells between the archetypes in `keys` (archKey of leader and base group), keyed "a=>b".
  * Actual bases are summed into their groups. On the diagonal (a mirror, including two bases of
  * one group) both sides of every match are in the rows, so the sums are halved: the match count
- * is right, and the record is 50% by construction.
+ * is right, and the record is 50% by construction, so formatTable shows only the count.
  */
 export function tableCells(rows: any[], keys: Set<string>): Map<string, TableCell> {
   const cells = new Map<string, TableCell>();
@@ -899,7 +931,7 @@ export function formatTable(v: TableView): string {
       : `${pairs === 1 ? "The pairing has" : `Every one of the ${pairs} pairings has`} at least ${plural(v.minMatches, "match", "matches")}.`,
   );
   out.push(
-    "Key: matches are best-of-three rounds; W-L-D and WR (matches won / matches played, draws count as not won) are from the side of the archetype the line or block is about. 95% range: where the true win rate plausibly lies given the sample (Wilson interval). \"vs the other N\" adds up all of an archetype's matches against the others here, small pairings included. A mirror's win rate is 50% by definition, so only its count is shown. SWU Meta Stats records the actual base; plain bases are summed into their aspect and HP group as in get_meta.",
+    "Key: matches are best-of-three rounds; W-L-D and WR (matches won / matches played, draws count as not won) are from the side of the archetype the line or block is about. 95% range: where the true win rate plausibly lies given the sample (Wilson interval). \"vs the other N\" adds up all of an archetype's matches against the others here, small pairings included. A mirror shows only its match count: it has no win rate for the archetype (each decided match is a win and a loss for it), and SWU Meta Stats leaves mirrors out of the overall WR. SWU Meta Stats records the actual base; plain bases are summed into their aspect and HP group as in get_meta.",
   );
   const lead = arch[0];
   out.push(
@@ -1069,6 +1101,12 @@ const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
 //   usage.pct1/2/3    = % of all decks in the window with exactly 1, 2 or 3+ copies in at least
 //     one section; main deck and sideboard are counted apart, so a deck with 2 in the main deck
 //     and 1 in the sideboard is in both pct2 and pct1, and the three can add up to more than totalUsage.
+// The decks these percentages are of are not quite the decks /api/archetypes, /api/tierlist and
+// /api/decklists count: checked live on 2026-12-01, Icons 2027 had 558 decks there and in the sum
+// of every leader's usage appearances, but appearances / totalUsage gave 560 for every row (1210
+// against 1213 for HMW (Post Suspension)), fetched within seconds of each other. So upstream's
+// usage apparently divides by a few decks whose leader it does not count anywhere; which ones is
+// not visible in its data. get_card_usage says whose count it prints.
 // One row per card name (usage covers every printing; set/number is the earliest printing, and
 // its case and padding vary: "sec"/"78", "SEC"/"015"). winRate is never sent; sortBy=winrate
 // falls back to name order. Undocumented but working: aspects=A,B (cards with all of them) and
@@ -1344,8 +1382,16 @@ export function formatLookup(l: Lookup): string[] {
   return [`"${l.input}" matches ${count}${shown}:`, ...l.rows.map((r) => `  ${formatUsageRow(r)}`)];
 }
 
+/**
+ * The window's size as get_card_usage reports it. Upstream's usage percentages are of more decks
+ * than its archetype figures count (checked live: 560 against 558 in Icons 2027, 1213 against
+ * 1210 in HMW (Post Suspension), where the leaders' appearances add up to the smaller number),
+ * so the line says whose count it is rather than contradict get_meta under the same label.
+ */
 function windowLines(w: MetaWindow, windowDecks: number): string[] {
-  const out = [`${plural(windowDecks, "deck")} in the window.`];
+  const out = [
+    `${plural(windowDecks, "deck")} in the window by SWU Meta Stats' card-usage count, which the % below are of (its archetype figures, as in get_meta, can count a few decks fewer).`,
+  ];
   const thin = thinWindowNote(w, windowDecks);
   if (thin) out.push(thin);
   return out;

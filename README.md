@@ -271,6 +271,10 @@ Do not run `UPDATE_GOLDEN=1 npm test`: update mode rewrites every golden without
   JSON export (`deck_json`) or as card lists, by id or by name.
 - `check_deck` does not check leader or base text that changes deck-building rules.
 - The Beast token has no arena in swu-db's data, so none is shown.
+- SWU Meta Stats' card usage counts a few more decks per window than its archetype figures
+  (560 against 558 in one window); `get_card_usage` says that its total is the card-usage
+  count. Its record of a mirror matchup counts each match from one player's side, so the
+  meta tools show only a mirror's match count.
 - `get_mechanics` derives set mechanics from card data: it covers keywords and tokens
   only, not named abilities, traits or set themes.
 - SWU Meta Stats covers Premier and Eternal only. A new meta window can be days old; the

@@ -16,18 +16,22 @@ const HOUR = 60 * 60;
 export const META_TTL = {
   /** /api/meta-boundaries. A new window appears when a set releases or a ban list lands. */
   boundaries: 12 * HOUR,
-  /** /api/cards (card lists and searches). */
+  /** /api/cards (card lists and searches) without usage. */
   cards: 24 * HOUR,
-  /** /api/archetypes, archetype detail, matchups, tierlist, trends. */
+  /** /api/archetypes, archetype detail, matchups, tierlist, trends, and /api/cards with usage. */
   stats: 3 * HOUR,
   /** /api/decklists, /api/tournaments, /api/players. */
   lists: HOUR,
 };
 
-/** Default TTL for a Meta Stats path. */
-export function metaTtl(path: string): number {
+/**
+ * Default TTL for a Meta Stats path. Card usage (/api/cards with includeUsage) is a statistic of
+ * the window like the archetype figures, so it is kept as long as they are: kept for a day, it
+ * could lag get_meta's numbers for the open window by a day of tournaments.
+ */
+export function metaTtl(path: string, params: MetaParams = {}): number {
   if (path.startsWith("/api/meta-boundaries")) return META_TTL.boundaries;
-  if (path.startsWith("/api/cards")) return META_TTL.cards;
+  if (path.startsWith("/api/cards")) return params.includeUsage ? META_TTL.stats : META_TTL.cards;
   if (/^\/api\/(decklists|tournaments|players)/.test(path)) return META_TTL.lists;
   return META_TTL.stats;
 }
@@ -65,7 +69,7 @@ export async function metaGet(
     return await getJson(url, up, {
       name: "SWU Meta Stats",
       host: "swumetastats.com",
-      ttl: opts.ttl ?? metaTtl(path),
+      ttl: opts.ttl ?? metaTtl(path, params),
       timeoutMs: opts.timeoutMs,
     });
   } catch (e) {
