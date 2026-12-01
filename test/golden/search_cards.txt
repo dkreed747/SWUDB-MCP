@@ -1,0 +1,5 @@
+2 match(es) for "name:dogfight", showing 1-2
+IC27_094 | Dogfight | Event | Command | cost 1 | TACTIC | Uncommon | $0.13
+    Attack with a unit, even if it's exhausted. That unit can't attack bases for this attack.
+JTL_123 | Dogfight | Event | Command | cost 1 | TACTIC | Uncommon | $0.13
+    Attack with a unit, even if it's exhausted. That unit can't attack bases for this attack.

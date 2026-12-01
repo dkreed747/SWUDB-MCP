@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test test/deck.test.ts",
+    "test": "node --experimental-strip-types --test 'test/*.test.ts'",
     "lint": "biome lint .",
     "build": "wrangler deploy --dry-run --outdir dist"
   },

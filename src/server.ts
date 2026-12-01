@@ -1,0 +1,166 @@
+// MCP tool registrations. Kept free of Worker-only imports so tests can build the server in Node.
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { analyzeDeck, formatCard, normId, parseDeckJson, parseId, type Card, type DeckInput } from "./deck.ts";
+import { ApiError, api, asCards, resolveCards, searchCards, type Upstream } from "./swudb.ts";
+
+const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
+const fail = (e: unknown) => ({
+  content: [{ type: "text" as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }],
+  isError: true,
+});
+
+const SYNTAX = `Query syntax (swu-db.com), terms are ANDed by default:
+name:"Darth Vader" or a bare word | t:"When Played" (rules text) | type:unit|event|upgrade|leader|base
+a:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk style comparisons find cards playable in those aspects)
+tr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique
+c, p, h (cost, power, HP) with = != > < >= <=, e.g. c<=2 p>=3
+format:premier | suspended:premier | v:all (include variant printings)
+or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush)`;
+
+export function createServer(up: Upstream) {
+  const server = new McpServer({ name: "swu-db", version: "1.0.0" });
+
+  server.registerTool(
+    "search_cards",
+    {
+      description: `Search Star Wars: Unlimited cards. Returns id, name, type, aspects, cost, power/HP, arena, traits, rarity, price and rules text.\n${SYNTAX}`,
+      inputSchema: z.object({
+        query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
+        order: z
+          .enum(["name", "setnumber", "power", "cost", "hp", "type", "rarity", "traits", "aspects", "artist", "arenas", "price"])
+          .optional(),
+        dir: z.enum(["asc", "desc"]).optional(),
+        limit: z.number().int().min(1).max(60).optional().describe("Default 20"),
+        offset: z.number().int().min(0).optional(),
+        include_text: z.boolean().optional().describe("Include rules text (default true)"),
+      }),
+    },
+    async ({ query, order, dir, limit, offset, include_text }) => {
+      try {
+        const all = await searchCards(query, order, dir, up);
+        if (!all.length) return text(`No cards matched: ${query}`);
+        const start = offset ?? 0;
+        const page = all.slice(start, start + (limit ?? 20));
+        if (!page.length) return text(`${all.length} match(es) for "${query}"; offset ${start} is past the end.`);
+        const head = `${all.length} match(es) for "${query}", showing ${start + 1}-${start + page.length}`;
+        return text([head, ...page.map((c) => formatCard(c, include_text ?? true))].join("\n"));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_card",
+    {
+      description:
+        "Get one card in full by id (e.g. 'SOR_010') or by exact name. Includes both sides, epic action, prices and art URLs.",
+      inputSchema: z.object({
+        id: z.string().optional().describe("Set and number, e.g. 'SOR_010' or 'jtl-106'"),
+        name: z.string().optional().describe("Card name, used when id is not given"),
+      }),
+    },
+    async ({ id, name }) => {
+      try {
+        let cards: Card[] = [];
+        if (id) {
+          const p = parseId(id);
+          if (!p) return fail(new Error(`Could not read card id "${id}". Use SET_NUMBER, e.g. SOR_010.`));
+          try {
+            cards = asCards(await api(`/cards/${p.set.toLowerCase()}/${p.num}`, up));
+          } catch (e) {
+            // Unknown set or number: 404 {"error": "No card found for that set and card number."}
+            if (e instanceof ApiError && e.status === 404) return fail(new Error(`Card ${normId(id)} not found.`));
+            throw e;
+          }
+        } else if (name) {
+          cards = await searchCards(`name:"${name.replace(/"/g, "")}"`, "setnumber", undefined, up);
+        } else {
+          return fail(new Error("Provide id or name."));
+        }
+        if (!cards.length) return fail(new Error(`Card not found: ${id ?? name}.`));
+        const more = cards.length > 8 ? `${cards.length} cards matched, showing the first 8; use an id or search_cards for the rest.\n\n` : "";
+        return text(
+          more +
+          cards
+            .slice(0, 8)
+            .map((c) => {
+              const extra = [
+                c.Keywords?.length ? `Keywords: ${c.Keywords.join(", ")}` : "",
+                c.LowPrice ? `Low price: $${c.LowPrice}` : "",
+                c.FrontArt ? `Art: ${c.FrontArt}` : "",
+                c.BackArt ? `Back art: ${c.BackArt}` : "",
+              ].filter(Boolean);
+              return [formatCard(c, true), ...extra.map((x) => `    ${x}`)].join("\n");
+            })
+            .join("\n\n"),
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_sets",
+    {
+      description: "List all Star Wars: Unlimited sets with their codes, card counts and release dates.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      try {
+        const json = await api("/sets", up);
+        const sets: any[] = Array.isArray(json) ? json : (json?.data ?? []);
+        return text(
+          sets
+            .map((s) => `${s.setId} | ${s.fullName} | ${s.numberCards ?? "?"} cards | ${s.releaseDate ?? "?"}`)
+            .join("\n") || "No sets returned.",
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  const entry = z.object({
+    id: z.string().describe("Card id, e.g. 'SOR_095'"),
+    count: z.number().int().min(1),
+  });
+
+  server.registerTool(
+    "check_deck",
+    {
+      description:
+        "Validate and analyze a Premier deck: legality (50+ cards, max 3 copies, sideboard <= 10), aspect penalties against leader+base, cost curve, type/arena/keyword/trait breakdown and price. Ends with JSON ready to import into SWUDB. Pass either deck_json (a SWUDB JSON export) or leader/base/deck.",
+      inputSchema: z.object({
+        deck_json: z.string().optional().describe("SWUDB deck JSON export, as text"),
+        name: z.string().optional(),
+        leader: z.string().optional().describe("Leader card id"),
+        base: z.string().optional().describe("Base card id"),
+        deck: z.array(entry).optional(),
+        sideboard: z.array(entry).optional(),
+      }),
+    },
+    async (args) => {
+      try {
+        let input: DeckInput;
+        if (args.deck_json) {
+          input = parseDeckJson(args.deck_json);
+          if (args.name) input.name = args.name;
+        } else {
+          if (!args.leader || !args.base || !args.deck?.length)
+            return fail(new Error("Provide deck_json, or leader, base and deck."));
+          input = { name: args.name, leader: args.leader, base: args.base, deck: args.deck, sideboard: args.sideboard };
+        }
+        const ids = [input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)];
+        const cards = await resolveCards(ids, up);
+        return text(analyzeDeck(input, cards));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  return server;
+}
