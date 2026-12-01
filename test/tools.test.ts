@@ -34,6 +34,13 @@ test("get_card keeps the cost on a labelled epic action (LAW_013)", async (t) =>
   assert.doesNotMatch(res.text, /Epic Action: Epic Action/);
 });
 
+test("get_card says when a card has no rules text (LOF_093)", async (t) => {
+  const fake = fakeUpstream(t, { [`${API}/cards/lof/93`]: fixture("swudb/card-lof-093.json") });
+  const res = await callTool(fake.upstream, "get_card", { id: "LOF_093" });
+  assert.equal(res.isError, false);
+  assert.match(res.text, /^LOF_093 \| Gungi, Finding Himself \| Unit .*\n {4}\(no rules text\)\n/);
+});
+
 test("get_card for an unknown id", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/sor/999`]: fixture("swudb/card-not-found.json", 404) });
   const res = await callTool(fake.upstream, "get_card", { id: "SOR_999" });

@@ -76,6 +76,8 @@ export function formatCard(c: Card, withText = true): string {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
     if (c.EpicAction) out += `\n    ${epicAction(c.EpicAction)}`;
     if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
+    // Say so, so a card with no abilities is not mistaken for text being left out.
+    if (!c.FrontText?.trim() && !c.EpicAction?.trim() && !c.BackText?.trim()) out += "\n    (no rules text)";
   }
   return out;
 }

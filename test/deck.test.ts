@@ -98,6 +98,24 @@ test("a deploy ability that is not an epic action is not labelled as one", () =>
   assert.match(formatCard({ ...trench, EpicAction: "Deploy this leader." }), /\n {4}Epic Action: Deploy this leader\.$/);
 });
 
+test("a card with no rules text says so when text is requested", () => {
+  // LOF_093 and LAW_143 as swu-db returns them: FrontText is "" and there are no keywords.
+  const gungi: Card = {
+    Set: "LOF", Number: "093", Name: "Gungi", Subtitle: "Finding Himself", Type: "Unit",
+    Aspects: ["Command", "Heroism"], Traits: ["FORCE", "JEDI", "WOOKIEE"], Arenas: ["Ground"],
+    Cost: "2", Power: "2", HP: "5", FrontText: "", Rarity: "Uncommon", Unique: true,
+  };
+  const wookiee: Card = {
+    Set: "LAW", Number: "143", Name: "Liberated Wookiee", Type: "Unit", Cost: "3", Power: "4", HP: "3", FrontText: "",
+  };
+  for (const c of [gungi, wookiee]) {
+    assert.match(formatCard(c, true), /\n {4}\(no rules text\)$/);
+    assert.doesNotMatch(formatCard(c, false), /\n/);
+  }
+  const withText = formatCard({ ...wookiee, FrontText: "Ambush" });
+  assert.doesNotMatch(withText, /no rules text/);
+});
+
 test("deck_json rejects null and bad entries with readable errors", () => {
   assert.throws(() => parseDeckJson("null"), /must be a JSON object/);
   assert.throws(() => parseDeckJson("[]"), /must be a JSON object/);
