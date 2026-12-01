@@ -6,13 +6,17 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-Upgrading an existing deployment: **set the `MCP_AUTH_TOKEN` secret before you deploy**
-(`openssl rand -hex 32`, then `npx wrangler secret put MCP_AUTH_TOKEN`), then remove your
-claude.ai connector and add it again with the token (see the README's Authentication
-section). Without the secret the server refuses every request. Every existing tool name and
-parameter still works; several tools' output changed shape (see Changed). The repository now
-deploys in paid mode; set `SWU_PLAN` to `free` in `wrangler.jsonc` if you are on the Workers
-free plan.
+Upgrading an existing deployment: the Worker moves to a new, private name, so follow the
+README's "Moving an existing deployment to a private name": choose a name, add the
+`CLOUDFLARE_WORKER_NAME` repository secret, **set the `MCP_AUTH_TOKEN` secret on the new
+name before you deploy** (`openssl rand -hex 32`, then
+`npx wrangler secret put MCP_AUTH_TOKEN --name <new-name>`), deploy, delete the old
+`swu-mcp` Worker in the Cloudflare dashboard (it otherwise keeps serving the old code,
+without authentication, at the old address), then remove your claude.ai connector and add
+it again with the new address and the token. Without the secret the server refuses every
+request. Every existing tool name and parameter still works; several tools' output changed
+shape (see Changed). The repository now deploys in paid mode; set `SWU_PLAN` to `free` in
+`wrangler.jsonc` if you are on the Workers free plan.
 
 ### Added
 
@@ -80,3 +84,13 @@ free plan.
 - The root path no longer answers with a banner, and per-version Preview URLs are turned off.
 - The CI deploy step runs quietly so the Worker's address does not appear in public logs;
   an optional `CLOUDFLARE_WORKERS_SUBDOMAIN` secret makes GitHub mask the subdomain.
+- The deployed Worker's name, half of its address, is no longer in the repository.
+  `wrangler.jsonc` names a public placeholder (`swu-mcp-placeholder`) for `wrangler dev` and
+  the build; CI deploys with `--name` from a new `CLOUDFLARE_WORKER_NAME` repository secret,
+  which GitHub masks in the logs, after checking it is a plain Worker name. Without the
+  secret CI deploys under the placeholder name and warns on the run. Local commands that
+  reach the deployed Worker take the name by hand (`wrangler deploy --name <name>`,
+  `wrangler secret put MCP_AUTH_TOKEN --name <name>`, `wrangler tail <name>`).
+  **Breaking for existing deployments**: see the upgrade note above.
+- `npm run deploy` now needs the name (`npm run deploy -- <name>`); without it Wrangler
+  stops before deploying instead of creating a Worker under the placeholder name.

@@ -7,8 +7,9 @@ from [SWU Meta Stats](https://swumetastats.com), which is sourced from Melee.gg 
 results. Read-only: it only reads public data from those two sites.
 
 Every request needs a token (see [Authentication](#authentication)). The server is meant
-for one owner, and its address is deliberately not published anywhere in this repository:
-examples use placeholders such as `https://<worker-name>.<your-subdomain>.workers.dev`.
+for one owner, and its address is deliberately not published anywhere in this repository,
+not even the Worker's name, which is half of it: examples use placeholders such as
+`https://<worker-name>.<your-subdomain>.workers.dev`.
 
 ## Supported tools
 
@@ -36,16 +37,55 @@ show those.
 Needs Node 22+ and a Cloudflare account. The repository is set to paid mode, which needs
 the Workers paid plan; see [Deployment mode](#deployment-mode) to run it on the free plan.
 
+A Worker's address is `https://<worker-name>.<your-subdomain>.workers.dev`, so its name
+is not kept in this public repository. The `name` in `wrangler.jsonc` is a placeholder,
+`swu-mcp-placeholder`, used by `npm run dev` and `npm run build`; every command that
+reaches your deployed Worker names it with `--name` instead. Choose a name that says
+nothing about what the Worker is (not `swu-mcp`, nothing about Star Wars or MCP): up to 63
+lowercase letters, digits and dashes, not starting or ending with a dash.
+
     npm install
     npx wrangler login
     openssl rand -hex 32               # the token; keep it somewhere safe
-    npx wrangler secret put MCP_AUTH_TOKEN
-    npx wrangler deploy
+    npx wrangler secret put MCP_AUTH_TOKEN --name <worker-name>
+    npx wrangler deploy --name <worker-name>
 
-Set the secret before the first deploy of this version: without it the server refuses
-every request until it is set. `wrangler deploy` prints the Worker's address,
-`https://<worker-name>.<your-subdomain>.workers.dev`; the MCP endpoint is that plus `/mcp`.
-Keep the address to yourself.
+`npm run deploy -- <worker-name>` does the same as the last line. A bare `npm run deploy`
+stops with "Not enough arguments following: name" rather than deploying anything. Do not
+run a bare `npx wrangler deploy`: it creates a second Worker under the placeholder name.
+
+Set the secret before the first deploy: without it the server refuses every request. A
+secret belongs to one Worker. When no Worker of that name exists yet, `wrangler secret put`
+asks "Do you want to create a new Worker with that name and add secrets to it?" (answered
+yes by default, and automatically when not run in a terminal), creates the Worker with a
+one-line stub script that serves nothing useful, and stores the secret on it; the deploy
+right after replaces the stub and keeps the secret. `wrangler deploy` prints the Worker's
+address; the MCP endpoint is that plus `/mcp`. Keep the address to yourself.
+
+To read the Worker's logs, `npx wrangler tail <worker-name>` (here the name is a plain
+argument; `wrangler tail` has no `--name`).
+
+### Moving an existing deployment to a private name
+
+Deployments made before 2.0.0 run under the name `swu-mcp`, which this repository's
+history shows, so anyone who learns the subdomain knows the address. To move:
+
+1. Choose a new name that says nothing about what the Worker is (see above). Not
+   `swu-mcp` with something added: the point is that it cannot be guessed from here.
+2. In the GitHub repo settings, add a repository secret `CLOUDFLARE_WORKER_NAME` holding
+   only that name (see [CI/CD](#cicd-github-actions)).
+3. Set the token on the new name before its first deploy:
+   `npx wrangler secret put MCP_AUTH_TOKEN --name <new-name>`. Secrets belong to one Worker,
+   so the one set on `swu-mcp` does not carry over. The new Worker does not exist yet, so
+   wrangler offers to create it (with a stub script) and stores the secret on it; answer yes.
+   You can reuse the old token or make a new one.
+4. Deploy: push to `main` and let CI deploy, or run `npx wrangler deploy --name <new-name>`.
+5. Delete the old Worker: Cloudflare dashboard → Workers & Pages → `swu-mcp` → Settings →
+   Delete. Until you do, it keeps serving whatever code it last ran at the old address,
+   which for a deployment from before the token requirement means without authentication.
+6. In claude.ai, remove the connector and add it again with the new address (see
+   [Connecting from claude.ai](#connecting-from-claudeai)); in Claude Code,
+   `claude mcp remove <name>` and add it again.
 
 ## Authentication
 
@@ -58,7 +98,8 @@ The token must be at least 32 characters from `A-Z`, `a-z`, `0-9`, `_` and `-`;
 `openssl rand -hex 32` produces one. Anything else (no token, a wrong token, any other
 path, CORS preflights without a token) gets an empty 404, so the address does not reveal
 that a server is behind it. The same empty 404 is returned for everything when the secret
-is unset, too short or malformed; the Worker's logs then say why.
+is unset, too short or malformed; the Worker's logs (`npx wrangler tail <worker-name>`)
+then say why.
 
 ### Connecting from claude.ai
 
@@ -89,7 +130,7 @@ or as `http://localhost:8787/mcp/<token>`.
 ### Rotating the token
 
 1. Generate a new token (`openssl rand -hex 32`).
-2. `npx wrangler secret put MCP_AUTH_TOKEN` again. It takes effect immediately; the old token stops working.
+2. `npx wrangler secret put MCP_AUTH_TOKEN --name <worker-name>` again. It takes effect immediately; the old token stops working.
 3. In claude.ai, remove the connector and add it again with the new token: a connector's
    authentication cannot be edited.
 4. In Claude Code, remove the server (`claude mcp remove <name>`) and add it again.
@@ -118,8 +159,8 @@ Open the folder in VS Code and choose "Reopen in Container" (needs Docker and th
 Dev Containers extension). `npm install` runs automatically. Then, in the container terminal:
 
     npx wrangler login     # port 8976 is forwarded for the browser callback
-    npx wrangler secret put MCP_AUTH_TOKEN
-    npx wrangler deploy
+    npx wrangler secret put MCP_AUTH_TOKEN --name <worker-name>
+    npx wrangler deploy --name <worker-name>
     claude                 # Claude Code CLI, log in on first run
 
 Logins are kept in named volumes, so they survive rebuilds.
@@ -143,23 +184,37 @@ through the `production` environment, one deploy at a time.
 
 The deploy step runs `cloudflare/wrangler-action` with `quiet: true`, so the Worker's
 address, which `wrangler deploy` prints, does not appear in this public repository's logs.
-The cost is that a failed deploy shows no detail there: run `npx wrangler deploy` locally
-to see the reason. No GitHub token is passed to the action, so no deployment record or job
-summary carries the address either.
+The cost is that a failed deploy shows no detail there: run
+`npx wrangler deploy --name <worker-name>` locally to see the reason. No GitHub token is
+passed to the action, so no deployment record or job summary carries the address either.
+
+The Worker's name comes from the `CLOUDFLARE_WORKER_NAME` secret: the job runs
+`wrangler deploy --name <secret>`, and GitHub masks the value in the job's logs. A step
+before the deploy checks that the secret is a plain Worker name (up to 63 lowercase
+letters, digits and dashes, not starting or ending with a dash) and fails the job,
+without deploying, if it is not. If the secret is not set, the job deploys under the
+placeholder name from `wrangler.jsonc` and puts a warning on the run ("CLOUDFLARE_WORKER_NAME
+is not set"). That is deliberate, so a fork deploys without extra setup, but for an
+existing deployment it means a new, separate Worker (with no `MCP_AUTH_TOKEN`, so it
+refuses every request) and your own Worker left unchanged: if you see the warning, add the
+secret and delete the placeholder Worker in the dashboard.
 
 One-time setup, in the GitHub repo settings:
 
 1. Create a Cloudflare API token with the "Edit Cloudflare Workers" template.
 2. Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-3. Optional: add a repository secret `CLOUDFLARE_WORKERS_SUBDOMAIN` holding only your
+3. Add a repository secret `CLOUDFLARE_WORKER_NAME` holding only the Worker's name (see
+   [Deploy](#deploy)); without it CI deploys under the placeholder name, as described above.
+4. Optional: add a repository secret `CLOUDFLARE_WORKERS_SUBDOMAIN` holding only your
    workers.dev subdomain label (the part before `.workers.dev`, without the Worker name).
    The deploy job references it, so GitHub masks it should it ever appear in the log.
-4. Optional: add a required reviewer to the `production` environment, to get a
+5. Optional: add a required reviewer to the `production` environment, to get a
    manual approval gate before each deploy. The first deploy run creates the
    environment if it doesn't exist; repository secrets work in it as-is.
 
-CI does not set `MCP_AUTH_TOKEN`; set it once with `wrangler secret put` (see
-[Deploy](#deploy)). Worker secrets persist across deploys.
+CI does not set `MCP_AUTH_TOKEN`; set it once with
+`wrangler secret put MCP_AUTH_TOKEN --name <worker-name>` (see [Deploy](#deploy)). Worker
+secrets persist across deploys.
 
 Secret detection needs no setup for a repo owned by a personal account. If the repo
 is owned by an organization, gitleaks-action also needs a `GITLEAKS_LICENSE` secret

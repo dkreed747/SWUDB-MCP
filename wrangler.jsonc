@@ -1,6 +1,10 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "swu-mcp",
+  // A public placeholder, used by `wrangler dev` and the --dry-run build. The deployed Worker's
+  // name is half of its address (<name>.<subdomain>.workers.dev), so it is kept out of this
+  // repository: CI passes it from the CLOUDFLARE_WORKER_NAME secret with --name, and local
+  // commands that reach the deployed Worker need --name <name> too (see README).
+  "name": "swu-mcp-placeholder",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],

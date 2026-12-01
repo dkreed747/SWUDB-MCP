@@ -85,16 +85,54 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The Worker's name is half of its address (<name>.<subdomain>.workers.dev),
+      # so the real name is the CLOUDFLARE_WORKER_NAME secret, not anything in this
+      # public repository; wrangler.jsonc holds only a public placeholder. This
+      # step decides which of the two deploy steps below runs. The secret reaches
+      # the script through env, never pasted into it, and must be a plain Worker
+      # name: the action splits its command input into lines (one command each)
+      # and each line on spaces and double quotes, without a shell, so a value
+      # with a space, quote or newline would turn into extra arguments or commands.
+      # Unset, the deploy falls back to the placeholder name, on purpose and with
+      # a warning on the run; the placeholder Worker has no MCP_AUTH_TOKEN, so it
+      # refuses every request.
+      - name: Check the Worker name
+        id: worker
+        env:
+          WORKER_NAME: ${{ secrets.CLOUDFLARE_WORKER_NAME }}
+        run: |
+          if [ -z "$WORKER_NAME" ]; then
+            echo "::warning title=CLOUDFLARE_WORKER_NAME is not set::Deploying under the public placeholder name in wrangler.jsonc, not your Worker. Add the secret to deploy under your own name (README, CI/CD)."
+            echo "named=false" >> "$GITHUB_OUTPUT"
+          elif [[ ${#WORKER_NAME} -le 63 && "$WORKER_NAME" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+            echo "named=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error title=CLOUDFLARE_WORKER_NAME is not a usable Worker name::Use up to 63 lowercase letters, digits and dashes, not starting or ending with a dash, with no spaces or line breaks. Nothing was deployed."
+            exit 1
+          fi
       # The logs of this public repository must not show where the Worker lives.
       # `wrangler deploy` prints the workers.dev URL; quiet stops the action
       # echoing Wrangler's output (and its error text: on failure, run
-      # `npx wrangler deploy` locally to see why). The action still records the
-      # URL in its deployment-url and command-output outputs: never print those.
-      # No gitHubToken, so no GitHub deployment record or job summary carries it.
-      - uses: cloudflare/wrangler-action@v4
+      # `npx wrangler deploy --name <name>` locally to see why). The action still
+      # records the URL in its deployment-url and command-output outputs: never
+      # print those. No gitHubToken, so no GitHub deployment record or job summary
+      # carries it. Referencing CLOUDFLARE_WORKER_NAME (in the command) and
+      # CLOUDFLARE_WORKERS_SUBDOMAIN (in env) makes the runner mask both values
+      # in this job's logs should they appear anyway; an unset secret masks nothing.
+      - name: Deploy
+        if: steps.worker.outputs.named == 'true'
+        uses: cloudflare/wrangler-action@v4
         env:
-          # Referencing the secret makes the runner mask the subdomain in this
-          # job's logs should it appear anyway. Unset, it masks nothing.
+          WORKERS_SUBDOMAIN: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --name ${{ secrets.CLOUDFLARE_WORKER_NAME }}
+          quiet: true
+      - name: Deploy under the placeholder name
+        if: steps.worker.outputs.named == 'false'
+        uses: cloudflare/wrangler-action@v4
+        env:
           WORKERS_SUBDOMAIN: ${{ secrets.CLOUDFLARE_WORKERS_SUBDOMAIN }}
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

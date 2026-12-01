@@ -108,7 +108,7 @@ export function requireToken<Env, Ctx>(
     if (decision.ok) return handler(decision.request, env, ctx);
     if (decision.reason === "misconfigured") {
       log(
-        `Refusing all requests: ${secretProblem(secret)}. Set it with \`wrangler secret put MCP_AUTH_TOKEN\` (or in .dev.vars for wrangler dev).`,
+        `Refusing all requests: ${secretProblem(secret)}. Set it with \`wrangler secret put MCP_AUTH_TOKEN --name <worker name>\` (or in .dev.vars for wrangler dev).`,
       );
     }
     return denial();

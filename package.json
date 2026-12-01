@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --name",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test 'test/*.test.ts'",
     "lint": "biome lint .",
