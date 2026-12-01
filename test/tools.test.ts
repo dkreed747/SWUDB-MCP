@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API } from "../src/swudb.ts";
-import { assertGolden, callTool, fakeUpstream, fixture, listTools } from "./helpers.ts";
+import { assertGolden, callTool, fakeUpstream, fixture, json, listTools } from "./helpers.ts";
 
 test("tools/list: names, descriptions and input schemas", async (t) => {
   const fake = fakeUpstream(t, {});
@@ -207,6 +207,9 @@ test("check_deck", async (t) => {
   const fake = fakeUpstream(t, {
     [`${API}/cards/sor`]: fixture("swudb/cards-sor.json"),
     [`${API}/cards/sor/999`]: fixture("swudb/card-not-found.json", 404),
+    [`${API}/cards/search?q=-format%3Apremier*`]: fixture("swudb/search-out-vader.json"),
+    [`${API}/cards/search?q=suspended%3Apremier*`]: json({ total_cards: 0, data: [] }),
+    [`${API}/cards/search?q=format%3Apremier*`]: fixture("swudb/search-reprints-vader.json"),
   });
   const res = await callTool(fake.upstream, "check_deck", {
     name: "Vader aggro",

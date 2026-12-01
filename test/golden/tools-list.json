@@ -149,6 +149,14 @@
               "count"
             ]
           }
+        },
+        "format": {
+          "description": "Card pool to check against: 'premier' (default; rotation and Premier suspensions) or 'eternal' (every set, minus Eternal suspensions). Deck-building limits are the same in both.",
+          "type": "string",
+          "enum": [
+            "premier",
+            "eternal"
+          ]
         }
       }
     }

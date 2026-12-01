@@ -1,7 +1,11 @@
 // Client for the swu-db.com card API. All network access goes through the Upstream passed in.
 import {
   cardId,
+  flagNotLegal,
+  type Format,
   groupPrintings,
+  type Legality,
+  type NotLegal,
   namesToken,
   normId,
   parseId,
@@ -82,6 +86,85 @@ export async function tokensFor(cards: Card[], up: Upstream): Promise<Card[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * A term for swu-db's name: filter that finds `name`. name: matches substrings, and a quote or
+ * apostrophe inside an or-group makes swu-db return nothing for the whole group, so search the
+ * longest stretch without one ("A'Koba" -> "Koba") and keep exact matches locally.
+ */
+export function nameTerm(name: string): string {
+  const parts = name.split(/['"‘’“”]/).map((s) => s.trim());
+  return `name:"${parts.reduce((a, b) => (b.length > a.length ? b : a), "")}"`;
+}
+
+/**
+ * Cards matching any of the names (substring matches included) and the `filter` terms, one
+ * search per 40 names. Unlike searchCards, every upstream error is thrown: callers that judge
+ * legality must not read a failed search as "no matches".
+ */
+export async function searchNames(names: string[], up: Upstream, filter = ""): Promise<Card[]> {
+  const terms = [...new Set(names.map(nameTerm))];
+  const chunks: string[][] = [];
+  for (let i = 0; i < terms.length; i += 40) chunks.push(terms.slice(i, i + 40));
+  const found = await Promise.all(
+    chunks.map((c) => {
+      const q = `${filter}${c.length > 1 ? `(${c.join(" or ")})` : c[0]}`;
+      return api(`/cards/search?${new URLSearchParams({ q, order: "setnumber" })}`, up).then(asCards);
+    }),
+  );
+  return found.flat();
+}
+
+/**
+ * Legality of the deck's cards in `format`. swu-db has no legality field, only search filters,
+ * so this asks for the printings of the deck's card names that are not legal (-format:X) and
+ * those suspended (suspended:X): a few KB, where the full -format:premier list is ~530 KB and
+ * too costly to parse within a Workers free-plan request. Printings flagged as not in the pool
+ * get one more search, because swu-db marks a few old printings not legal although the card was
+ * reprinted in a legal set (SOR_237 vs LAW_253), and legality follows the card.
+ * If the lookup fails, the result says so instead of passing every card.
+ */
+export async function checkLegality(cards: Card[], format: Format, up: Upstream): Promise<Legality> {
+  const names = [...new Set(cards.map((c) => c.Name))];
+  const unchecked = (e: unknown): Legality => ({
+    format,
+    notLegal: new Map(),
+    viaReprint: new Map(),
+    unchecked: e instanceof Error ? e.message : String(e),
+  });
+  if (!names.length) return unchecked(new Error("no cards resolved"));
+  let notLegal: Map<string, NotLegal>;
+  try {
+    const [out, suspended] = await Promise.all([
+      searchNames(names, up, `-format:${format} `),
+      searchNames(names, up, `suspended:${format} `),
+    ]);
+    notLegal = flagNotLegal(cards, out, suspended);
+  } catch (e) {
+    return unchecked(e);
+  }
+  const rotated = cards.filter((c) => notLegal.get(cardId(c)) === "not in pool");
+  const viaReprint = new Map<string, Card>();
+  if (rotated.length) {
+    try {
+      const legal = await searchNames(
+        rotated.map((c) => c.Name),
+        up,
+        `format:${format} `,
+      );
+      for (const c of rotated) {
+        const r = legal.find((o) => printingKey(o) === printingKey(c) && cardId(o) !== cardId(c));
+        if (r) {
+          notLegal.delete(cardId(c));
+          viaReprint.set(cardId(c), r);
+        }
+      }
+    } catch {
+      /* keep the flags: swu-db does list these printings as not legal */
+    }
+  }
+  return { format, notLegal, viaReprint };
 }
 
 /** Resolve ids by fetching whole sets (few requests), then single cards for variants. */

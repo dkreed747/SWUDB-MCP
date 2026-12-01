@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
   analyzeDeck,
+  FORMATS,
   formatCard,
   formatPrintings,
   groupPrintings,
@@ -16,7 +17,18 @@ import {
   type Printings,
 } from "./deck.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
-import { ApiError, api, asCards, getCard, otherPrintings, resolveCards, searchCards, tokensFor, type Upstream } from "./swudb.ts";
+import {
+  ApiError,
+  api,
+  asCards,
+  checkLegality,
+  getCard,
+  otherPrintings,
+  resolveCards,
+  searchCards,
+  tokensFor,
+  type Upstream,
+} from "./swudb.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 const fail = (e: unknown) => ({
@@ -188,6 +200,12 @@ export function createServer(up: Upstream) {
         base: z.string().optional().describe("Base card id"),
         deck: z.array(entry).optional(),
         sideboard: z.array(entry).optional(),
+        format: z
+          .enum(FORMATS)
+          .optional()
+          .describe(
+            "Card pool to check against: 'premier' (default; rotation and Premier suspensions) or 'eternal' (every set, minus Eternal suspensions). Deck-building limits are the same in both.",
+          ),
       }),
     },
     async (args) => {
@@ -203,7 +221,8 @@ export function createServer(up: Upstream) {
         }
         const ids = [input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)];
         const cards = await resolveCards(ids, up);
-        return text(analyzeDeck(input, cards));
+        const legality = await checkLegality([...cards.values()], args.format ?? "premier", up);
+        return text(analyzeDeck(input, cards, legality));
       } catch (e) {
         return fail(e);
       }

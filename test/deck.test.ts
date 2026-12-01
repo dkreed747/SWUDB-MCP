@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analyzeDeck, aspectPenalty, cardId, formatCard, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  analyzeDeck, aspectPenalty, cardId, flagNotLegal, formatCard, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
   tokenNames, type Card,
 } from "../src/deck.ts";
 
@@ -94,9 +94,35 @@ test("legal 50-card deck passes; SWUDB json parses", () => {
     deck.push({ id, count: i === 16 ? 2 : 3 });
   }
   const input = parseDeckJson(JSON.stringify({ metadata: { name: "T" }, leader: { id: "SOR_010", count: 1 }, base: { id: "SOR_021", count: 1 }, deck }));
-  const report = analyzeDeck(input, cards);
+  const checked = { format: "premier" as const, notLegal: new Map(), viaReprint: new Map() };
+  const report = analyzeDeck(input, cards, checked);
   assert.match(report, /LEGAL by the checks/);
   assert.match(report, /Main deck: 50 cards/);
+  // Without a card pool lookup the verdict does not claim the deck is legal.
+  const unchecked = analyzeDeck(input, cards);
+  assert.match(unchecked, /\nNOT FULLY CHECKED: no problems found, but Premier rotation and suspensions were not checked\n/);
+  assert.doesNotMatch(unchecked, /LEGAL by the checks/);
+});
+
+test("pool flags: normal printings by id, variant printings by the card they print", () => {
+  // Shapes as in swu-db's set dumps and -format:premier / suspended:premier results.
+  const droid = card("SOR", "059", "2-1B Surgical Droid", "Unit", ["Vigilance"], { VariantType: "Normal" });
+  const chimaera = card("ASH", "052", "Chimaera", "Unit", ["Vigilance", "Villainy"], { Subtitle: "A Frightening Reality", VariantType: "Normal" });
+  const militia = card("SOR", "113", "Homestead Militia", "Unit", ["Command"], { VariantType: "Normal" });
+  const deck = [
+    droid,
+    { ...droid, Number: "312", VariantType: "Hyperspace" },
+    { ...chimaera, Number: "320", VariantType: "Hyperspace" },
+    militia,
+    { ...militia, Number: "366", VariantType: "Hyperspace" },
+    { ...chimaera, Set: "XXX", Number: "001", Subtitle: "Another Card" },
+  ];
+  const flags = flagNotLegal(deck, [droid, chimaera], [chimaera]);
+  assert.deepEqual([...flags], [
+    ["SOR_059", "not in pool"],
+    ["SOR_312", "not in pool"],
+    ["ASH_320", "suspended"],
+  ]);
 });
 
 // Shapes below are copied from live api.swu-db.com responses.

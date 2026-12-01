@@ -1,0 +1,82 @@
+{
+ "total_cards": 3,
+ "data": [
+  {
+   "Set": "SOR",
+   "Number": "059",
+   "Name": "2-1B Surgical Droid",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "Traits": [
+    "DROID"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "1",
+   "HP": "3",
+   "FrontText": "On Attack: You may heal 2 damage from another unit.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.06"
+  },
+  {
+   "Set": "SOR",
+   "Number": "237",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "SOR",
+   "Number": "113",
+   "Name": "Homestead Militia",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "FRINGE",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "3",
+   "HP": "4",
+   "FrontText": "While you control 6 or more resources, this unit gains SENTINEL. (Units in this arena can't attack your non-Sentinel units or your base.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.04"
+  }
+ ]
+}

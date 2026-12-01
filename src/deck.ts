@@ -39,7 +39,47 @@ export interface DeckInput {
   sideboard?: Entry[];
 }
 
+/** Deck-building limits. Premier and Eternal share them; they differ only in the card pool. */
 export const PREMIER = { minDeck: 50, maxCopies: 3, maxSideboard: 10 };
+
+/** Formats check_deck can judge the card pool of, as swu-db's format: filter spells them. */
+export const FORMATS = ["premier", "eternal"] as const;
+export type Format = (typeof FORMATS)[number];
+const FORMAT_LABEL: Record<Format, string> = { premier: "Premier", eternal: "Eternal" };
+
+/** Why a card is not legal: suspended (banned for now) or outside the card pool (e.g. rotated out). */
+export type NotLegal = "suspended" | "not in pool";
+
+export interface Legality {
+  format: Format;
+  /** Deck cards that are not legal, by card id. */
+  notLegal: Map<string, NotLegal>;
+  /** Printings swu-db lists as not legal whose card is legal through a reprint: id -> the reprint. */
+  viaReprint: Map<string, Card>;
+  /** Set when the lookup failed (the reason); the maps above are then empty and mean nothing. */
+  unchecked?: string;
+}
+
+/**
+ * Which of `cards` swu-db's search results say are not legal. `out` holds normal printings not
+ * legal in the format (suspended ones included), `suspended` the suspended ones. A normal printing
+ * is judged by its id, since swu-db judges each printing and passes an old printing whose card was
+ * reprinted legally; a variant printing (Hyperspace, Showcase...) by the card it prints, since
+ * searches return normal printings only.
+ */
+export function flagNotLegal(cards: Card[], out: Card[], suspended: Card[]): Map<string, NotLegal> {
+  const index = (list: Card[]) => ({ ids: new Set(list.map(cardId)), keys: new Set(list.map(printingKey)) });
+  const o = index(out);
+  const s = index(suspended);
+  const flags = new Map<string, NotLegal>();
+  for (const c of cards) {
+    const variant = !!c.VariantType && c.VariantType !== "Normal";
+    const has = (x: { ids: Set<string>; keys: Set<string> }) => x.ids.has(cardId(c)) || (variant && x.keys.has(printingKey(c)));
+    if (has(s)) flags.set(cardId(c), "suspended");
+    else if (has(o)) flags.set(cardId(c), "not in pool");
+  }
+  return flags;
+}
 
 export interface CardRef {
   set: string;
@@ -253,11 +293,42 @@ function table(m: Map<string, number>, sortNumeric = false): string {
   return rows.map(([k, v]) => `${k}: ${v}`).join(", ") || "none";
 }
 
-/** Build the deck report. `cards` maps normalized id -> Card for everything that resolved. */
-export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string {
+/**
+ * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
+ * Without `legality` the card pool counts as not checked.
+ */
+export function analyzeDeck(
+  input: DeckInput,
+  cards: Map<string, Card>,
+  legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
+): string {
   const errors: string[] = [];
   const warnings: string[] = [];
   const out: string[] = [];
+  const F = FORMAT_LABEL[legality.format];
+  // Card pool: one problem per card, naming where it is and why, so the next step is clear.
+  const pooled = new Set<string>();
+  const pool = (c: Card, where: string): string => {
+    const id = cardId(c);
+    const why = legality.notLegal.get(id);
+    if (!pooled.has(id)) {
+      pooled.add(id);
+      if (why === "suspended")
+        errors.push(`${fullName(c)} (${id}, ${where}) is suspended in ${F}: not allowed while the suspension lasts. Replace it.`);
+      else if (why)
+        errors.push(
+          legality.format === "premier"
+            ? `${fullName(c)} (${id}, ${where}) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.`
+            : `${fullName(c)} (${id}, ${where}) is not in the ${F} card pool. Replace it.`,
+        );
+      const r = legality.viaReprint.get(id);
+      if (r)
+        warnings.push(
+          `${fullName(c)} (${id}) is legal through its reprint ${cardId(r)}, but swu-db lists this printing as not ${F}-legal; use ${cardId(r)} if a deck site objects.`,
+        );
+    }
+    return why === "suspended" ? " | SUSPENDED" : why ? ` | NOT IN ${F.toUpperCase()} POOL` : "";
+  };
 
   const leaderId = normId(input.leader);
   const baseId = normId(input.base);
@@ -268,17 +339,19 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
 
   if (!leader) errors.push(`Leader ${leaderId} not found.`);
   else if (leader.Type !== "Leader") errors.push(`${fullName(leader)} is a ${leader.Type}, not a Leader.`);
+  const leaderMark = leader ? pool(leader, "leader") : "";
   if (!base) errors.push(`Base ${baseId} not found.`);
   else if (base.Type !== "Base") errors.push(`${fullName(base)} is a ${base.Type}, not a Base.`);
+  const baseMark = base ? pool(base, "base") : "";
 
   const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
 
   const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
   const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
   if (mainTotal < PREMIER.minDeck)
-    errors.push(`Main deck has ${mainTotal} cards; Premier minimum is ${PREMIER.minDeck} (before any base text that changes it).`);
+    errors.push(`Main deck has ${mainTotal} cards; ${F} minimum is ${PREMIER.minDeck} (before any base text that changes it).`);
   if (sideTotal > PREMIER.maxSideboard)
-    errors.push(`Sideboard has ${sideTotal} cards; Premier maximum is ${PREMIER.maxSideboard}.`);
+    errors.push(`Sideboard has ${sideTotal} cards; ${F} maximum is ${PREMIER.maxSideboard}.`);
 
   // Copy limit counts main + sideboard together, keyed by card name so reprints combine.
   const copies = new Map<string, { n: number; card: Card }>();
@@ -289,6 +362,7 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
   const traits = new Map<string, number>();
   const offAspect: string[] = [];
   const lines: string[] = [];
+  const sideLines: string[] = [];
   let price = 0;
   let priced = 0;
   let penaltyCards = 0;
@@ -302,6 +376,7 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
       }
       if (c.Type === "Leader" || c.Type === "Base" || /token/i.test(c.Type))
         errors.push(`${fullName(c)} (${id}) is a ${c.Type} and cannot be in the ${isMain ? "main deck" : "sideboard"}.`);
+      const mark = pool(c, isMain ? "main deck" : "sideboard");
       const key = fullName(c);
       const prev = copies.get(key);
       copies.set(key, { n: (prev?.n ?? 0) + n, card: c });
@@ -309,7 +384,10 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
         price += Number(c.MarketPrice) * n;
         priced += n;
       }
-      if (!isMain) continue;
+      if (!isMain) {
+        sideLines.push(`${n}x ${formatCard(c, false)}${mark}`);
+        continue;
+      }
       const pen = aspectPenalty(c, provided);
       bump(curve, c.Cost ?? "?", n);
       bump(types, c.Type, n);
@@ -320,7 +398,7 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
         penaltyCards += n;
         offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
       }
-      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}`);
+      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`);
     }
   };
   walk(main, true);
@@ -335,14 +413,24 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
     }
   }
   if (penaltyCards) warnings.push(`${penaltyCards} main-deck cards pay an aspect penalty.`);
+  if (legality.unchecked)
+    warnings.unshift(`${F} rotation and suspensions were NOT checked: the lookup failed (${legality.unchecked}). Run check_deck again before relying on legality.`);
 
-  out.push(`# ${input.name ?? "Deck"} (Premier check)`);
-  out.push(errors.length ? `ILLEGAL: ${errors.length} problem(s)` : "LEGAL by the checks below");
+  out.push(`# ${input.name ?? "Deck"} (${F} check)`);
+  out.push(
+    errors.length
+      ? `ILLEGAL: ${errors.length} problem(s)`
+      : legality.unchecked
+        ? `NOT FULLY CHECKED: no problems found, but ${F} rotation and suspensions were not checked`
+        : "LEGAL by the checks below",
+  );
   for (const e of errors) out.push(`  ERROR: ${e}`);
   for (const w of warnings) out.push(`  WARN: ${w}`);
   out.push("");
-  if (leader) out.push(`Leader: ${formatCard(leader)}`);
-  if (base) out.push(`Base: ${formatCard(base)}`);
+  // The mark goes on the card's first line, before its rules text.
+  const marked = (c: Card, mark: string) => formatCard(c).replace(/\n|$/, `${mark}$&`);
+  if (leader) out.push(`Leader: ${marked(leader, leaderMark)}`);
+  if (base) out.push(`Base: ${marked(base, baseMark)}`);
   out.push(`Aspects provided: ${provided.join(", ") || "none"}`);
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve: ${table(curve, true)}`);
@@ -358,13 +446,15 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
   if (side.size) {
     out.push("");
     out.push("## Sideboard");
-    for (const [id, n] of side) {
-      const c = cards.get(id);
-      out.push(c ? `${n}x ${formatCard(c, false)}` : `${n}x ${id} (not found)`);
-    }
+    out.push(...sideLines);
+    for (const [id, n] of side) if (!cards.has(id)) out.push(`${n}x ${id} (not found)`);
   }
   out.push("");
-  out.push("Not checked: format rotation/suspensions (search with format:premier or suspended:premier), and base or leader text that changes deck-building rules.");
+  out.push(
+    legality.unchecked
+      ? `Not checked: ${F} rotation/suspensions (lookup failed), and base or leader text that changes deck-building rules.`
+      : `Card pool checked against swu-db's ${F} legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.`,
+  );
   out.push("");
   out.push("## SWUDB import JSON");
   out.push(JSON.stringify(exportJson(input)));

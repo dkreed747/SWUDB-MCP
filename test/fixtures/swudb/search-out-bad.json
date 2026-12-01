@@ -1,0 +1,228 @@
+{
+ "total_cards": 8,
+ "data": [
+  {
+   "Set": "ASH",
+   "Number": "011",
+   "Name": "Cad Bane",
+   "Subtitle": "Still Faster Than You",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "4",
+   "HP": "7",
+   "FrontText": "Action [Exhaust]: Deal 1 damage to a unit with 2 or more remaining HP.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader.",
+   "BackText": "Overwhelm (When attacking an enemy unit, deal excess damage to the opponent's base.)\nOn Attack: You may deal 1 damage to a unit with 2 or more remaining HP.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  },
+  {
+   "Set": "ASH",
+   "Number": "052",
+   "Name": "Chimaera",
+   "Subtitle": "A Frightening Reality",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "VEHICLE",
+    "CAPITAL SHIP"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "7",
+   "Power": "6",
+   "HP": "6",
+   "FrontText": "When Played: You may choose a friendly unit and an enemy non-leader unit. If you do, defeat those units.\nWhen an enemy unit is defeated: Heal 2 damage from your base.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "13.50"
+  },
+  {
+   "Set": "SHD",
+   "Number": "014",
+   "Name": "Cad Bane",
+   "Subtitle": "He Who Needs No Introduction",
+   "Type": "Leader",
+   "Aspects": [
+    "Cunning",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "2",
+   "HP": "8",
+   "FrontText": "When you play an Underworld card: You may exhaust this leader. If you do, an opponent chooses a unit they control. Deal 1 damage to it.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader.",
+   "BackText": "RAID 2 (This unit gets +2/+0 while attacking.)\nWhen you play an Underworld card: You may choose an opponent. They choose a unit they control. Deal 2 damage to it. Use this ability only once each round.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.06"
+  },
+  {
+   "Set": "SOR",
+   "Number": "059",
+   "Name": "2-1B Surgical Droid",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "Traits": [
+    "DROID"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "1",
+   "HP": "3",
+   "FrontText": "On Attack: You may heal 2 damage from another unit.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.06"
+  },
+  {
+   "Set": "SOR",
+   "Number": "185",
+   "Name": "Chimaera",
+   "Subtitle": "Flagship of the Seventh Fleet",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "VEHICLE",
+    "CAPITAL SHIP"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "8",
+   "Power": "8",
+   "HP": "7",
+   "FrontText": "SHIELDED (When you play this unit, give a Shield token to it.) \nOn Attack: Name a card. An opponent reveals their hand and discards a card with that name from it.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Shielded"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.19"
+  },
+  {
+   "Set": "SOR",
+   "Number": "237",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "TS26",
+   "Number": "44",
+   "Name": "Arena Reek",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "4",
+   "HP": "5",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.44"
+  },
+  {
+   "Set": "TWI",
+   "Number": "187",
+   "Name": "Cad Bane",
+   "Subtitle": "Hostage Taker",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "7",
+   "HP": "7",
+   "FrontText": "When Played: This unit captures up to 3 enemy non-leader units with a total of 8 or less remaining HP.\n On Attack: The defending player may rescue a card they own guarded by this unit. If they do, draw 2 cards.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "1.07"
+  }
+ ]
+}

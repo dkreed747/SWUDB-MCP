@@ -1,16 +1,21 @@
 # Vader aggro (Premier check)
-ILLEGAL: 4 problem(s)
+ILLEGAL: 9 problem(s)
+  ERROR: Darth Vader, Dark Lord of the Sith (SOR_010, leader) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.
+  ERROR: Catacombs of Cadera, Jedha (SOR_026, base) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.
   ERROR: Main deck has 13 cards; Premier minimum is 50 (before any base text that changes it).
+  ERROR: Admiral Ozzel, Overconfident (SOR_129, main deck) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.
+  ERROR: First Legion Snowtrooper (SOR_130, main deck) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.
+  ERROR: Battlefield Marine (SOR_095, main deck) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.
   ERROR: Card SOR_999 not found.
   ERROR: 4 copies of Admiral Ozzel, Overconfident (limit 3).
   ERROR: 4 copies of First Legion Snowtrooper (limit 3).
   WARN: 2 main-deck cards pay an aspect penalty.
 
-Leader: SOR_010 | Darth Vader, Dark Lord of the Sith | Leader | Aggression/Villainy | cost 7 | 5/8 | Ground | FORCE, IMPERIAL, SITH | Special | unique | $4.69
+Leader: SOR_010 | Darth Vader, Dark Lord of the Sith | Leader | Aggression/Villainy | cost 7 | 5/8 | Ground | FORCE, IMPERIAL, SITH | Special | unique | $4.69 | NOT IN PREMIER POOL
     Action [{C=1}, {Exhaust}]: If you played a Villainy card this phase, deal 1 damage to a unit and 1 damage to a base.
     Epic Action: If you control 7 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)
     Back: On Attack: You may deal 2 damage to a unit.
-Base: SOR_026 | Catacombs of Cadera, Jedha | Base | Aggression | -/30 | Common | $0.11
+Base: SOR_026 | Catacombs of Cadera, Jedha | Base | Aggression | -/30 | Common | $0.11 | NOT IN PREMIER POOL
     (no rules text)
 Aspects provided: Aggression, Villainy, Aggression
 Main deck: 13 cards | Sideboard: 1
@@ -24,14 +29,14 @@ Est. market price (13 priced cards, excl. leader/base): $1.00
 
 ## Main deck
 3x SOR_128 | Death Star Stormtrooper | Unit | Aggression/Villainy | cost 1 | 3/1 | Ground | IMPERIAL, TROOPER | Common | $0.10
-3x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07
-4x SOR_130 | First Legion Snowtrooper | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, TROOPER | Common | $0.06
-2x SOR_095 | Battlefield Marine | Unit | Command/Heroism | cost 2 | 3/3 | Ground | REBEL, TROOPER | Common | $0.09 | OFF-ASPECT +4
+3x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07 | NOT IN PREMIER POOL
+4x SOR_130 | First Legion Snowtrooper | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, TROOPER | Common | $0.06 | NOT IN PREMIER POOL
+2x SOR_095 | Battlefield Marine | Unit | Command/Heroism | cost 2 | 3/3 | Ground | REBEL, TROOPER | Common | $0.09 | OFF-ASPECT +4 | NOT IN PREMIER POOL
 
 ## Sideboard
-1x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07
+1x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07 | NOT IN PREMIER POOL
 
-Not checked: format rotation/suspensions (search with format:premier or suspended:premier), and base or leader text that changes deck-building rules.
+Card pool checked against swu-db's Premier legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.
 
 ## SWUDB import JSON
 {"metadata":{"name":"Vader aggro","author":""},"leader":{"id":"SOR_010","count":1},"base":{"id":"SOR_026","count":1},"deck":[{"id":"SOR_128","count":3},{"id":"SOR_129","count":3},{"id":"SOR_130","count":4},{"id":"SOR_095","count":2},{"id":"SOR_999","count":1}],"sideboard":[{"id":"SOR_129","count":1}]}
