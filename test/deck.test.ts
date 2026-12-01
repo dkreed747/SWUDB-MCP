@@ -72,6 +72,32 @@ test("epic action text is not prefixed twice", () => {
   assert.doesNotMatch(out, /Epic Action: Epic Action/);
 });
 
+test("an epic action with its own cost label keeps it, printed once", () => {
+  // LAW_013 as swu-db returns it.
+  const chewie: Card = {
+    Set: "LAW", Number: "013", Name: "Chewbacca", Subtitle: "Hero of Kessel", Type: "Leader",
+    Aspects: ["Aggression", "Heroism"], Cost: "4", Power: "5", HP: "6",
+    FrontText: "Action [C=1, Exhaust, defeat a friendly resource]: Deal 2 damage to a unit and create a Credit token.",
+    EpicAction: "Epic Action [C=4]: Deploy this leader.",
+  };
+  const out = formatCard(chewie);
+  assert.match(out, /\n {4}Epic Action \[C=4\]: Deploy this leader\.$/);
+  assert.doesNotMatch(out, /Epic Action: Epic Action/);
+});
+
+test("a deploy ability that is not an epic action is not labelled as one", () => {
+  // JTL_014 Admiral Trench: swu-db puts his deploy action in EpicAction.
+  const trench: Card = {
+    Set: "JTL", Number: "014", Name: "Admiral Trench", Type: "Leader",
+    EpicAction: "Action [C=3, Exhaust]: If you control 6 or more resources, deploy this leader.",
+  };
+  const out = formatCard(trench);
+  assert.match(out, /\n {4}Action \[C=3, Exhaust\]: If you control 6 or more resources, deploy this leader\.$/);
+  assert.doesNotMatch(out, /Epic Action/);
+  // Unlabelled text still gets the label.
+  assert.match(formatCard({ ...trench, EpicAction: "Deploy this leader." }), /\n {4}Epic Action: Deploy this leader\.$/);
+});
+
 test("deck_json rejects null and bad entries with readable errors", () => {
   assert.throws(() => parseDeckJson("null"), /must be a JSON object/);
   assert.throws(() => parseDeckJson("[]"), /must be a JSON object/);

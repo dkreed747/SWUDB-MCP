@@ -26,6 +26,14 @@ test("get_card by id", async (t) => {
   assertGolden("get_card.txt", res.text);
 });
 
+test("get_card keeps the cost on a labelled epic action (LAW_013)", async (t) => {
+  const fake = fakeUpstream(t, { [`${API}/cards/law/13`]: fixture("swudb/card-law-013.json") });
+  const res = await callTool(fake.upstream, "get_card", { id: "LAW_013" });
+  assert.equal(res.isError, false);
+  assert.match(res.text, /\n {4}Epic Action \[C=4\]: Deploy this leader\.\n/);
+  assert.doesNotMatch(res.text, /Epic Action: Epic Action/);
+});
+
 test("get_card for an unknown id", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/sor/999`]: fixture("swudb/card-not-found.json", 404) });
   const res = await callTool(fake.upstream, "get_card", { id: "SOR_999" });

@@ -74,11 +74,21 @@ export function formatCard(c: Card, withText = true): string {
   let out = bits.join(" | ");
   if (withText) {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
-    // swu-db's EpicAction text already starts with "Epic Action:".
-    if (c.EpicAction) out += `\n    Epic Action: ${c.EpicAction.replace(/^\s*Epic Action:\s*/i, "").replace(/\s*\n\s*/g, " / ")}`;
+    if (c.EpicAction) out += `\n    ${epicAction(c.EpicAction)}`;
     if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
   }
   return out;
+}
+
+/**
+ * swu-db's EpicAction usually carries its own label ("Epic Action: ...", "Epic Action [C=4]: ...");
+ * a few leaders deploy through a plain action or trigger ("Action [C=3, Exhaust]: ...",
+ * "When you play ...: ..."). Keep any label as written, so costs stay visible and nothing is
+ * mislabelled; add "Epic Action:" only to unlabelled text.
+ */
+function epicAction(t: string): string {
+  const s = t.trim().replace(/\s*\n\s*/g, " / ");
+  return /^[A-Z][^:.]*:/.test(s) ? s : `Epic Action: ${s}`;
 }
 
 /** Parse a SWUDB-style JSON export into DeckInput. Throws with a readable message. */
