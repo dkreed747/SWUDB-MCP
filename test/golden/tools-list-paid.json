@@ -1,0 +1,590 @@
+[
+  {
+    "name": "search_cards",
+    "description": "Search Star Wars: Unlimited cards. Returns id, name, type, aspects, cost, power/HP, arena, traits, rarity, price and rules text.\nQuery syntax (swu-db.com), terms are ANDed by default:\nname:\"Darth Vader\" or a bare word | t:\"When Played\" (rules text) | type:unit|event|upgrade|leader|base\na:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk style comparisons find cards playable in those aspects)\ntr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique\nc, p, h (cost, power, HP) with = != > < >= <=, e.g. c<=2 p>=3\nformat:premier | suspended:premier | v:all (include variant printings)\nor, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush)",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "name",
+            "setnumber",
+            "power",
+            "cost",
+            "hp",
+            "type",
+            "rarity",
+            "traits",
+            "aspects",
+            "artist",
+            "arenas",
+            "price"
+          ]
+        },
+        "dir": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Default 20",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "include_text": {
+          "description": "Include rules text (default true)",
+          "type": "boolean"
+        },
+        "all_printings": {
+          "description": "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and limit/offset count those rows.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "get_card",
+    "description": "Get one card in full by id (e.g. 'SOR_010') or by exact name. Includes both sides, epic action, prices and art URLs.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "Set and number, e.g. 'SOR_010' or 'jtl-106'",
+          "type": "string"
+        },
+        "name": {
+          "description": "Card name, used when id is not given",
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "list_sets",
+    "description": "List all Star Wars: Unlimited sets with their codes, card counts and release dates.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {}
+    }
+  },
+  {
+    "name": "check_deck",
+    "description": "Validate and analyze a Premier deck: legality (50+ cards, max 3 copies, sideboard <= 10), aspect penalties against leader+base, cost curve, type/arena/keyword/trait breakdown and price. Ends with JSON ready to import into SWUDB. Pass either deck_json (a SWUDB JSON export) or leader/base/deck.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "deck_json": {
+          "description": "SWUDB deck JSON export, as text",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "leader": {
+          "description": "Leader card id, e.g. 'HMW_010'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
+          "type": "string"
+        },
+        "base": {
+          "description": "Base card id, e.g. 'HMW_024'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case (a base name alone is enough, e.g. 'Sundari')",
+          "type": "string"
+        },
+        "deck": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ]
+          }
+        },
+        "sideboard": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ]
+          }
+        },
+        "format": {
+          "description": "Card pool to check against: 'premier' (default; rotation and Premier suspensions) or 'eternal' (every set, minus Eternal suspensions). Deck-building limits are the same in both.",
+          "type": "string",
+          "enum": [
+            "premier",
+            "eternal"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "get_meta",
+    "description": "What is winning in competitive Star Wars: Unlimited right now: the top archetypes (leader + base) of a meta window with deck count and meta share, match win rate and record, top-8 count and rate, tournament wins, and SWU Meta Stats' KyberScore tier and trend. Every leader comes with its card id. Use it first when building or judging a deck for tournament play, to see the field and how a leader performs; then get_archetype (one leader + base: card choices, matchups, best lists), get_matchups (one archetype against the field), get_matchup_table (the most played archetypes against each other) or search_decklists (complete tournament lists, ready for check_deck). Card details come from get_card / search_cards.\nBases: plain bases are grouped by aspect and HP (\"Vigilance 30 HP\", \"Command 27 HP - Splash\", \"Cunning 28 HP - Force\"); bases with their own text are named (\"Data Vault\").\nRanking (sort): \"share\" (default, most played first), \"win_rate\", \"top8_rate\" or \"kyberscore\". Rankings by a rate hide archetypes with fewer than min_decks decks (default 5; 1 for share) so one lucky deck does not top the list; the output says how many were hidden.\nFilters: placement, leader_aspect (leaders with all the given aspects), base_aspect, search (part of a leader or base name), window or start_date/end_date, format. The current window can be only days old; the output says when the sample is thin and how to ask for the previous window.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "sort": {
+          "description": "Ranking, default \"share\". See the description.",
+          "type": "string",
+          "enum": [
+            "share",
+            "win_rate",
+            "top8_rate",
+            "kyberscore"
+          ]
+        },
+        "placement": {
+          "description": "Count only decks that finished: \"all\" (default), \"top8\", \"top16\", \"top32\" or \"winners\" (tournament winners).",
+          "type": "string",
+          "enum": [
+            "all",
+            "top8",
+            "top16",
+            "top32",
+            "winners"
+          ]
+        },
+        "leader_aspect": {
+          "description": "Only leaders that have all these aspects, e.g. \"Command,Heroism\" or \"Villainy\".",
+          "type": "string"
+        },
+        "base_aspect": {
+          "description": "Only bases of this aspect, e.g. \"Vigilance\".",
+          "type": "string"
+        },
+        "search": {
+          "description": "Part of a leader or base name, e.g. \"Tarfful\" or \"Data Vault\".",
+          "type": "string"
+        },
+        "min_decks": {
+          "description": "Hide archetypes with fewer decks. Default 5 when sorting by a rate or kyberscore, 1 for share.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "description": "Rows to show, default 20, max 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "description": "Rows to skip, for the next page.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  {
+    "name": "get_archetype",
+    "description": "What tournament decks of one leader + base actually play, and how they do: record and win rate, top-8 count and rate, tournament wins, the bases played, the card breakdown (core cards in 90%+ of decks, popular in 50-90%, flex under 50%; each with the share of decks running 3, 2 or 1 copies, main deck and sideboard), the most played matchups, and the best finishes with their tournament ids. Every card comes with its card id for get_card and check_deck. Use it after get_meta (or with any leader you are building around) to learn a deck's real card choices before writing a list; then get_matchups for every matchup with sample sizes, and search_decklists for complete lists ready for check_deck.\nleader: card id (e.g. \"HMW_010\") or name (\"Tarfful | Fighting From the Shadowlands\", or a unique part such as \"Tarfful\"). base: optional; a card id, a base name, or a group label (\"Vigilance 30 HP\"). Plain bases are grouped by aspect and HP, so a plain base given by name or id shows its whole group. Without base, the leader's most played base is shown, and the output lists its other bases with their deck counts.\nbreakdown: \"all\" decks (default), \"top8\" (decks that made a top 8) or \"winners\" (tournament winners) for the card choices.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "type": "string",
+          "description": "Leader card id (\"HMW_010\") or name (\"Tarfful | Fighting From the Shadowlands\")"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\"). Default: the leader's most played base.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "breakdown": {
+          "description": "Whose card choices: \"all\" decks (default), \"top8\" or \"winners\".",
+          "type": "string",
+          "enum": [
+            "all",
+            "top8",
+            "winners"
+          ]
+        },
+        "max_flex": {
+          "description": "Flex cards (under 50% of decks) to show per section, most played first. Default 10.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "max_matchups": {
+          "description": "Most played matchups to show, default 6.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "max_lists": {
+          "description": "Best finishes to show, default 5.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "leader"
+      ]
+    }
+  },
+  {
+    "name": "search_decklists",
+    "description": "Find complete tournament decklists (from Melee.gg events) by leader, base, aspects, placement, tournament, player and date; newest tournaments first. Each result is one line: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and its tournament_id. With full: true each list is followed by \"check_deck: {...}\", a JSON object that is exactly check_deck's arguments (leader, base, deck, sideboard as {id, count}, or {name, count} where no card id was found): pass it to check_deck unchanged to validate and analyze that list, or edit it into your own deck.\nUse it to see real lists after get_meta / get_archetype show what is played; get_archetype's \"Best finishes\" give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (default 10 per page), then ask for full lists of the ones you want (full: true, default 3 per page; narrow with tournament_id, player or offset/limit).\nleader: card id or name. base: card id, base name, or group label (\"Vigilance 30 HP\"); a base card filters that exact base, a group is filtered here from the lists of that aspect (pages can then be short). leader_aspect / base_aspect: one aspect each (SWU Meta Stats treats several as \"any of\", so give a leader for an exact pairing; get_meta with leader_aspect \"Command,Heroism\" lists such leaders).\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "description": "Leader card id (\"HMW_010\") or name",
+          "type": "string"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\")",
+          "type": "string"
+        },
+        "leader_aspect": {
+          "description": "Only leaders with this aspect, e.g. \"Command\". One aspect.",
+          "type": "string"
+        },
+        "base_aspect": {
+          "description": "Only bases of this aspect, e.g. \"Vigilance\". Not together with base.",
+          "type": "string"
+        },
+        "placement": {
+          "description": "\"all\" (default), \"top8\" (made a top 8) or \"winners\" (won the tournament).",
+          "type": "string",
+          "enum": [
+            "all",
+            "top8",
+            "winners"
+          ]
+        },
+        "tournament_id": {
+          "description": "Only this tournament (ids appear in results and in get_archetype).",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "player": {
+          "description": "Part of a player's name.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "full": {
+          "description": "Add each list's cards as check_deck arguments. Default false (one summary line per list).",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Lists per page: default 10, or 3 with full; max 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "offset": {
+          "description": "Lists to skip, for the next page.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  {
+    "name": "get_matchups",
+    "description": "How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta (\"Vigilance 30 HP\"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). It covers one archetype at a time; get_matchup_table shows the most played archetypes against each other in one call. For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.\nleader: card id (e.g. \"HMW_010\") or name. base: optional; card id, base name or group label; without it the leader's most played base is used and its other bases are listed. opponent: optional leader (id or name) to show only matchups against it.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "type": "string",
+          "description": "Leader card id (\"HMW_010\") or name"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\"). Default: the leader's most played base.",
+          "type": "string"
+        },
+        "opponent": {
+          "description": "Only matchups against this leader (card id or name), on any base.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "min_matches": {
+          "description": "Hide opponents with fewer matches than this (default 5). The output counts what it hid.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "sort": {
+          "description": "\"matches\" (most played first, default), \"best\" or \"worst\" win rate first.",
+          "type": "string",
+          "enum": [
+            "matches",
+            "best",
+            "worst"
+          ]
+        },
+        "limit": {
+          "description": "Rows to show, default 25, max 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "leader"
+      ]
+    }
+  },
+  {
+    "name": "get_matchup_table",
+    "description": "How the most played archetypes (leader + base) of a meta window do against each other, in one call: the top 8 by decks played (top: 2 to 12), or the archetypes you name, each with its deck count, overall win rate and combined record against the others in the table, a ranking by that combined win rate, then every head-to-head pairing from each side: matches, W-L-D and win rate with a 95% range. Use it to answer \"what beats the top decks\" or to choose a deck for the expected field; then get_matchups for one archetype against every opponent (not only these), get_archetype for card choices, search_decklists for lists.\nBases are grouped by aspect and HP as in get_meta (\"Vigilance 30 HP\"); bases with their own text are named. Pairings with fewer than min_matches matches (default 5) show only their match count, and the output counts them. A mirror shows only its match count. archetypes: up to 12 entries {leader, base?}, each a leader card id or name, with a base (card id, name or group label) or, without one, that leader's most played base in the window. Reads one large SWU Meta Stats response (several MB for a long window), so it can take several seconds.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "top": {
+          "description": "How many of the most played archetypes to compare, default 8, max 12. Not together with archetypes.",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 12
+        },
+        "archetypes": {
+          "description": "Compare these archetypes instead of the most played ones (2 to 12).",
+          "minItems": 2,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "leader": {
+                "type": "string",
+                "description": "Leader card id (\"HMW_010\") or name"
+              },
+              "base": {
+                "description": "Base card id, base name, or group label (\"Vigilance 30 HP\"). Default: the leader's most played base.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "leader"
+            ]
+          }
+        },
+        "min_matches": {
+          "description": "Pairings with fewer matches show only their count (default 5). The output counts them.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  {
+    "name": "get_card_usage",
+    "description": "Is a card actually played in tournaments, how widely, and in how many copies: for each card, the number and share of all decks in a meta window that run it, and the share running 3, 2 or 1 copies, with its card id, type, aspects and cost. Give cards (ids or names, up to 10) to check one card or compare a shortlist; a name without subtitle (\"Han Solo\") lists every card of that name. Leave cards out for the most played cards of the window, optionally by aspect and card_type (units, events and upgrades by default).\nIt counts every deck of the window, whatever its leader, and does not separate main deck from sideboard. For what one leader + base plays (main deck and sideboard apart) use get_archetype; for the field of archetypes get_meta; for card text, or finding cards by what they do, search_cards / get_card. No per-card win rates exist on SWU Meta Stats.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cards": {
+          "description": "Cards to look up, each a card id (\"HMW_117\") or a name (\"Chewbacca | Resourceful Wookiee\", or \"Han Solo\" for every Han Solo). Up to 10. Leave out for the most played cards.",
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", any case. SWU Meta Stats has no other formats.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period since a set release or balance update): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code such as \"HMW\" (that set's latest window), a window label or part of one such as \"Homeworlds\", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "aspect": {
+          "description": "Most-played listing only: cards with all these aspects, e.g. \"Vigilance\" or \"Vigilance,Villainy\" (at most 2).",
+          "type": "string"
+        },
+        "card_type": {
+          "description": "Most-played listing only: one card type. Default: units, events and upgrades together (every deck has one leader and one base, so they would crowd the list; get_meta ranks them as archetypes).",
+          "type": "string",
+          "enum": [
+            "unit",
+            "event",
+            "upgrade",
+            "leader",
+            "base"
+          ]
+        },
+        "limit": {
+          "description": "Most-played listing: rows to show, default 20, max 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "description": "Most-played listing: rows to skip, for the next page.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    }
+  },
+  {
+    "name": "get_mechanics",
+    "description": "What a Star Wars: Unlimited set's keywords and tokens are, or what one keyword means, in one call.\nWith set (e.g. \"HMW\"): the keywords the set introduced (no card in an earlier main set has them) and the earlier keywords it uses with the set each first appeared in, each with a card count and its reminder text quoted from a named card, then the set's token cards, marked new or not.\nWith keyword (e.g. \"Fortify\"): the first main set with it, its reminder text and older wordings, and how many cards per main set have it.\nUse it instead of reading cards with search_cards to learn what a set adds or what a keyword does; list_sets has only codes, names and dates. Derived from swu-db card data at request time: it covers keywords and tokens only, not named abilities, traits or set themes. Main sets only.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "set": {
+          "description": "Main set code, any case, e.g. \"HMW\" or \"sor\" (list_sets has the codes)",
+          "type": "string"
+        },
+        "keyword": {
+          "description": "One keyword, any case, e.g. \"Fortify\" or \"raid\"",
+          "type": "string"
+        }
+      }
+    }
+  }
+]

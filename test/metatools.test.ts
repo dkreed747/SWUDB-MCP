@@ -1,4 +1,5 @@
-// Meta tools (get_meta, get_archetype, search_decklists, get_matchups) against trimmed real
+// Meta tools (get_meta, get_archetype, search_decklists, get_matchups, get_card_usage, and
+// get_matchup_table in paid mode) against trimmed real
 // SWU Meta Stats responses. The tools are registered on their own server here, with a fixed
 // "today", so the window descriptions in the golden files do not drift.
 import assert from "node:assert/strict";
@@ -21,9 +22,14 @@ const TIER_CUR = `${META_API}/api/tierlist?mode=kyberscore&${CUR}`;
 beforeEach(() => clearMetaMemo());
 
 /** Call a meta tool through a real in-memory MCP round trip. */
-async function call(up: Upstream, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+async function call(
+  up: Upstream,
+  name: string,
+  args: Record<string, unknown> = {},
+  plan: "free" | "paid" = "free",
+): Promise<ToolResult> {
   const server = new McpServer({ name: "test", version: "0" });
-  registerMetaTools(server, up, { now: () => NOW });
+  registerMetaTools(server, up, { now: () => NOW, plan });
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (m: any) => void>();
   client.onmessage = (m: any) => waiting.get(m.id)?.(m);
@@ -654,4 +660,191 @@ test("usage units: upstream percentages become shares of the window; ids from se
   assert.equal(formatUsageRow(base), "Data Vault (JTL_024) | Base | base of 4 decks (6.0%)");
   const one = usageRow({ name: "X", set: "sor", number: "1", type: "Event", aspect: "", cost: 0, usage: { appearances: 1, totalUsage: 0.0824, pct1: 0.0824 } });
   assert.equal(formatUsageRow(one), "X (SOR_001) | Event, cost 0 | 1 deck (0.1%) | 1x 0.1%");
+});
+
+// ---- get_matchup_table (paid mode) -----------------------------------------------------------
+
+const MU_CUR = `${META_API}/api/matchups?${CUR}`;
+const MU_PREV = `${META_API}/api/matchups?${PREV}`;
+const tableRoutes = (extra: Record<string, Reply> = {}) =>
+  routes({
+    [ARCH_CUR]: fixture("swumetastats/meta-archetypes-current.json"),
+    [MU_CUR]: fixture("swumetastats/matchups-current.json"),
+    ...extra,
+  });
+const paid = (up: Upstream, args: Record<string, unknown> = {}) => call(up, "get_matchup_table", args, "paid");
+
+test("get_matchup_table default: top 8 of the current window, grouped bases, both sides of each pairing", async (t) => {
+  const fake = fakeUpstream(t, tableRoutes());
+  const res = await paid(fake.upstream);
+  assert.equal(res.isError, false, res.text);
+  assert.deepEqual(fake.calls.slice(0, 3), [BOUNDS, ARCH_CUR, MU_CUR]);
+  assert.equal(fake.calls.length, 4); // plus one batched swu-db name search for the ids
+  assert.match(fake.calls[3], /^https:\/\/api\.swu-db\.com\/cards\/search\?q=name%3A/);
+  // Window line first, then the thin-window note.
+  assert.match(res.text, /^Matchup table: Premier meta window "Icons 2027" \(IC27\), 2026-11-27 to now \(5 days so far\), the current window\nNote: only 558 decks in this window .* call again with window "previous"/);
+  assert.match(res.text, /\n558 decks in the window\. The 8 most played archetypes \(leader \/ base\), each against the other 7\.\n/);
+  assert.equal(lines(res.text, /^#\d+ .* \| \d+ decks? \(/).length, 8);
+  assert.match(res.text, /\n#1 Mace Windu \| Here with Backup \([A-Z0-9]+_\d+\) \/ Vigilance 30 HP \| \d+ decks \(\d+\.\d%\) \| overall WR /);
+  assert.match(res.text, /\n#6 Luke Skywalker \| Hero of Yavin \([A-Z0-9]+_\d+\) \/ Data Vault \(JTL_024\) \|/);
+  assert.doesNotMatch(res.text, /Tarfful/); // #9, outside the default top 8
+  // Every pairing appears from both sides with the record mirrored.
+  const blocks = new Map<string, string[]>();
+  let cur = "";
+  for (const l of res.text.split("\n")) {
+    const head = /^#(\d+) [^|]*:$/.exec(l);
+    if (head) cur = head[1];
+    else if (cur && l.startsWith("  vs #")) blocks.set(cur, [...(blocks.get(cur) ?? []), l]);
+  }
+  assert.equal(blocks.size, 8);
+  for (const [a, rows] of blocks) {
+    assert.equal(rows.length, 7);
+    for (const r of rows) {
+      const b = /^ {2}vs #(\d+) /.exec(r)?.[1] as string;
+      const back = blocks.get(b)?.find((x) => x.startsWith(`  vs #${a} `)) as string;
+      const rec = (x: string) => /\| (\d+) matches? \| (\d+)-(\d+)-(\d+) \|/.exec(x)?.slice(1).map(Number);
+      const m1 = rec(r);
+      const m2 = rec(back);
+      if (m1 && m2) assert.deepEqual([m1[0], m1[1], m1[2], m1[3]], [m2[0], m2[2], m2[1], m2[3]], `${r} / ${back}`);
+      else assert.equal(/\| (\d+) match/.exec(r)?.[1] ?? "0", /\| (\d+) match/.exec(back)?.[1] ?? "0");
+    }
+  }
+  assert.match(res.text, /\nAgainst the other 7, best first: #\d+ /);
+  assert.match(res.text, /\nNext: get_matchups \{"leader": "[A-Z0-9]+_\d+", "base": "Vigilance 30 HP"\} for one archetype against every opponent/);
+  assertGolden("get_matchup_table.txt", res.text);
+});
+
+test("tableCells sums actual bases into groups and halves mirrors", async () => {
+  const { tableCells } = await import("../src/metatools.ts");
+  const row = (leader: string, base: string, bg: string, asp: string, ol: string, ob: string, obg: string, oasp: string, w: number, l: number, d: number) => ({
+    leader, base, baseGroup: bg, aspect: asp, opponentLeader: ol, opponentBase: ob, opponentBaseGroup: obg, opponentAspect: oasp,
+    wins: w, losses: l, draws: d, games: w + l + d, winRate: 0,
+  });
+  const V = "Darth Vader | Victor Squadron Leader";
+  const L = "Luke Skywalker | Hero of Yavin";
+  const rows = [
+    row(V, "Mos Eisley", "Generic30HP", "Cunning", L, "Data Vault", "Data Vault", "Vigilance", 2, 1, 0),
+    row(L, "Data Vault", "Data Vault", "Vigilance", V, "Mos Eisley", "Generic30HP", "Cunning", 1, 2, 0),
+    row(V, "Freetown", "Generic30HP", "Cunning", L, "Data Vault", "Data Vault", "Vigilance", 0, 1, 1),
+    row(L, "Data Vault", "Data Vault", "Vigilance", V, "Freetown", "Generic30HP", "Cunning", 1, 0, 1),
+    // An exact mirror comes as two rows of one key, one from each side; a mirror within a group as a pair.
+    row(V, "Mos Eisley", "Generic30HP", "Cunning", V, "Mos Eisley", "Generic30HP", "Cunning", 2, 0, 0),
+    row(V, "Mos Eisley", "Generic30HP", "Cunning", V, "Mos Eisley", "Generic30HP", "Cunning", 0, 2, 0),
+    row(V, "Mos Eisley", "Generic30HP", "Cunning", V, "Freetown", "Generic30HP", "Cunning", 1, 0, 0),
+    row(V, "Freetown", "Generic30HP", "Cunning", V, "Mos Eisley", "Generic30HP", "Cunning", 0, 1, 0),
+    // Outside the table: ignored.
+    row(V, "Mos Eisley", "Splash27HP", "Cunning", L, "Data Vault", "Data Vault", "Vigilance", 5, 0, 0),
+  ];
+  const v = `${V}::Cunning 30 HP`;
+  const l = `${L}::Data Vault`;
+  const cells = tableCells(rows, new Set([v, l]));
+  assert.deepEqual(cells.get(`${v}=>${l}`), { matches: 5, wins: 2, losses: 2, draws: 1 });
+  assert.deepEqual(cells.get(`${l}=>${v}`), { matches: 5, wins: 2, losses: 2, draws: 1 });
+  assert.deepEqual(cells.get(`${v}=>${v}`), { matches: 3, wins: 1.5, losses: 1.5, draws: 0 });
+  assert.equal(cells.size, 3);
+});
+
+test("get_matchup_table min_matches hides small pairings and counts them; top", async (t) => {
+  const fake = fakeUpstream(t, tableRoutes());
+  const res = await paid(fake.upstream, { min_matches: 10, top: 4 });
+  assert.equal(res.isError, false, res.text);
+  assert.match(res.text, /The 4 most played archetypes \(leader \/ base\), each against the other 3\./);
+  assert.equal(lines(res.text, /^ {2}vs #/).length, 12);
+  const small = lines(res.text, /^ {2}vs #.*(too few to judge|no matches)$/);
+  assert.ok(small.length > 0, res.text);
+  for (const l of small) assert.doesNotMatch(l, /WR/);
+  assert.match(res.text, new RegExp(`\\nToo few to judge: ${small.length / 2} of 6 pairings ha(s|ve) fewer than 10 matches \\(\\d+ match(es)? between them\\); min_matches sets the threshold\\.\\n`));
+  for (const l of lines(res.text, /^ {2}vs #.* \| WR /)) assert.ok(Number(/\| (\d+) matches/.exec(l)?.[1]) >= 10, l);
+  const one = await paid(fake.upstream, { min_matches: 1, top: 2 });
+  assert.match(one.text, /\nThe pairing has at least 1 match\.\n/);
+});
+
+test("get_matchup_table with named archetypes: most played base by default, a given base, and one with no decks", async (t) => {
+  const leaders = JSON.parse(fixture("swumetastats/leaders.json").body as string);
+  leaders.push({ name: "Mace Windu | Here with Backup", aspect: "Vigilance, Heroism", set: "law" });
+  const fake = fakeUpstream(
+    t,
+    tableRoutes({
+      [LEADERS]: json(leaders),
+      [BASES]: fixture("swumetastats/bases.json"),
+      [SWU_BASES]: fixture("swumetastats/swudb-bases.json"),
+      [`${API}/cards/hmw/10`]: fixture("swumetastats/swudb-card-hmw-010.json"),
+      [`${API}/cards/hmw/21`]: fixture("swumetastats/swudb-card-hmw-021.json"),
+    }),
+  );
+  const res = await paid(fake.upstream, {
+    archetypes: [{ leader: "HMW_010" }, { leader: "han solo | never tell me the odds" }, { leader: "Mace Windu", base: "HMW_021" }],
+  });
+  assert.equal(res.isError, false, res.text);
+  assert.match(res.text, /\n558 decks in the window\. The 2 archetypes asked for \(leader \/ base\), each against the other 1\.\n/);
+  assert.match(res.text, /\nLeft out "han solo \| never tell me the odds": no Han Solo \| Never Tell Me the Odds \(\w+_\d+\) decks in this window\.\n/);
+  // Most played first, whatever the order asked for.
+  assert.match(res.text, /\n#1 Mace Windu \| Here with Backup .*\/ Vigilance 30 HP \|.*\n#2 Tarfful \| Fighting From the Shadowlands \(HMW_010\) \/ Vigilance 30 HP \|/);
+  assert.ok(fake.calls.includes(MU_CUR));
+  const lone = await paid(fake.upstream, { archetypes: [{ leader: "HMW_010" }, { leader: "Tarfful", base: "Vigilance 30 HP" }] });
+  assert.match(lone.text, /\n"Tarfful \/ Vigilance 30 HP" is Tarfful \| Fighting From the Shadowlands \/ Vigilance 30 HP, already in the table\.\nA table needs at least two archetypes/);
+  const both = await paid(fake.upstream, { top: 3, archetypes: [{ leader: "HMW_010" }, { leader: "Tarfful" }] });
+  assert.equal(both.text, "Error: Give top or archetypes, not both.");
+});
+
+test("get_matchup_table for a closed window sends its dates; an empty window says so", async (t) => {
+  const fake = fakeUpstream(
+    t,
+    routes({ [`${META_API}/api/archetypes?${PREV}`]: json({ archetypes: [] }), [MU_PREV]: json({ matchups: [], leaderSets: {} }) }),
+  );
+  const res = await paid(fake.upstream, { window: "previous" });
+  assert.deepEqual(fake.calls, [BOUNDS, `${META_API}/api/archetypes?${PREV}`, MU_PREV]);
+  assert.match(res.text, /^Matchup table: Premier meta window "HMW \(Post Suspension\)" \(HMW\), 2026-11-09 to 2026-11-26\nNo decks were recorded in this window\.$/);
+});
+
+test("get_matchup_table: 429, timeout and an unexpected shape are model-readable errors", async (t) => {
+  const limited = fakeUpstream(t, tableRoutes({ [MU_CUR]: { status: 429, body: "Too Many Requests" } }));
+  const r429 = await paid(limited.upstream);
+  assert.equal(r429.isError, true);
+  assert.equal(
+    r429.text,
+    "Error: SWU Meta Stats is rate limiting requests (HTTP 429). Wait at least a minute before making another meta request; do not retry immediately, as an immediate retry will be refused again.",
+  );
+  clearMetaMemo();
+  const slow = fakeUpstream(t, tableRoutes({ [MU_CUR]: hang() }), { timeoutMs: 20 });
+  const rt = await paid(slow.upstream);
+  assert.equal(rt.isError, true);
+  assert.match(rt.text, /^Error: SWU Meta Stats did not respond within 0\.02 seconds \(\/api\/matchups\)\. It may be busy; try again shortly/);
+  clearMetaMemo();
+  const odd = fakeUpstream(t, tableRoutes({ [MU_CUR]: json({ rows: [] }) }));
+  assert.equal((await paid(odd.upstream)).text, "Error: SWU Meta Stats returned its matchups in an unexpected shape. Try again later.");
+});
+
+test("free mode registers no get_matchup_table, and its tools never request /api/matchups", async (t) => {
+  const fake = fakeUpstream(t, {
+    ...archRoutes(),
+    ...usageRoutes(),
+    [ARCH_CUR]: fixture("swumetastats/meta-archetypes-current.json"),
+    [TIER_CUR]: fixture("swumetastats/meta-tierlist-current.json"),
+    [`${DL}&${TARF_Q}&take=10`]: fixture("swumetastats/meta-decklists-tarfful-prev.json"),
+  });
+  const runs: [string, Record<string, unknown>][] = [
+    ["get_meta", {}],
+    ["get_archetype", { leader: "HMW_010", window: "previous" }],
+    ["get_matchups", { leader: "HMW_010", window: "previous" }],
+    ["search_decklists", { leader: "HMW_010", window: "previous" }],
+    ["get_card_usage", {}],
+  ];
+  for (const [name, args] of runs) {
+    const res = await call(fake.upstream, name, args);
+    assert.equal(res.isError, false, `${name}: ${res.text}`);
+    assert.doesNotMatch(res.text, /matchup_table/, name);
+  }
+  assert.ok(fake.calls.length > 10);
+  assert.deepEqual(fake.calls.filter((u) => u.includes("/api/matchups")), []);
+  await assert.rejects(call(fake.upstream, "get_matchup_table", {}), /Tool get_matchup_table not found/);
+});
+
+test("paid mode points get_meta's Next hint at get_matchup_table; free mode does not", async (t) => {
+  const fake = fakeUpstream(t, metaRoutes());
+  const free = await call(fake.upstream, "get_meta", { limit: 1 });
+  const p = await call(fake.upstream, "get_meta", { limit: 1 }, "paid");
+  assert.doesNotMatch(free.text, /get_matchup_table/);
+  assert.match(p.text, /; get_matchup_table for how the top archetypes do against each other; search_decklists for complete lists\.$/);
+  assert.equal(p.text.replace("get_matchup_table for how the top archetypes do against each other; ", ""), free.text);
 });

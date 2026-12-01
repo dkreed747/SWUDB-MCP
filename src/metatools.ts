@@ -1,11 +1,12 @@
 // MCP tools for the competitive meta, backed by SWU Meta Stats (swumetastats.com).
 // Network access goes through the Upstream; formatting is in pure, exported functions.
 //
-// Workers free plan budget (10 ms CPU, 50 subrequests per request): every tool uses only
-// endpoints whose responses parse in about a millisecond or two (/api/archetypes, /api/tierlist,
-// /api/archetypes/{leader}/{base}, /api/decklists). /api/matchups is deliberately not used: it
-// returns every pairing of actual bases (2 MB for an 18-day window, 6 MB for a four-month one)
-// and parsing it alone takes 4-16 ms.
+// Workers free plan budget (10 ms CPU, 50 subrequests per request): every tool registered in free
+// mode uses only endpoints whose responses parse in about a millisecond or two (/api/archetypes,
+// /api/tierlist, /api/archetypes/{leader}/{base}, /api/decklists, /api/cards). /api/matchups
+// returns every pairing of actual bases (2 MB for an 18-day window, 6 MB for a four-month one) and
+// parsing it alone takes 4-16 ms, so get_matchup_table, its only user, is registered only in paid
+// mode (opts.plan "paid"); in free mode nothing mentions it.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type Card, cardId, fullName, parseId } from "./deck.ts";
@@ -239,6 +240,8 @@ export interface MetaView {
   /** Why tiers are missing, if they are. */
   tierNote?: string;
   idMap: Map<string, CardIdResult>;
+  /** get_matchup_table is registered (paid mode): point to it. */
+  table?: boolean;
 }
 
 /** The ranked, filtered page (pure; also tells the caller which names need ids). */
@@ -285,7 +288,7 @@ export function formatMeta(v: MetaView): string {
     out.push(
       'Next: get_archetype with the leader id and the base exactly as shown (e.g. leader "' +
         (v.idMap.get(page[0].leaderName)?.id ?? page[0].leaderName) +
-        `", base "${page[0].baseName}") for its card choices, matchups and best finishes; search_decklists for complete lists.`,
+        `", base "${page[0].baseName}") for its card choices, matchups and best finishes; ${v.table ? "get_matchup_table for how the top archetypes do against each other; " : ""}search_decklists for complete lists.`,
     );
   return out.join("\n");
 }
@@ -712,6 +715,273 @@ function matchupRefs(v: Omit<MatchupsView, "idMap">): NameRef[] {
   for (const b of v.a.bases ?? []) if (!isBaseGroupLabel(b.baseName)) refs.push({ name: b.baseName, set: b.baseSet || null, type: "Base" });
   if (!isBaseGroupLabel(v.a.baseName)) refs.push({ name: v.a.baseName, type: "Base" });
   return refs;
+}
+
+// ---- get_matchup_table (paid plan only) ------------------------------------------------------
+//
+// /api/matchups, checked against saved responses: { matchups: [...], leaderSets: {...} }, one row
+// per ordered pairing of actual leader + base, from `leader`'s side: leader, base, baseGroup (a code
+// such as "Generic30HP", or the base's own name for a special base), aspect (the base's), the same
+// for opponent*, and wins, losses, draws, games (matches; games = W + L + D). winRate is W / (W + L)
+// and is not used: win rates here are wins / matches as everywhere else. Every pairing appears
+// from both sides with mirrored records; an exact mirror appears twice under the same key, once
+// from each side (2-0 and 0-2), so it counts each match twice. minPlayers is ignored and most rows
+// hold one match. 2 MB for an 18-day window, 6.4 MB for a four-month one: too big for the free
+// plan's 10 ms of CPU, which is why the tool is registered only on the paid plan.
+
+/** Default and maximum archetypes in the table: 8 is 56 head-to-head lines (~7 KB of text), 12 is 132. */
+const TABLE_TOP = 8;
+const TABLE_MAX = 12;
+
+/** One cell: matches between two archetypes, from the first one's side. */
+export interface TableCell {
+  matches: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+const archKey = (leader: string, base: string) => `${leader}::${base}`;
+
+/** Archetype of one side of a matchups row: leader + base group label, or the special base's own name. */
+function rowArchetype(leader: unknown, baseGroup: unknown, aspect: unknown, base: unknown): string {
+  const code = String(baseGroup ?? "");
+  return archKey(String(leader), baseGroupLabel(code, aspect == null ? null : String(aspect)) ?? (code || String(base)));
+}
+
+/**
+ * Cells between the archetypes in `keys` (archKey of leader and base group), keyed "a=>b".
+ * Actual bases are summed into their groups. On the diagonal (a mirror, including two bases of
+ * one group) both sides of every match are in the rows, so the sums are halved: the match count
+ * is right, and the record is 50% by construction.
+ */
+export function tableCells(rows: any[], keys: Set<string>): Map<string, TableCell> {
+  const cells = new Map<string, TableCell>();
+  for (const r of rows) {
+    const a = rowArchetype(r?.leader, r?.baseGroup, r?.aspect, r?.base);
+    if (!keys.has(a)) continue;
+    const b = rowArchetype(r?.opponentLeader, r?.opponentBaseGroup, r?.opponentAspect, r?.opponentBase);
+    if (!keys.has(b)) continue;
+    const k = `${a}=>${b}`;
+    const c = cells.get(k) ?? { matches: 0, wins: 0, losses: 0, draws: 0 };
+    c.matches += num(r.games);
+    c.wins += num(r.wins);
+    c.losses += num(r.losses);
+    c.draws += num(r.draws);
+    cells.set(k, c);
+  }
+  for (const [k, c] of cells) {
+    const [a, b] = k.split("=>");
+    if (a !== b) continue;
+    cells.set(k, { matches: c.matches / 2, wins: c.wins / 2, losses: c.losses / 2, draws: c.draws / 2 });
+  }
+  return cells;
+}
+
+const NO_CELL: TableCell = { matches: 0, wins: 0, losses: 0, draws: 0 };
+
+export interface TableView {
+  w: MetaWindow;
+  windowDecks: number;
+  /** The archetypes, in table order (#1 first). */
+  arch: MetaRow[];
+  cells: Map<string, TableCell>;
+  minMatches: number;
+  /** True when the caller named the archetypes. */
+  named: boolean;
+  /** Lines about named archetypes that were left out. */
+  notes: string[];
+  idMap: Map<string, CardIdResult>;
+}
+
+const rate = (c: TableCell) => (c.matches ? c.wins / c.matches : 0);
+
+/** "WR 53.3% (95% range 35-71%)". */
+function wrRange(c: TableCell): string {
+  const [lo, hi] = wilson(c.wins, c.matches);
+  return `WR ${pct(rate(c))} (95% range ${Math.round(lo * 100)}-${Math.round(hi * 100)}%)`;
+}
+
+/** Short names for head-to-head lines: the leader without subtitle, unless two archetypes need it. */
+function shortNames(arch: MetaRow[]): string[] {
+  const front = (n: string) => n.split(" | ")[0];
+  return arch.map((r) => {
+    const clash = arch.some((o) => o.leaderName !== r.leaderName && front(o.leaderName) === front(r.leaderName));
+    return `${clash ? r.leaderName : front(r.leaderName)} / ${r.baseName}`;
+  });
+}
+
+/** Each archetype's combined record against the others in the table (mirrors left out). */
+export function tableTotals(arch: MetaRow[], cells: Map<string, TableCell>): TableCell[] {
+  return arch.map((a) => {
+    const t = { matches: 0, wins: 0, losses: 0, draws: 0 };
+    for (const b of arch) {
+      if (b === a) continue;
+      const c = cells.get(`${archKey(a.leaderName, a.baseName)}=>${archKey(b.leaderName, b.baseName)}`) ?? NO_CELL;
+      t.matches += c.matches;
+      t.wins += c.wins;
+      t.losses += c.losses;
+      t.draws += c.draws;
+    }
+    return t;
+  });
+}
+
+export function formatTable(v: TableView): string {
+  const { arch, idMap } = v;
+  const n = arch.length;
+  const out = [`Matchup table: ${v.w.description}`];
+  const thin = v.windowDecks ? thinWindowNote(v.w, v.windowDecks) : null;
+  if (thin) out.push(thin);
+  out.push(
+    `${v.windowDecks ? `${plural(v.windowDecks, "deck")} in the window. ` : ""}${v.named ? `The ${plural(n, "archetype")} asked for` : `The ${n} most played archetypes`} (leader / base), each against the other ${n - 1}.`,
+  );
+  out.push(...v.notes);
+  const short = shortNames(arch);
+  const totals = tableTotals(arch, v.cells);
+  out.push(`Archetypes (#1 = most played), each with its record against every opponent and against the other ${n - 1} here:`);
+  arch.forEach((r, i) => {
+    const base = isBaseGroupLabel(r.baseName) ? r.baseName : withId(r.baseName, idMap);
+    const t = totals[i];
+    out.push(
+      [
+        `#${i + 1} ${withId(r.leaderName, idMap)} / ${base}`,
+        `${plural(r.decks, "deck")}${v.windowDecks ? ` (${pct(r.decks / v.windowDecks)})` : ""}`,
+        `overall WR ${pct(r.winRate)} over ${plural(r.matches, "match", "matches")}`,
+        t.matches
+          ? `vs the other ${n - 1}: ${plural(t.matches, "match", "matches")} ${t.wins}-${t.losses}-${t.draws}, ${wrRange(t)}`
+          : `vs the other ${n - 1}: no matches`,
+      ].join(" | "),
+    );
+  });
+  const ranked = arch
+    .map((_, i) => i)
+    .filter((i) => totals[i].matches > 0)
+    .sort((x, y) => rate(totals[y]) - rate(totals[x]) || totals[y].matches - totals[x].matches);
+  if (ranked.length)
+    out.push(
+      `Against the other ${n - 1}, best first: ${ranked.map((i) => `#${i + 1} ${short[i]} ${pct(rate(totals[i]))} (${totals[i].matches})`).join("; ")}.`,
+    );
+
+  out.push("");
+  out.push(
+    `Head to head, each block from its archetype's side (matches, W-L-D, win rate); pairs with fewer than ${plural(v.minMatches, "match", "matches")} (min_matches) show only their count:`,
+  );
+  let small = 0;
+  let smallMatches = 0;
+  arch.forEach((a, i) => {
+    out.push(`#${i + 1} ${short[i]}:`);
+    const ka = archKey(a.leaderName, a.baseName);
+    arch.forEach((b, j) => {
+      if (j === i) return;
+      const c = v.cells.get(`${ka}=>${archKey(b.leaderName, b.baseName)}`) ?? NO_CELL;
+      const who = `  vs #${j + 1} ${short[j]}`;
+      if (!c.matches) out.push(`${who} | no matches`);
+      else if (c.matches < v.minMatches) out.push(`${who} | ${plural(c.matches, "match", "matches")}, too few to judge`);
+      else out.push(`${who} | ${plural(c.matches, "match", "matches")} | ${c.wins}-${c.losses}-${c.draws} | ${wrRange(c)}`);
+      if (j > i && c.matches < v.minMatches) {
+        small++;
+        smallMatches += c.matches;
+      }
+    });
+    const m = v.cells.get(`${ka}=>${ka}`)?.matches ?? 0;
+    out.push(`  mirror | ${m ? plural(m, "match", "matches") : "no matches"}`);
+  });
+  const pairs = (n * (n - 1)) / 2;
+  out.push(
+    small
+      ? `Too few to judge: ${small} of ${plural(pairs, "pairing")} ${small === 1 ? "has" : "have"} fewer than ${plural(v.minMatches, "match", "matches")} (${plural(smallMatches, "match", "matches")} between them); min_matches sets the threshold.`
+      : `${pairs === 1 ? "The pairing has" : `Every one of the ${pairs} pairings has`} at least ${plural(v.minMatches, "match", "matches")}.`,
+  );
+  out.push(
+    "Key: matches are best-of-three rounds; W-L-D and WR (matches won / matches played, draws count as not won) are from the side of the archetype the line or block is about. 95% range: where the true win rate plausibly lies given the sample (Wilson interval). \"vs the other N\" adds up all of an archetype's matches against the others here, small pairings included. A mirror's win rate is 50% by definition, so only its count is shown. SWU Meta Stats records the actual base; plain bases are summed into their aspect and HP group as in get_meta.",
+  );
+  const lead = arch[0];
+  out.push(
+    `Next: get_matchups {"leader": "${idMap.get(lead.leaderName)?.id ?? lead.leaderName}", "base": "${lead.baseName}"} for one archetype against every opponent, not only these; get_archetype for an archetype's card choices; get_meta for the whole field.`,
+  );
+  return out.join("\n");
+}
+
+interface TableArgs extends WindowArgs {
+  top?: number;
+  archetypes?: { leader: string; base?: string }[];
+  min_matches?: number;
+}
+
+/** A leader (and optional base) the caller named, resolved; `base` null means its most played base. */
+interface NamedArchetype {
+  input: string;
+  leader: ResolvedLeader;
+  base: ResolvedBase | null;
+}
+
+async function matchupTable(args: TableArgs, up: Upstream, opts: MetaToolOptions): Promise<string> {
+  const wanted = args.archetypes ?? [];
+  const [w, named] = await Promise.all([
+    metaWindow(args, up, opts),
+    Promise.all(
+      wanted.map(async (x): Promise<NamedArchetype> => {
+        const [leader, base] = await Promise.all([
+          resolveLeader(x.leader, up),
+          x.base?.trim() ? resolveBase(x.base, up) : Promise.resolve(null),
+        ]);
+        return { input: x.base?.trim() ? `${x.leader} / ${x.base}` : x.leader, leader, base };
+      }),
+    ),
+  ]);
+  const [archJson, muJson] = await Promise.all([
+    metaGet("/api/archetypes", { format: w.format, ...w.params }, up),
+    metaGet("/api/matchups", { format: w.format, ...w.params }, up, { timeoutMs: SLOW_MS }),
+  ]);
+  if (!Array.isArray(archJson?.archetypes))
+    throw new Error("SWU Meta Stats returned its archetype list in an unexpected shape. Try again later.");
+  if (!Array.isArray(muJson?.matchups))
+    throw new Error("SWU Meta Stats returned its matchups in an unexpected shape. Try again later.");
+  const all = rankRows(metaRows(archJson.archetypes, null), "share");
+  if (!all.length) return emptyWindow(w, "Matchup table");
+  const windowDecks = decksInWindow(archJson.archetypes);
+
+  let arch: MetaRow[];
+  const notes: string[] = [];
+  if (named.length) {
+    arch = [];
+    for (const x of named) {
+      const row = all.find((r) => r.leaderName === x.leader.name && (!x.base || r.baseName === x.base.group));
+      const who = `${x.leader.name}${x.leader.id ? ` (${x.leader.id})` : ""}${x.base ? ` / ${x.base.group}` : ""}`;
+      if (!row) notes.push(`Left out "${x.input}": no ${who} decks in this window.`);
+      else if (arch.includes(row)) notes.push(`"${x.input}" is ${row.leaderName} / ${row.baseName}, already in the table.`);
+      else arch.push(row);
+    }
+    // Most played first, like the default table.
+    arch = rankRows(arch, "share");
+    if (arch.length < 2) {
+      return [
+        `Matchup table: ${w.description}`,
+        ...notes,
+        "A table needs at least two archetypes with decks in this window. get_meta lists what is played.",
+      ].join("\n");
+    }
+  } else arch = all.slice(0, args.top ?? TABLE_TOP);
+  if (arch.length < 2)
+    return [`Matchup table: ${w.description}`, "Only one archetype has decks in this window; there is nothing to compare."].join("\n");
+
+  const keys = new Set(arch.map((r) => archKey(r.leaderName, r.baseName)));
+  const cells = tableCells(muJson.matchups, keys);
+  const refs: NameRef[] = arch.flatMap((r) => [
+    { name: r.leaderName, set: r.leaderSet || null, type: "Leader" },
+    ...(isBaseGroupLabel(r.baseName) ? [] : [{ name: r.baseName, set: r.baseSet || null, type: "Base" }]),
+  ]);
+  return formatTable({
+    w,
+    windowDecks,
+    arch,
+    cells,
+    minMatches: args.min_matches ?? 5,
+    named: named.length > 0,
+    notes,
+    idMap: await ids(refs, up),
+  });
 }
 
 // ---- search_decklists ------------------------------------------------------------------------
@@ -1151,10 +1421,12 @@ const PLACEMENT_DESC =
   'Count only decks that finished: "all" (default), "top8", "top16", "top32" or "winners" (tournament winners).';
 
 export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToolOptions = {}): void {
+  // Paid mode only: in free mode no description or output may mention get_matchup_table.
+  const paid = opts.plan === "paid";
   server.registerTool(
     "get_meta",
     {
-      description: `What is winning in competitive Star Wars: Unlimited right now: the top archetypes (leader + base) of a meta window with deck count and meta share, match win rate and record, top-8 count and rate, tournament wins, and SWU Meta Stats' KyberScore tier and trend. Every leader comes with its card id. Use it first when building or judging a deck for tournament play, to see the field and how a leader performs; then get_archetype (one leader + base: card choices, matchups, best lists), get_matchups (one archetype against the field) or search_decklists (complete tournament lists, ready for check_deck). Card details come from get_card / search_cards.
+      description: `What is winning in competitive Star Wars: Unlimited right now: the top archetypes (leader + base) of a meta window with deck count and meta share, match win rate and record, top-8 count and rate, tournament wins, and SWU Meta Stats' KyberScore tier and trend. Every leader comes with its card id. Use it first when building or judging a deck for tournament play, to see the field and how a leader performs; then get_archetype (one leader + base: card choices, matchups, best lists), get_matchups (one archetype against the field)${paid ? ", get_matchup_table (the most played archetypes against each other)" : ""} or search_decklists (complete tournament lists, ready for check_deck). Card details come from get_card / search_cards.
 Bases: plain bases are grouped by aspect and HP ("Vigilance 30 HP", "Command 27 HP - Splash", "Cunning 28 HP - Force"); bases with their own text are named ("Data Vault").
 Ranking (sort): "share" (default, most played first), "win_rate", "top8_rate" or "kyberscore". Rankings by a rate hide archetypes with fewer than min_decks decks (default 5; 1 for share) so one lucky deck does not top the list; the output says how many were hidden.
 Filters: placement, leader_aspect (leaders with all the given aspects), base_aspect, search (part of a leader or base name), window or start_date/end_date, format. The current window can be only days old; the output says when the sample is thin and how to ask for the previous window.
@@ -1243,6 +1515,7 @@ ${META_SOURCE}`,
             placement: !!placement,
             tierNote: tier.rows ? undefined : `Tiers are missing: ${tier.error}`,
             idMap: await ids(refs, up),
+            table: paid,
           }),
         );
       } catch (e) {
@@ -1419,7 +1692,7 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_matchups",
     {
-      description: `How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered. For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.
+      description: `How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). ${paid ? "It covers one archetype at a time; get_matchup_table shows the most played archetypes against each other in one call." : "It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered."} For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.
 leader: card id (e.g. "HMW_010") or name. base: optional; card id, base name or group label; without it the leader's most played base is used and its other bases are listed. opponent: optional leader (id or name) to show only matchups against it.
 ${META_SOURCE}`,
       inputSchema: z.object({
@@ -1457,6 +1730,55 @@ ${META_SOURCE}`,
       }
     },
   );
+
+  if (paid)
+    server.registerTool(
+      "get_matchup_table",
+      {
+        description: `How the most played archetypes (leader + base) of a meta window do against each other, in one call: the top ${TABLE_TOP} by decks played (top: 2 to ${TABLE_MAX}), or the archetypes you name, each with its deck count, overall win rate and combined record against the others in the table, a ranking by that combined win rate, then every head-to-head pairing from each side: matches, W-L-D and win rate with a 95% range. Use it to answer "what beats the top decks" or to choose a deck for the expected field; then get_matchups for one archetype against every opponent (not only these), get_archetype for card choices, search_decklists for lists.
+Bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Pairings with fewer than min_matches matches (default 5) show only their match count, and the output counts them. A mirror shows only its match count. archetypes: up to ${TABLE_MAX} entries {leader, base?}, each a leader card id or name, with a base (card id, name or group label) or, without one, that leader's most played base in the window. Reads one large SWU Meta Stats response (several MB for a long window), so it can take several seconds.
+${META_SOURCE}`,
+        inputSchema: z.object({
+          ...windowFields,
+          top: z
+            .number()
+            .int()
+            .min(2)
+            .max(TABLE_MAX)
+            .optional()
+            .describe(`How many of the most played archetypes to compare, default ${TABLE_TOP}, max ${TABLE_MAX}. Not together with archetypes.`),
+          archetypes: z
+            .array(
+              z.object({
+                leader: z.string().describe('Leader card id ("HMW_010") or name'),
+                base: z
+                  .string()
+                  .optional()
+                  .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+              }),
+            )
+            .min(2)
+            .max(TABLE_MAX)
+            .optional()
+            .describe(`Compare these archetypes instead of the most played ones (2 to ${TABLE_MAX}).`),
+          min_matches: z
+            .number()
+            .int()
+            .min(1)
+            .optional()
+            .describe("Pairings with fewer matches show only their count (default 5). The output counts them."),
+        }),
+      },
+      async (args) => {
+        try {
+          if (args.top !== undefined && args.archetypes?.length)
+            throw new MetaInputError("Give top or archetypes, not both.");
+          return text(await matchupTable(args, up, opts));
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    );
 
   server.registerTool(
     "get_card_usage",
