@@ -381,3 +381,35 @@ test("check_deck", async (t) => {
   assert.equal(res.isError, false);
   assertGolden("check_deck.txt", res.text);
 });
+
+test("search_cards with no match says when the query names an unknown set, type or format", async (t) => {
+  const EMPTY = json({ total_cards: 0, data: [] });
+  const SETS = `${API}/sets`;
+  const q = (query: string) => `${API}/cards/search?${new URLSearchParams({ q: query })}`;
+  const fake = fakeUpstream(t, {
+    [q("s:hwm type:leader")]: EMPTY,
+    [q("set:HMW type:leaders")]: EMPTY,
+    [q("s:sorop")]: EMPTY,
+    [q("name:zzz format:standard")]: EMPTY,
+    [q("name:zzz")]: EMPTY,
+    [q("-s:hwm name:zzz")]: EMPTY,
+    [SETS]: fixture("swudb/sets-all.json"),
+  });
+  const main = "Main sets: SOR, SHD, TWI, JTL, LOF, IBH, SEC, LAW, TS26, ASH, HMW, IC27. list_sets lists every set.";
+  const set = await callTool(fake.upstream, "search_cards", { query: "s:hwm type:leader" });
+  assert.equal(set.isError, false);
+  // Worded like get_mechanics' answer to an unknown set.
+  assert.equal(set.text, `No cards matched: s:hwm type:leader\nUnknown set code "HWM": swu-db has no such set. ${main}`);
+  assert.deepEqual(fake.calls, [q("s:hwm type:leader"), SETS]);
+  const type = await callTool(fake.upstream, "search_cards", { query: "set:HMW type:leaders" });
+  assert.equal(type.text, "No cards matched: set:HMW type:leaders\ntype:leaders is not a card type; type takes unit, event, upgrade, leader, base, token (singular).");
+  // A real set with nothing in normal printings (a promo set) is not called unknown.
+  assert.equal((await callTool(fake.upstream, "search_cards", { query: "s:sorop" })).text, "No cards matched: s:sorop");
+  const format = await callTool(fake.upstream, "search_cards", { query: "name:zzz format:standard" });
+  assert.equal(format.text, "No cards matched: name:zzz format:standard\nformat:standard is not a format; use premier, eternal, future.");
+  // No set named, or only a negated one: no hint and no extra request.
+  const before = fake.calls.filter((u) => u === SETS).length;
+  assert.equal((await callTool(fake.upstream, "search_cards", { query: "name:zzz" })).text, "No cards matched: name:zzz");
+  assert.equal((await callTool(fake.upstream, "search_cards", { query: "-s:hwm name:zzz" })).text, "No cards matched: -s:hwm name:zzz");
+  assert.equal(fake.calls.filter((u) => u === SETS).length, before);
+});

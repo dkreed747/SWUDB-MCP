@@ -44,6 +44,9 @@ block.
   entries and inside `deck_json`: `Name`, `Name, Subtitle`, `Name | Subtitle`, or a base's
   name alone. Ambiguous or unknown names are reported with the ids to use instead.
 - `search_cards` has an `all_printings` parameter to list each printing on its own row.
+- `search_cards` explains an empty result when the query itself does: a set code swu-db does
+  not have (with the main set codes; one cached request, only then), or a `type:` or
+  `format:` value that does not exist.
 - A misspelt card name gets a "Did you mean" in `get_card`, `check_deck` and
   `get_card_usage`, from swu-db's list of card names (one extra request, only when a name
   matches nothing). Close names are offered, never used in its place.

@@ -21,7 +21,7 @@ import {
   type DeckInput,
   type Printings,
 } from "./deck.ts";
-import { registerMechanicsTool } from "./mechanics.ts";
+import { mainSets, registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
 import {
@@ -65,6 +65,51 @@ export function instructions(plan: Plan): string {
     "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
     `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
   ].join("\n");
+}
+
+const TYPES = ["unit", "event", "upgrade", "leader", "base", "token"];
+const FORMAT_VALUES = ["premier", "eternal", "future"];
+
+/** Bare values of `fields` in the query's positive terms (not after "-", not quoted), as written. */
+function termValues(query: string, fields: string[]): { field: string; value: string }[] {
+  const re = new RegExp(`(?:^|[\\s(])(${fields.join("|")}):([A-Za-z0-9]+)(?=$|[\\s)])`, "gi");
+  return [...query.matchAll(re)].map((m) => ({ field: m[1], value: m[2] }));
+}
+
+/**
+ * Why a search that found nothing may have found nothing, when the query itself says so: a set
+ * code swu-db does not have (checked against its set list: one cached request, made only here),
+ * or a type or format value that is not one. "" when nothing explains it. Valid queries that
+ * simply match no card get no hint.
+ */
+export async function emptyHints(query: string, up: Upstream): Promise<string> {
+  const hints: string[] = [];
+  const codes = termValues(query, ["s", "set"]);
+  if (codes.length) {
+    try {
+      const json = await api("/sets", up);
+      const sets: SetInfo[] = Array.isArray(json) ? json : (json?.data ?? []);
+      const known = new Set(sets.map((x) => x.setId.toUpperCase()));
+      const unknown = [...new Set(codes.map((c) => c.value.toUpperCase()))].filter((c) => !known.has(c));
+      if (sets.length && unknown.length) {
+        const main = mainSets(sets)
+          .map((x) => x.id)
+          .join(", ");
+        hints.push(
+          `Unknown set code${unknown.length > 1 ? "s" : ""} ${unknown.map((c) => `"${c}"`).join(", ")}: swu-db has no such set. Main sets: ${main}. list_sets lists every set.`,
+        );
+      }
+    } catch {
+      /* no hint without the set list */
+    }
+  }
+  const types = termValues(query, ["type", "ty"]).filter((x) => !TYPES.includes(x.value.toLowerCase()));
+  if (types.length)
+    hints.push(`${types.map((x) => `${x.field}:${x.value}`).join(", ")} is not a card type; type takes ${TYPES.join(", ")} (singular).`);
+  const formats = termValues(query, ["format", "suspended"]).filter((x) => !FORMAT_VALUES.includes(x.value.toLowerCase()));
+  if (formats.length)
+    hints.push(`${formats.map((x) => `${x.field}:${x.value}`).join(", ")} is not a format; use ${FORMAT_VALUES.join(", ")}.`);
+  return hints.length ? `\n${hints.join("\n")}` : "";
 }
 
 /** Cards get_card shows in full for one name; the rest are listed by id. */
@@ -146,7 +191,7 @@ ${SYNTAX}`,
     async ({ query, order, dir, limit, offset, include_text, all_printings }) => {
       try {
         const all = await searchCards(query, order, dir, up);
-        if (!all.length) return text(`No cards matched: ${query}`);
+        if (!all.length) return text(`No cards matched: ${query}${await emptyHints(query, up)}`);
         // Merged over the whole result set, so paging by rows never splits or repeats a card.
         const rows: Printings[] = all_printings ? all.map((card) => ({ card, others: [] })) : groupPrintings(all);
         const merged =
