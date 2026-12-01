@@ -127,6 +127,26 @@ Put a throwaway token in `.dev.vars` (git-ignored):
 then `npm run dev` and connect to `http://localhost:8787/mcp` with that token, as a header
 or as `http://localhost:8787/mcp/<token>`.
 
+### Browser-based MCP clients (optional)
+
+Requests from claude.ai's servers and Claude Code carry no `Origin` header and are always
+accepted (with the token). A client running in a web page sends its page's `Origin`, and the
+MCP handler refuses any Origin other than `localhost`-class names and the Worker's own
+`workers.dev` hostname with 403 "Invalid Origin". To allow such a client, set
+`ALLOWED_ORIGIN_HOSTNAMES` to its hostnames, comma-separated (for example
+`"ALLOWED_ORIGIN_HOSTNAMES": "app.example.com"` in the `vars` block of `wrangler.jsonc`, or
+`npx wrangler dev --var ALLOWED_ORIGIN_HOSTNAMES:app.example.com`). Unset or empty keeps the
+default exactly. Plain hostnames only: `*`, schemes, ports and paths are ignored and logged.
+
+Authentication still comes first. A browser sends a CORS preflight (`OPTIONS`) without the
+`Authorization` header, and a preflight without a token gets the same empty 404 as every
+other refusal, so a browser client must use the path form `/mcp/<token>`. With the token in
+the path, a preflight from an allowed Origin is answered with the CORS headers, and one from
+any other Origin with the 403 "Invalid Origin". Someone without the token learns nothing
+either way: they get the empty 404 whatever the Origin. The token in a browser client's URL
+is as exposed as anywhere else it is written down (and is recorded in Cloudflare's request
+logs), so allow only clients you trust with it.
+
 ### Rotating the token
 
 1. Generate a new token (`openssl rand -hex 32`).

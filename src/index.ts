@@ -1,5 +1,6 @@
 import { createMcpHandler } from "agents/mcp/server";
 import { requireToken } from "./auth.ts";
+import { allowedOrigins, parseOriginHostnames } from "./origins.ts";
 import { createServer, parsePlan } from "./server.ts";
 import type { Upstream } from "./upstream.ts";
 
@@ -7,6 +8,12 @@ import type { Upstream } from "./upstream.ts";
 export interface Env {
   /** "paid" turns on tools that need the Workers paid plan's limits; anything else means free. Set in wrangler.jsonc. */
   SWU_PLAN?: string;
+  /**
+   * Hostnames of browser-based MCP clients to accept, comma-separated (see origins.ts). Unset or
+   * empty: only requests without an Origin header, or from localhost or the Worker's own
+   * workers.dev hostname, as before. Browsers can only authenticate with the /mcp/<token> path.
+   */
+  ALLOWED_ORIGIN_HOSTNAMES?: string;
   /** The token every request must present (see auth.ts). A Worker secret, or .dev.vars locally; never a var. */
   MCP_AUTH_TOKEN?: string;
 }
@@ -26,7 +33,8 @@ export default {
     (env) => env.MCP_AUTH_TOKEN,
     (request, env, ctx) => {
       const plan = parsePlan(env.SWU_PLAN);
-      return createMcpHandler(() => createServer(workerUpstream(ctx), { plan }))(request, env, ctx);
+      const allowedOriginHostnames = allowedOrigins(parseOriginHostnames(env.ALLOWED_ORIGIN_HOSTNAMES), request.url);
+      return createMcpHandler(() => createServer(workerUpstream(ctx), { plan }), { allowedOriginHostnames })(request, env, ctx);
     },
   ),
 } satisfies ExportedHandler<Env>;

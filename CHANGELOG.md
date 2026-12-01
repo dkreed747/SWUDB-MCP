@@ -54,6 +54,11 @@ block.
   tokens a card's text creates or gives, and the card's other printings.
 - `SWU_PLAN` variable in `wrangler.jsonc` to choose between paid mode (all tools) and
   free mode (resource-saver, without `get_matchup_table`).
+- Optional `ALLOWED_ORIGIN_HOSTNAMES` variable: hostnames of browser-based MCP clients whose
+  `Origin` the server accepts, comma-separated. Unset or empty keeps today's behaviour exactly
+  (no `Origin`, localhost, or the Worker's own `workers.dev` hostname). Browsers send CORS
+  preflights without the `Authorization` header, so such a client must use the `/mcp/<token>`
+  path; refusals before authentication remain an identical empty 404.
 - A CPU limit of 2 seconds per request (`limits.cpu_ms` in `wrangler.jsonc`) as a cost guard
   on the paid plan, in place of the 30-second default. Remove the `limits` block when
   switching `SWU_PLAN` to `free`: limits are a paid-plan setting (see the README's
