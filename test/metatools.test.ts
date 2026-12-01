@@ -311,10 +311,13 @@ test("get_archetype in a thin current window says so", async (t) => {
 });
 
 test("a misspelt leader, base or opponent gets the close names, not a silent pick", async (t) => {
-  const fake = fakeUpstream(t, archRoutes());
+  const leaders = JSON.parse(fixture("swumetastats/leaders.json").body as string);
+  leaders.push({ name: "Darth Maul | Sith Revealed", aspect: "Aggression, Villainy", set: "lof" });
+  const fake = fakeUpstream(t, archRoutes({ [LEADERS]: json(leaders) }));
   const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
   assert.equal(leader.isError, true);
-  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  // Only the close one: names far behind the best (Darth Maul scores 0.31 against "Tarful") are left out.
+  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands\. Pass a full/);
   const full = await call(fake.upstream, "get_matchups", { leader: "Tarful | Fighting From the Shadowlands", window: "previous" });
   assert.match(full.text, /^Error: No leader matches "Tarful \| Fighting From the Shadowlands" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
   const opp = await call(fake.upstream, "get_matchups", { leader: "HMW_010", opponent: "Tarful", window: "previous" });

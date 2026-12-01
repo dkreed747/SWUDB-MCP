@@ -669,8 +669,10 @@ export function closestScored(input: string, options: string[], n = 5, min = 0.3
     }
     return { o, s };
   });
+  const best = Math.max(0, ...scored.map((x) => x.s));
+  // Also well behind the best is noise: "Tarful" is close to Tarfful (0.91), not to Darth Maul (0.31).
   return scored
-    .filter((x) => x.s >= min)
+    .filter((x) => x.s >= min && x.s >= best * 0.6)
     .sort((a, b) => b.s - a.s)
     .slice(0, n);
 }
