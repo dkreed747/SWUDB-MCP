@@ -54,16 +54,21 @@ export const windowFields = {
   format: z
     .string()
     .optional()
-    .describe('"Premier" (default) or "Eternal", any case. SWU Meta Stats has no other formats.'),
+    .describe('"Premier" (default) or "Eternal", the only formats SWU Meta Stats covers.'),
   window: z
     .string()
     .optional()
     .describe(
-      'Meta window (the period since a set release or balance update): "current" (default), "previous", "previous 2" (two back), a set code such as "HMW" (that set\'s latest window), a window label or part of one such as "Homeworlds", or a date inside the window (YYYY-MM-DD). Not together with start_date/end_date.',
+      'Meta window (the period between set releases and balance updates): "current" (default), "previous", "previous 2" (two back), a set code ("HMW": its latest window), a window label or part of one ("Homeworlds"), or a date inside it (YYYY-MM-DD). Not with start_date/end_date.',
     ),
   start_date: z.string().optional().describe("Custom range instead of a window: first day, YYYY-MM-DD."),
-  end_date: z.string().optional().describe("Custom range: last day, YYYY-MM-DD (optional; default today)."),
+  end_date: z.string().optional().describe("Custom range: last day, included, YYYY-MM-DD (optional; default today)."),
 };
+
+/** leader and base as every meta tool that looks up one archetype takes them. */
+const LEADER_DESC = 'Leader card id ("HMW_010") or name ("Tarfful | Fighting From the Shadowlands", or a unique start such as "Tarfful")';
+const ARCHETYPE_BASE_DESC =
+  'Base card id, base name, or group label ("Vigilance 30 HP"); a plain base counts as its whole group. Default: the leader\'s most played base.';
 
 interface WindowArgs {
   format?: string;
@@ -1418,7 +1423,7 @@ async function cardUsage(args: UsageArgs, up: Upstream, opts: MetaToolOptions): 
 // ---- Registration ----------------------------------------------------------------------------
 
 const PLACEMENT_DESC =
-  'Count only decks that finished: "all" (default), "top8", "top16", "top32" or "winners" (tournament winners).';
+  'Count only decks that finished: "all" (default), "top8", "top16", "top32" or "winners" (tournament winners). Win rates stay those of all the archetype\'s decks.';
 
 export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToolOptions = {}): void {
   // Paid mode only: in free mode no description or output may mention get_matchup_table.
@@ -1426,14 +1431,13 @@ export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToo
   server.registerTool(
     "get_meta",
     {
-      description: `What is winning in competitive Star Wars: Unlimited right now: the top archetypes (leader + base) of a meta window with deck count and meta share, match win rate and record, top-8 count and rate, tournament wins, and SWU Meta Stats' KyberScore tier and trend. Every leader comes with its card id. Use it first when building or judging a deck for tournament play, to see the field and how a leader performs; then get_archetype (one leader + base: card choices, matchups, best lists), get_matchups (one archetype against the field)${paid ? ", get_matchup_table (the most played archetypes against each other)" : ""} or search_decklists (complete tournament lists, ready for check_deck). Card details come from get_card / search_cards.
-Bases: plain bases are grouped by aspect and HP ("Vigilance 30 HP", "Command 27 HP - Splash", "Cunning 28 HP - Force"); bases with their own text are named ("Data Vault").
-Ranking (sort): "share" (default, most played first), "win_rate", "top8_rate" or "kyberscore". Rankings by a rate hide archetypes with fewer than min_decks decks (default 5; 1 for share) so one lucky deck does not top the list; the output says how many were hidden.
-Filters: placement, leader_aspect (leaders with all the given aspects), base_aspect, search (part of a leader or base name), window or start_date/end_date, format. The current window can be only days old; the output says when the sample is thin and how to ask for the previous window.
+      description: `What is played and winning in competitive Star Wars: Unlimited: the top archetypes (leader + base) of a meta window, each with decks and meta share, match win rate and W-L-D, top-8 count and rate, tournament wins, and SWU Meta Stats' KyberScore tier and trend; leaders and named bases come with card ids. Start here for tournament play, to see the field or how a leader does. Next: get_archetype (one archetype's card choices and best finishes), get_matchups (one archetype against the field)${paid ? ", get_matchup_table (the most played archetypes against each other)" : ""}, search_decklists (complete lists, ready for check_deck).
+Bases: plain bases are grouped by aspect and HP ("Vigilance 30 HP", "Command 27 HP - Splash", "Cunning 28 HP - Force"), and the meta tools take these labels as base; bases with their own text are named ("Data Vault").
+sort: "share" (default, most played first), "win_rate", "top8_rate" or "kyberscore"; rankings by a rate hide archetypes under min_decks decks, so one lucky deck does not top the list, and say how many they hid. The current window can be days old: the output says when the sample is thin and which window to ask for instead.
 ${META_SOURCE}`,
       inputSchema: z.object({
         ...windowFields,
-        sort: z.enum(META_SORTS).optional().describe('Ranking, default "share". See the description.'),
+        sort: z.enum(META_SORTS).optional().describe('Ranking, default "share"'),
         placement: z.enum(["all", "top8", "top16", "top32", "winners"]).optional().describe(PLACEMENT_DESC),
         leader_aspect: z
           .string()
@@ -1527,16 +1531,11 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_archetype",
     {
-      description: `What tournament decks of one leader + base actually play, and how they do: record and win rate, top-8 count and rate, tournament wins, the bases played, the card breakdown (core cards in 90%+ of decks, popular in 50-90%, flex under 50%; each with the share of decks running 3, 2 or 1 copies, main deck and sideboard), the most played matchups, and the best finishes with their tournament ids. Every card comes with its card id for get_card and check_deck. Use it after get_meta (or with any leader you are building around) to learn a deck's real card choices before writing a list; then get_matchups for every matchup with sample sizes, and search_decklists for complete lists ready for check_deck.
-leader: card id (e.g. "HMW_010") or name ("Tarfful | Fighting From the Shadowlands", or a unique part such as "Tarfful"). base: optional; a card id, a base name, or a group label ("Vigilance 30 HP"). Plain bases are grouped by aspect and HP, so a plain base given by name or id shows its whole group. Without base, the leader's most played base is shown, and the output lists its other bases with their deck counts.
-breakdown: "all" decks (default), "top8" (decks that made a top 8) or "winners" (tournament winners) for the card choices.
+      description: `What tournament decks of one archetype (leader + base) actually play, and how they do: record, win rate, top-8s and tournament wins; the bases played; the card choices (core: in 90%+ of decks, popular: 50-90%, flex: under 50%), each with the share of decks running 3, 2 or 1 copies, main deck and sideboard apart; the most played matchups; and the best finishes with their tournament_id. Cards come with ids for get_card and check_deck. Use it before writing a list for a leader, after get_meta or on its own. Next: search_decklists for complete lists (leader + tournament_id finds a best finish), get_matchups for every matchup with sample sizes. Without base, the output also lists the leader's other bases.
 ${META_SOURCE}`,
       inputSchema: z.object({
-        leader: z.string().describe('Leader card id ("HMW_010") or name ("Tarfful | Fighting From the Shadowlands")'),
-        base: z
-          .string()
-          .optional()
-          .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+        leader: z.string().describe(LEADER_DESC),
+        base: z.string().optional().describe(ARCHETYPE_BASE_DESC),
         ...windowFields,
         breakdown: z.enum(BREAKDOWNS).optional().describe('Whose card choices: "all" decks (default), "top8" or "winners".'),
         max_flex: z
@@ -1574,14 +1573,16 @@ ${META_SOURCE}`,
   server.registerTool(
     "search_decklists",
     {
-      description: `Find complete tournament decklists (from Melee.gg events) by leader, base, aspects, placement, tournament, player and date; newest tournaments first. Each result is one line: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and its tournament_id. With full: true each list is followed by "check_deck: {...}", a JSON object that is exactly check_deck's arguments (leader, base, deck, sideboard as {id, count}, or {name, count} where no card id was found): pass it to check_deck unchanged to validate and analyze that list, or edit it into your own deck.
-Use it to see real lists after get_meta / get_archetype show what is played; get_archetype's "Best finishes" give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (default 10 per page), then ask for full lists of the ones you want (full: true, default 3 per page; narrow with tournament_id, player or offset/limit).
-leader: card id or name. base: card id, base name, or group label ("Vigilance 30 HP"); a base card filters that exact base, a group is filtered here from the lists of that aspect (pages can then be short). leader_aspect / base_aspect: one aspect each (SWU Meta Stats treats several as "any of", so give a leader for an exact pairing; get_meta with leader_aspect "Command,Heroism" lists such leaders).
+      description: `Complete tournament decklists from Melee.gg events, newest first, by leader, base, aspect, placement, tournament, player and window. One line per list: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and tournament_id. With full: true each list is followed by "check_deck: {...}", exactly check_deck's arguments (cards as {id, count}, or {name, count} where no id was found): pass it to check_deck unchanged to validate and analyse that list, or edit it into your own deck.
+Use it for real lists once get_meta or get_archetype show what is played; get_archetype's best finishes give a tournament_id, and leader + tournament_id usually finds exactly that list. Scan summaries first (10 per page), then ask for the lists you want with full: true (3 per page; narrow with tournament_id, player or offset). A base card filters that exact base; a group label is filtered from the lists of its aspect, so pages can be short.
 ${META_SOURCE}`,
       inputSchema: z.object({
-        leader: z.string().optional().describe('Leader card id ("HMW_010") or name'),
+        leader: z.string().optional().describe(LEADER_DESC),
         base: z.string().optional().describe('Base card id, base name, or group label ("Vigilance 30 HP")'),
-        leader_aspect: z.string().optional().describe('Only leaders with this aspect, e.g. "Command". One aspect.'),
+        leader_aspect: z
+          .string()
+          .optional()
+          .describe('Only leaders with this aspect, e.g. "Command". One aspect: for a pairing, give a leader.'),
         base_aspect: z.string().optional().describe('Only bases of this aspect, e.g. "Vigilance". Not together with base.'),
         placement: z
           .enum(SEARCH_PLACEMENTS)
@@ -1692,15 +1693,11 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_matchups",
     {
-      description: `How one archetype (leader + base) does against each opponent archetype in tournament play: matches played, W-L-D and win rate per opponent, with a 95% range that shows how much the sample can be trusted. Opponents with fewer than min_matches matches (default 5) are hidden and counted, so small samples do not read like facts. Opponent bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). ${paid ? "It covers one archetype at a time; get_matchup_table shows the most played archetypes against each other in one call." : "It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered."} For the field itself use get_meta; for card choices get_archetype; for lists search_decklists.
-leader: card id (e.g. "HMW_010") or name. base: optional; card id, base name or group label; without it the leader's most played base is used and its other bases are listed. opponent: optional leader (id or name) to show only matchups against it.
+      description: `How one archetype (leader + base) does against each opponent archetype in tournament play: matches, W-L-D and win rate per opponent, with a 95% range that shows how far the sample can be trusted; opponents under min_matches are hidden and counted, so small samples do not read like facts. Opponent bases are grouped as in get_meta. Use it to judge a deck's position in the field, find its bad matchups, or check one pairing (opponent). ${paid ? "It covers one archetype at a time; get_matchup_table shows the most played archetypes against each other in one call." : "It covers one archetype at a time; the full every-archetype-against-every-archetype table is not offered."} For the field use get_meta; for card choices get_archetype.
 ${META_SOURCE}`,
       inputSchema: z.object({
-        leader: z.string().describe('Leader card id ("HMW_010") or name'),
-        base: z
-          .string()
-          .optional()
-          .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+        leader: z.string().describe(LEADER_DESC),
+        base: z.string().optional().describe(ARCHETYPE_BASE_DESC),
         opponent: z.string().optional().describe("Only matchups against this leader (card id or name), on any base."),
         ...windowFields,
         min_matches: z
@@ -1735,8 +1732,7 @@ ${META_SOURCE}`,
     server.registerTool(
       "get_matchup_table",
       {
-        description: `How the most played archetypes (leader + base) of a meta window do against each other, in one call: the top ${TABLE_TOP} by decks played (top: 2 to ${TABLE_MAX}), or the archetypes you name, each with its deck count, overall win rate and combined record against the others in the table, a ranking by that combined win rate, then every head-to-head pairing from each side: matches, W-L-D and win rate with a 95% range. Use it to answer "what beats the top decks" or to choose a deck for the expected field; then get_matchups for one archetype against every opponent (not only these), get_archetype for card choices, search_decklists for lists.
-Bases are grouped by aspect and HP as in get_meta ("Vigilance 30 HP"); bases with their own text are named. Pairings with fewer than min_matches matches (default 5) show only their match count, and the output counts them. A mirror shows only its match count. archetypes: up to ${TABLE_MAX} entries {leader, base?}, each a leader card id or name, with a base (card id, name or group label) or, without one, that leader's most played base in the window. Reads one large SWU Meta Stats response (several MB for a long window), so it can take several seconds.
+        description: `How the most played archetypes (leader + base) of a meta window do against each other, in one call: the top ${TABLE_TOP} by decks played (top: 2 to ${TABLE_MAX}) or the archetypes you name, each with decks, overall win rate and combined record against the others in the table, a ranking by that combined win rate, then every pairing from each side: matches, W-L-D and win rate with a 95% range. Pairings under min_matches, and mirrors, show only their match count. Bases are grouped as in get_meta. Use it to answer "what beats the top decks" or to choose a deck for the expected field; then get_matchups for one archetype against every opponent (not only these), get_archetype for card choices. Reads one large SWU Meta Stats response (several MB for a long window), so it can take several seconds.
 ${META_SOURCE}`,
         inputSchema: z.object({
           ...windowFields,
@@ -1750,11 +1746,8 @@ ${META_SOURCE}`,
           archetypes: z
             .array(
               z.object({
-                leader: z.string().describe('Leader card id ("HMW_010") or name'),
-                base: z
-                  .string()
-                  .optional()
-                  .describe('Base card id, base name, or group label ("Vigilance 30 HP"). Default: the leader\'s most played base.'),
+                leader: z.string().describe(LEADER_DESC),
+                base: z.string().optional().describe(ARCHETYPE_BASE_DESC),
               }),
             )
             .min(2)
@@ -1783,8 +1776,8 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_card_usage",
     {
-      description: `Is a card actually played in tournaments, how widely, and in how many copies: for each card, the number and share of all decks in a meta window that run it, and the share running 3, 2 or 1 copies, with its card id, type, aspects and cost. Give cards (ids or names, up to ${MAX_LOOKUP}) to check one card or compare a shortlist; a name without subtitle ("Han Solo") lists every card of that name. Leave cards out for the most played cards of the window, optionally by aspect and card_type (units, events and upgrades by default).
-It counts every deck of the window, whatever its leader, and does not separate main deck from sideboard. For what one leader + base plays (main deck and sideboard apart) use get_archetype; for the field of archetypes get_meta; for card text, or finding cards by what they do, search_cards / get_card. No per-card win rates exist on SWU Meta Stats.
+      description: `Is a card actually played in tournaments, how widely, and in how many copies: for each card, the number and share of all decks in a meta window that run it, and the share running 3, 2 or 1 copies, with its card id, type, aspects and cost. Give cards (up to ${MAX_LOOKUP}) to check one or compare a shortlist; leave them out for the window's most played cards, optionally by aspect and card_type.
+It counts every deck of the window, whatever its leader, and main deck and sideboard together; for what one leader + base plays use get_archetype. For card text, or finding cards by what they do, use get_card or search_cards. SWU Meta Stats has no per-card win rates.
 ${META_SOURCE}`,
       inputSchema: z.object({
         cards: z

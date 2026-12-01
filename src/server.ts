@@ -40,12 +40,24 @@ const fail = (e: unknown) => ({
 });
 
 const SYNTAX = `Query syntax (swu-db.com), terms are ANDed by default:
-name:"Darth Vader" or a bare word | t:"When Played" (rules text) | type:unit|event|upgrade|leader|base
-a:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk style comparisons find cards playable in those aspects)
-tr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique
-c, p, h (cost, power, HP) with = != > < >= <=, e.g. c<=2 p>=3
-format:premier | suspended:premier | v:all (include variant printings)
-or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush)`;
+name:"Darth Vader" or a bare word (name contains it; subtitles are not searched) | t:"When Played" (rules text) | type:unit|event|upgrade|leader|base|token
+a:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk finds cards whose aspects are all among r and k)
+tr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique | is:vanilla (no abilities) | is:reprint, not:reprint (first printed in another set)
+c, p, h, pc (cost, power, HP, piloting cost) with = != > < >= <=, e.g. c<=2 p>=3
+format:premier|eternal|future (future: Premier once the next set releases) | suspended:premier | v:all (include variant printings)
+or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or group, keep quotes and apostrophes out of values (swu-db then drops terms or returns nothing): name:koba, not name:"A'Koba".`;
+
+/**
+ * Sent once at initialization: the map of which tool does what. Clients may not show it to the
+ * model, so every description stands on its own; this only saves reading all of them.
+ */
+export function instructions(plan: Plan): string {
+  return [
+    "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
+    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
+    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+  ].join("\n");
+}
 
 /**
  * Deployment mode. "free" fits the Workers free plan (10 ms CPU, 50 subrequests per request);
@@ -68,26 +80,30 @@ export interface ServerOptions {
 
 export function createServer(up: Upstream, opts: ServerOptions = {}) {
   const plan = opts.plan ?? "free";
-  const server = new McpServer({ name: "swu-db", version: "1.0.0" });
+  const server = new McpServer({ name: "swu-db", version: "1.0.0" }, { instructions: instructions(plan) });
 
   server.registerTool(
     "search_cards",
     {
-      description: `Search Star Wars: Unlimited cards. Returns id, name, type, aspects, cost, power/HP, arena, traits, rarity, price and rules text.\n${SYNTAX}`,
+      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality. One row per card: id, name, type, aspects, cost, power/HP, arena, traits, rarity, market price and rules text; reprints share a row ("also printed as ...", see all_printings), variant printings are labelled, tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
+${SYNTAX}`,
       inputSchema: z.object({
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
         order: z
           .enum(["name", "setnumber", "power", "cost", "hp", "type", "rarity", "traits", "aspects", "artist", "arenas", "price"])
           .optional(),
         dir: z.enum(["asc", "desc"]).optional(),
-        limit: z.number().int().min(1).max(60).optional().describe("Default 20"),
-        offset: z.number().int().min(0).optional(),
-        include_text: z.boolean().optional().describe("Include rules text (default true)"),
+        limit: z.number().int().min(1).max(60).optional().describe("Rows per page, default 20"),
+        offset: z.number().int().min(0).optional().describe("Rows to skip, for the next page"),
+        include_text: z
+          .boolean()
+          .optional()
+          .describe('Include rules text (default true). "(no rules text)" then means the card has no abilities.'),
         all_printings: z
           .boolean()
           .optional()
           .describe(
-            "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and limit/offset count those rows.",
+            "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and the match count, limit and offset count those rows.",
           ),
       }),
     },
@@ -116,10 +132,13 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
     "get_card",
     {
       description:
-        "Get one card in full by id (e.g. 'SOR_010') or by exact name. Includes both sides, epic action, prices and art URLs.",
+        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name: every card whose name contains it, up to 8 (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
       inputSchema: z.object({
-        id: z.string().optional().describe("Set and number, e.g. 'SOR_010' or 'jtl-106'"),
-        name: z.string().optional().describe("Card name, used when id is not given"),
+        id: z.string().optional().describe("Card or token id, e.g. 'SOR_010', 'jtl-106' or 'HMW_T03'"),
+        name: z
+          .string()
+          .optional()
+          .describe("Card name or part of one, without subtitle, used when id is not given; may match several cards"),
       }),
     },
     async ({ id, name }) => {
@@ -180,7 +199,8 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   server.registerTool(
     "list_sets",
     {
-      description: "List all Star Wars: Unlimited sets with their codes, card counts and release dates.",
+      description:
+        "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count and release date: main sets oldest first, each marked Premier legal, legal except N cards (suspended), or not Premier legal; then promo and special sets.",
       inputSchema: z.object({}),
     },
     async () => {
@@ -207,7 +227,7 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   );
 
   const entry = z.object({
-    id: z.string().optional().describe("Card id, e.g. 'SOR_095'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case"),
+    id: z.string().optional().describe("Card id, e.g. 'SOR_095', or a name"),
     name: z
       .string()
       .optional()
@@ -218,16 +238,13 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   server.registerTool(
     "check_deck",
     {
-      description:
-        "Validate and analyze a Premier deck: legality (50+ cards, max 3 copies, sideboard <= 10), aspect penalties against leader+base, cost curve, type/arena/keyword/trait breakdown and price. Ends with JSON ready to import into SWUDB. Pass either deck_json (a SWUDB JSON export) or leader/base/deck.",
+      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve, type/arena/keyword/trait breakdown, market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
+Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: z.object({
-        deck_json: z.string().optional().describe("SWUDB deck JSON export, as text"),
-        name: z.string().optional(),
-        leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case"),
-        base: z
-          .string()
-          .optional()
-          .describe("Base card id, e.g. 'HMW_024'; a name works too: 'Name', 'Name, Subtitle' or 'Name | Subtitle', any case (a base name alone is enough, e.g. 'Sundari')"),
+        deck_json: z.string().optional().describe("SWUDB deck JSON export, as text; entries may use names too"),
+        name: z.string().optional().describe("Deck name for the report and the export"),
+        leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010', or name"),
+        base: z.string().optional().describe("Base card id, e.g. 'HMW_024', or name"),
         deck: z.array(entry).optional(),
         sideboard: z.array(entry).optional(),
         format: z

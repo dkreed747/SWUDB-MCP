@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsePlan } from "../src/server.ts";
-import { assertGolden, fakeUpstream, listTools } from "./helpers.ts";
+import { assertGolden, fakeUpstream, listTools, serverInstructions } from "./helpers.ts";
 
 test("parsePlan: only paid (any case, spacing) is paid; unset, empty and unknown are free", () => {
   assert.equal(parsePlan("paid"), "paid");
@@ -61,4 +61,17 @@ test("paid mode: get_matchup_table after get_matchups, and siblings point to it"
     ["get_meta", "get_matchups"],
   );
   assertGolden("tools-list-paid.json", JSON.stringify(tools, null, 2));
+});
+
+test("instructions: sent at initialization, naming every registered tool, and get_matchup_table only in paid mode", async (t) => {
+  for (const plan of ["free", "paid"] as const) {
+    const up = fakeUpstream(t, {}).upstream;
+    const text = await serverInstructions(up, { plan });
+    assert.ok(text, plan);
+    const named = new Set(text.match(/\b[a-z]+(?:_[a-z]+)+\b/g));
+    const tools = (await listTools(up, { plan })).map((x) => x.name);
+    assert.deepEqual([...named].sort(), [...tools].sort(), plan);
+    if (plan === "free") assert.doesNotMatch(text, /matchup_table|matchup table/i);
+    assert.ok(text.length < 1000, `${plan}: ${text.length} characters`);
+  }
 });

@@ -122,7 +122,22 @@ export async function listTools(up: Upstream, opts: ServerOptions = {}): Promise
   return (await rpc(up, "tools/list", {}, opts)).tools;
 }
 
-async function rpc(up: Upstream, method: string, params: unknown, opts: ServerOptions = {}): Promise<any> {
+/** The instructions the server sends in its initialize result (undefined if none). */
+export async function serverInstructions(up: Upstream, opts: ServerOptions = {}): Promise<string | undefined> {
+  let init: any;
+  await rpc(up, "tools/list", {}, opts, (r) => {
+    init = r;
+  });
+  return init?.instructions;
+}
+
+async function rpc(
+  up: Upstream,
+  method: string,
+  params: unknown,
+  opts: ServerOptions = {},
+  onInit?: (result: any) => void,
+): Promise<any> {
   const server = createServer(up, opts);
   const [client, serverSide] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (m: any) => void>();
@@ -135,11 +150,12 @@ async function rpc(up: Upstream, method: string, params: unknown, opts: ServerOp
       client.send({ jsonrpc: "2.0", id, method, params: params as any });
     });
   try {
-    await request(1, "initialize", {
+    const init = await request(1, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
       clientInfo: { name: "test", version: "0" },
     });
+    onInit?.(init.result);
     await client.send({ jsonrpc: "2.0", method: "notifications/initialized" });
     const res = await request(2, method, params);
     if (res.error) throw new Error(`${method} failed: ${JSON.stringify(res.error)}`);
