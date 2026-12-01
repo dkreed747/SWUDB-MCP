@@ -1,0 +1,37 @@
+{
+  "name": "swu-mcp",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  // node_modules and .wrangler live in named volumes (see mounts). The Windows
+  // bind mount rejects symlinks, so npm cannot create node_modules/.bin links
+  // there (EPERM), and workerd crashes with a bus error when wrangler dev's
+  // local SQLite state sits on it. Fresh volumes are root-owned, so hand them
+  // to `node` before installing.
+  "postCreateCommand": "sudo chown node:node node_modules .wrangler && npm install",
+  // 8787: wrangler dev   8976: wrangler login OAuth callback
+  "forwardPorts": [8787, 8976],
+  "portsAttributes": {
+    "8787": { "label": "wrangler dev" },
+    "8976": { "label": "wrangler login callback", "onAutoForward": "silent" }
+  },
+  // Logins survive container rebuilds
+  "mounts": [
+    "source=swu-mcp-claude,target=/home/node/.claude,type=volume",
+    "source=swu-mcp-wrangler,target=/home/node/.config/.wrangler,type=volume",
+    "source=swu-mcp-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
+    "source=swu-mcp-wrangler-state,target=${containerWorkspaceFolder}/.wrangler,type=volume"
+  ],
+  // Copied from the host's environment when VS Code connects, so no secret is
+  // ever written to a file. Set these as Windows user environment variables,
+  // restart VS Code, then rebuild. Unset on the host means empty here, and
+  // wrangler falls back to `wrangler login`.
+  "remoteEnv": {
+    "CLOUDFLARE_API_TOKEN": "${localEnv:CLOUDFLARE_API_TOKEN}",
+    "CLOUDFLARE_ACCOUNT_ID": "${localEnv:CLOUDFLARE_ACCOUNT_ID}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["anthropic.claude-code"]
+    }
+  }
+}
