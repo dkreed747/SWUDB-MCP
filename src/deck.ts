@@ -39,13 +39,74 @@ export interface DeckInput {
   sideboard?: Entry[];
 }
 
+/** Deck-building limits. Premier and Eternal share them; they differ only in the card pool. */
 export const PREMIER = { minDeck: 50, maxCopies: 3, maxSideboard: 10 };
 
-/** "SOR_005", "sor-5", "SOR 005" -> { set: "SOR", num: 5 } */
-export function parseId(id: string): { set: string; num: number } | null {
-  const m = /^\s*([A-Za-z][A-Za-z0-9]*?)[_\-\s#]*0*(\d+)\s*$/.exec(id);
+/** Formats check_deck can judge the card pool of, as swu-db's format: filter spells them. */
+export const FORMATS = ["premier", "eternal"] as const;
+export type Format = (typeof FORMATS)[number];
+const FORMAT_LABEL: Record<Format, string> = { premier: "Premier", eternal: "Eternal" };
+
+/** Why a card is not legal: suspended (banned for now) or outside the card pool (e.g. rotated out). */
+export type NotLegal = "suspended" | "not in pool";
+
+export interface Legality {
+  format: Format;
+  /** Deck cards that are not legal, by card id. */
+  notLegal: Map<string, NotLegal>;
+  /** Printings swu-db lists as not legal whose card is legal through a reprint: id -> the reprint. */
+  viaReprint: Map<string, Card>;
+  /** Set when the lookup failed (the reason); the maps above are then empty and mean nothing. */
+  unchecked?: string;
+}
+
+/**
+ * Which of `cards` swu-db's search results say are not legal. `out` holds normal printings not
+ * legal in the format (suspended ones included), `suspended` the suspended ones. A normal printing
+ * is judged by its id, since swu-db judges each printing and passes an old printing whose card was
+ * reprinted legally; a variant printing (Hyperspace, Showcase...) by the card it prints, since
+ * searches return normal printings only.
+ */
+export function flagNotLegal(cards: Card[], out: Card[], suspended: Card[]): Map<string, NotLegal> {
+  const index = (list: Card[]) => ({ ids: new Set(list.map(cardId)), keys: new Set(list.map(printingKey)) });
+  const o = index(out);
+  const s = index(suspended);
+  const flags = new Map<string, NotLegal>();
+  for (const c of cards) {
+    const variant = !!c.VariantType && c.VariantType !== "Normal";
+    const has = (x: { ids: Set<string>; keys: Set<string> }) => x.ids.has(cardId(c)) || (variant && x.keys.has(printingKey(c)));
+    if (has(s)) flags.set(cardId(c), "suspended");
+    else if (has(o)) flags.set(cardId(c), "not in pool");
+  }
+  return flags;
+}
+
+export interface CardRef {
+  set: string;
+  num: number;
+  /** Token numbers carry a T: HMW_T03 is a different card from HMW_003. */
+  token?: boolean;
+}
+
+/**
+ * "SOR_005", "sor-5", "SOR 005" -> { set: "SOR", num: 5 }; tokens "HMW_T03", "hmw-t3" ->
+ * { set: "HMW", num: 3, token: true }. The T must follow a separator, so "CST_001" stays a card.
+ */
+export function parseId(id: string): CardRef | null {
+  const m = /^\s*([A-Za-z][A-Za-z0-9]*?)(?:[_\-\s#]+([Tt])|[_\-\s#]*)0*(\d+)\s*$/.exec(id);
   if (!m) return null;
-  return { set: m[1].toUpperCase(), num: parseInt(m[2], 10) };
+  const ref: CardRef = { set: m[1].toUpperCase(), num: parseInt(m[3], 10) };
+  if (m[2]) ref.token = true;
+  return ref;
+}
+
+/** The number as swu-db spells it in /cards/{set}/{number}: tokens only answer to "T03", not "T3". */
+export function refNumber(p: CardRef): string {
+  return p.token ? `T${String(p.num).padStart(2, "0")}` : String(p.num);
+}
+
+export function isToken(c: Card): boolean {
+  return /token/i.test(c.Type);
 }
 
 export function cardId(c: Card): string {
@@ -54,31 +115,211 @@ export function cardId(c: Card): string {
 
 export function normId(id: string): string {
   const p = parseId(id);
-  return p ? `${p.set}_${String(p.num).padStart(3, "0")}` : id.trim().toUpperCase();
+  if (!p) return id.trim().toUpperCase();
+  // Same spelling as cardId() gives for swu-db's own numbers ("T03", "010").
+  return `${p.set}_${p.token ? refNumber(p) : String(p.num).padStart(3, "0")}`;
 }
 
 export function fullName(c: Card): string {
   return c.Subtitle ? `${c.Name}, ${c.Subtitle}` : c.Name;
 }
 
+/**
+ * Identity of a card across printings. Name and subtitle alone are not enough: Snapshot Reflexes
+ * is an Event in SOR and an Upgrade in SHD. Stats are included so printings whose data disagrees
+ * (SOR_083 vs SHD_085 Superlaser Technician) stay visible as separate rows. Rarity, traits, price,
+ * art and reminder-text wording vary between reprints of the same card, so they are left out.
+ */
+export function printingKey(c: Card): string {
+  const parts = [c.Name, c.Subtitle, c.Type, c.Cost, c.Power, c.HP, c.Aspects?.join("/"), c.Arenas?.join("/")];
+  return parts.map((p) => (p ?? "").trim().toLowerCase()).join("|");
+}
+
+export interface Printings {
+  /** The printing shown: the first one in the order given. */
+  card: Card;
+  /** The card's other printings, in the order given. */
+  others: Card[];
+}
+
+/** Merge printings of the same card, keeping the order of each card's first printing. */
+export function groupPrintings(cards: Card[]): Printings[] {
+  const groups = new Map<string, Printings>();
+  for (const c of cards) {
+    const k = printingKey(c);
+    const g = groups.get(k);
+    if (g) g.others.push(c);
+    else groups.set(k, { card: c, others: [] });
+  }
+  return [...groups.values()];
+}
+
+/** Card id plus its variant when not a normal printing, e.g. "HMW_T08 (Hyperspace)". */
+export function printingLabel(c: Card): string {
+  return c.VariantType && c.VariantType !== "Normal" ? `${cardId(c)} (${c.VariantType})` : cardId(c);
+}
+
 export function formatCard(c: Card, withText = true): string {
+  // swu-db gives tokens cost "0", rarity "Common" and price "0.00"; none of it means anything.
+  const token = isToken(c);
+  const traits = c.Traits?.filter((t) => t.trim()) ?? []; // The Force token has [""]
   const bits = [cardId(c), fullName(c), c.Type];
   if (c.Aspects?.length) bits.push(c.Aspects.join("/"));
-  if (c.Cost !== undefined && c.Cost !== "") bits.push(`cost ${c.Cost}`);
+  if (!token && c.Cost !== undefined && c.Cost !== "") bits.push(`cost ${c.Cost}`);
   if (c.Power || c.HP) bits.push(`${c.Power ?? "-"}/${c.HP ?? "-"}`);
   if (c.Arenas?.length) bits.push(c.Arenas.join("/"));
-  if (c.Traits?.length) bits.push(c.Traits.join(", "));
-  if (c.Rarity) bits.push(c.Rarity);
+  if (traits.length) bits.push(traits.join(", "));
+  if (c.Rarity && !token) bits.push(c.Rarity);
   if (c.Unique) bits.push("unique");
-  if (c.MarketPrice) bits.push(`$${c.MarketPrice}`);
+  // Otherwise a Hyperspace or Foil printing looks exactly like the normal one.
+  if (c.VariantType && c.VariantType !== "Normal") bits.push(`${c.VariantType} printing`);
+  if (c.MarketPrice && !token) bits.push(`$${c.MarketPrice}`);
   let out = bits.join(" | ");
   if (withText) {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
-    // swu-db's EpicAction text already starts with "Epic Action:".
-    if (c.EpicAction) out += `\n    Epic Action: ${c.EpicAction.replace(/^\s*Epic Action:\s*/i, "").replace(/\s*\n\s*/g, " / ")}`;
+    if (c.EpicAction) out += `\n    ${epicAction(c.EpicAction)}`;
     if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
+    // Say so, so a card with no abilities is not mistaken for text being left out.
+    if (!c.FrontText?.trim() && !c.EpicAction?.trim() && !c.BackText?.trim()) out += "\n    (no rules text)";
   }
   return out;
+}
+
+/**
+ * Names of the tokens a card's text refers to, from the capitalised words before "token":
+ * "create a Beast token" -> Beast, "Create a TIE Fighter token" -> TIE Fighter,
+ * "give a Shield token" -> Shield. Tokens themselves are skipped.
+ */
+export function tokenNames(c: Card): string[] {
+  if (isToken(c)) return [];
+  const text = [c.FrontText, c.EpicAction, c.BackText].filter(Boolean).join("\n");
+  const names = new Set<string>();
+  for (const m of text.matchAll(/((?:[A-Z][\w'-]*[ \t]+){1,3}?)[Tt]okens?\b/g)) names.add(m[1].trim());
+  return [...names];
+}
+
+/** Whether a phrase before "token" names this token: "Beast", "Force" (The Force), "Enemy Credit". */
+export function namesToken(phrase: string, tokenName: string): boolean {
+  const [a, b] = [phrase.toLowerCase(), tokenName.toLowerCase()];
+  return a === b || a.endsWith(` ${b}`) || b.endsWith(` ${a}`);
+}
+
+/** Of the given tokens, those this card's text refers to. */
+export function tokensOf(c: Card, tokens: Card[]): Card[] {
+  const names = tokenNames(c);
+  return tokens.filter((t) => names.some((n) => namesToken(n, t.Name)));
+}
+
+/** formatCard for a merged row: the other printings go at the end of the first line. */
+export function formatPrintings(p: Printings, withText = true): string {
+  const out = formatCard(p.card, withText);
+  if (!p.others.length) return out;
+  const nl = out.indexOf("\n");
+  const also = ` | also printed as ${p.others.map(printingLabel).join(", ")}`;
+  return nl < 0 ? out + also : out.slice(0, nl) + also + out.slice(nl);
+}
+
+/**
+ * swu-db's EpicAction usually carries its own label ("Epic Action: ...", "Epic Action [C=4]: ...");
+ * a few leaders deploy through a plain action or trigger ("Action [C=3, Exhaust]: ...",
+ * "When you play ...: ..."). Keep any label as written, so costs stay visible and nothing is
+ * mislabelled; add "Epic Action:" only to unlabelled text.
+ */
+function epicAction(t: string): string {
+  const s = t.trim().replace(/\s*\n\s*/g, " / ");
+  return /^[A-Z][^:.]*:/.test(s) ? s : `Epic Action: ${s}`;
+}
+
+/** Where a card goes in a deck; a name is matched against the card types that fit there. */
+export type Role = "leader" | "base" | "deck";
+
+function fits(c: Card, role: Role): boolean {
+  if (role === "leader") return c.Type === "Leader";
+  if (role === "base") return c.Type === "Base";
+  return c.Type !== "Leader" && c.Type !== "Base" && !isToken(c);
+}
+
+/**
+ * A name compared loosely: any case, curly quotes, runs of whitespace, and "Name | Subtitle",
+ * "Name,Subtitle" or "Name , Subtitle" as "Name, Subtitle". Every card name and subtitle on
+ * swu-db spells its own commas ", ", so this leaves them as they are and only evens out input.
+ */
+export function normName(s: string): string {
+  return s
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/\s*[,|]\s*/g, ", ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * The card name part of "Name", "Name, Subtitle" or "Name | Subtitle": what to search swu-db for.
+ * Spaced as normName spaces it, so "Han  Solo ,Worth the Risk" searches what "Han Solo, Worth the
+ * Risk" does.
+ */
+export function baseName(s: string): string {
+  return s.split("|")[0].split(",")[0].replace(/\s+/g, " ").trim();
+}
+
+/** "SOR_010 Name, Subtitle (Leader, cost 6)": one card in a list of choices. */
+export const candidate = (c: Card) => `${cardId(c)} ${fullName(c)} (${c.Type}${c.Cost && !isToken(c) && c.Type !== "Base" ? `, cost ${c.Cost}` : ""})`;
+
+/**
+ * The card a name means, from swu-db search results for it (substring matches included).
+ * The name may be "Name", "Name, Subtitle" or "Name | Subtitle" in any case; a bare name matches
+ * every card of that name, so "Sundari" finds the base Sundari, Mandalore. Cards that cannot go
+ * where the name is used (a leader named in the main deck) are set aside when others remain.
+ * Reprints of one card (groupPrintings) are not an ambiguity: the first printing in the results
+ * is taken, the one search_cards and get_card list first. Several different cards are, and the
+ * problem lists them with ids.
+ */
+export function pickByName(
+  raw: string,
+  role: Role,
+  found: Card[],
+): { card: Card } | { problem: string; /** No card has this name at all. */ unknown?: boolean } {
+  const q = normName(raw);
+  const full = found.filter((c) => normName(fullName(c)) === q);
+  const matches = full.length ? full : found.filter((c) => normName(c.Name) === q);
+  const quoted = JSON.stringify(raw.trim());
+  if (!matches.length) {
+    const part = normName(baseName(raw));
+    const near = groupPrintings(found.filter((c) => normName(c.Name).includes(part) && fits(c, role))).slice(0, 5);
+    const hint = near.length ? ` Similar names: ${near.map((g) => candidate(g.card)).join("; ")}.` : "";
+    return { problem: `No card named ${quoted}.${hint} Check the spelling, or give the card's id.`, unknown: true };
+  }
+  const fitting = matches.filter((c) => fits(c, role));
+  const groups = groupPrintings(fitting.length ? fitting : matches);
+  if (groups.length === 1) return { card: groups[0].card };
+  const list = groups.slice(0, 10).map((g) => candidate(g.card));
+  const more = groups.length > 10 ? `; and ${groups.length - 10} more` : "";
+  return { problem: `${quoted} matches ${groups.length} different cards; give one of these ids instead: ${list.join("; ")}${more}.` };
+}
+
+/**
+ * get_card's lookup of "Name, Subtitle" or "Name | Subtitle" (any case), from swu-db search
+ * results for its baseName (substring matches included). The cards whose name and subtitle are
+ * the text; else, for a name that itself holds a comma ("Every Day, More Lies", a base given
+ * without its subtitle), every card whose name contains the text, as a bare name gets. If a card
+ * name matches but no subtitle does, the problem lists that name's cards with their ids.
+ */
+export function pickBySubtitle(raw: string, found: Card[]): { cards: Card[] } | { problem: string; /** No card has this name. */ unknown?: boolean } {
+  const q = normName(raw);
+  const full = found.filter((c) => normName(fullName(c)) === q);
+  if (full.length) return { cards: full };
+  const named = found.filter((c) => normName(c.Name).includes(q));
+  if (named.length) return { cards: named };
+  // The longest card name the text starts with: "Nevarro City, Restored, X" is Nevarro City, Restored.
+  const name = found
+    .map((c) => c.Name)
+    .filter((n) => q.startsWith(`${normName(n)}, `))
+    .reduce((a, b) => (b.length > a.length ? b : a), "");
+  if (!name) return { problem: `Card not found: ${raw.trim()}.`, unknown: true };
+  const subtitle = raw.trim().split(/\s*[,|]\s*/).slice(name.split(",").length).join(", ");
+  const cards = groupPrintings(found.filter((c) => normName(c.Name) === normName(name))).map((g) => candidate(g.card));
+  return { problem: `No ${name} has the subtitle "${subtitle}". Cards named ${name}: ${cards.join("; ")}.` };
 }
 
 /** Parse a SWUDB-style JSON export into DeckInput. Throws with a readable message. */
@@ -90,11 +331,12 @@ export function parseDeckJson(text: string): DeckInput {
     throw new Error("deck_json is not valid JSON.");
   }
   if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("deck_json must be a JSON object.");
-  const one = (x: any) => (typeof x === "string" ? x : x?.id);
+  // Ids or names (see pickByName), as in the direct parameters.
+  const one = (x: any) => (typeof x === "string" ? x : (x?.id ?? x?.name));
   const list = (x: any): Entry[] =>
     Array.isArray(x)
       ? x.map((e) => {
-          const id = e?.id;
+          const id = e?.id ?? e?.name;
           const count = Number(e?.count ?? 1);
           if (typeof id !== "string" || !id.trim() || !Number.isInteger(count) || count < 1)
             throw new Error(`deck_json has an invalid card entry: ${JSON.stringify(e)} (need {"id": "SET_NUM", "count": 1+}).`);
@@ -144,11 +386,44 @@ function table(m: Map<string, number>, sortNumeric = false): string {
   return rows.map(([k, v]) => `${k}: ${v}`).join(", ") || "none";
 }
 
-/** Build the deck report. `cards` maps normalized id -> Card for everything that resolved. */
-export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string {
+/**
+ * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
+ * Without `legality` the card pool counts as not checked. `problems` explains, by normalized
+ * id (normId of what was given), why a card did not resolve, e.g. an ambiguous name.
+ */
+export function analyzeDeck(
+  input: DeckInput,
+  cards: Map<string, Card>,
+  legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
+  problems: Map<string, string> = new Map(),
+): string {
   const errors: string[] = [];
   const warnings: string[] = [];
   const out: string[] = [];
+  const F = FORMAT_LABEL[legality.format];
+  // Card pool: one problem per card, naming where it is and why, so the next step is clear.
+  const pooled = new Set<string>();
+  const pool = (c: Card, where: string): string => {
+    const id = cardId(c);
+    const why = legality.notLegal.get(id);
+    if (!pooled.has(id)) {
+      pooled.add(id);
+      if (why === "suspended")
+        errors.push(`${fullName(c)} (${id}, ${where}) is suspended in ${F}: not allowed while the suspension lasts. Replace it.`);
+      else if (why)
+        errors.push(
+          legality.format === "premier"
+            ? `${fullName(c)} (${id}, ${where}) has rotated out of Premier (not in the Premier card pool, no legal reprint). Replace it.`
+            : `${fullName(c)} (${id}, ${where}) is not in the ${F} card pool. Replace it.`,
+        );
+      const r = legality.viaReprint.get(id);
+      if (r)
+        warnings.push(
+          `${fullName(c)} (${id}) is legal through its reprint ${cardId(r)}, but swu-db lists this printing as not ${F}-legal; use ${cardId(r)} if a deck site objects.`,
+        );
+    }
+    return why === "suspended" ? " | SUSPENDED" : why ? ` | NOT IN ${F.toUpperCase()} POOL` : "";
+  };
 
   const leaderId = normId(input.leader);
   const baseId = normId(input.base);
@@ -157,19 +432,21 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
   const main = mergeEntries(input.deck);
   const side = mergeEntries(input.sideboard ?? []);
 
-  if (!leader) errors.push(`Leader ${leaderId} not found.`);
+  if (!leader) errors.push(problems.has(leaderId) ? `Leader: ${problems.get(leaderId)}` : `Leader ${leaderId} not found.`);
   else if (leader.Type !== "Leader") errors.push(`${fullName(leader)} is a ${leader.Type}, not a Leader.`);
-  if (!base) errors.push(`Base ${baseId} not found.`);
+  const leaderMark = leader ? pool(leader, "leader") : "";
+  if (!base) errors.push(problems.has(baseId) ? `Base: ${problems.get(baseId)}` : `Base ${baseId} not found.`);
   else if (base.Type !== "Base") errors.push(`${fullName(base)} is a ${base.Type}, not a Base.`);
+  const baseMark = base ? pool(base, "base") : "";
 
   const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
 
   const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
   const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
   if (mainTotal < PREMIER.minDeck)
-    errors.push(`Main deck has ${mainTotal} cards; Premier minimum is ${PREMIER.minDeck} (before any base text that changes it).`);
+    errors.push(`Main deck has ${mainTotal} cards; ${F} minimum is ${PREMIER.minDeck} (before any base text that changes it).`);
   if (sideTotal > PREMIER.maxSideboard)
-    errors.push(`Sideboard has ${sideTotal} cards; Premier maximum is ${PREMIER.maxSideboard}.`);
+    errors.push(`Sideboard has ${sideTotal} cards; ${F} maximum is ${PREMIER.maxSideboard}.`);
 
   // Copy limit counts main + sideboard together, keyed by card name so reprints combine.
   const copies = new Map<string, { n: number; card: Card }>();
@@ -180,27 +457,33 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
   const traits = new Map<string, number>();
   const offAspect: string[] = [];
   const lines: string[] = [];
-  let price = 0;
-  let priced = 0;
+  const sideLines: string[] = [];
+  // Market price per section: [main deck, sideboard].
+  const price = [0, 0];
+  const priced = [0, 0];
   let penaltyCards = 0;
 
   const walk = (m: Map<string, number>, isMain: boolean) => {
     for (const [id, n] of m) {
       const c = cards.get(id);
       if (!c) {
-        errors.push(`Card ${id} not found.`);
+        errors.push(problems.get(id) ?? `Card ${id} not found.`);
         continue;
       }
       if (c.Type === "Leader" || c.Type === "Base" || /token/i.test(c.Type))
         errors.push(`${fullName(c)} (${id}) is a ${c.Type} and cannot be in the ${isMain ? "main deck" : "sideboard"}.`);
+      const mark = pool(c, isMain ? "main deck" : "sideboard");
       const key = fullName(c);
       const prev = copies.get(key);
       copies.set(key, { n: (prev?.n ?? 0) + n, card: c });
       if (c.MarketPrice && !Number.isNaN(Number(c.MarketPrice))) {
-        price += Number(c.MarketPrice) * n;
-        priced += n;
+        price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
+        priced[isMain ? 0 : 1] += n;
       }
-      if (!isMain) continue;
+      if (!isMain) {
+        sideLines.push(`${n}x ${formatCard(c, false)}${mark}`);
+        continue;
+      }
       const pen = aspectPenalty(c, provided);
       bump(curve, c.Cost ?? "?", n);
       bump(types, c.Type, n);
@@ -211,7 +494,7 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
         penaltyCards += n;
         offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
       }
-      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}`);
+      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`);
     }
   };
   walk(main, true);
@@ -226,15 +509,27 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
     }
   }
   if (penaltyCards) warnings.push(`${penaltyCards} main-deck cards pay an aspect penalty.`);
+  if (legality.unchecked)
+    warnings.unshift(`${F} rotation and suspensions were NOT checked: the lookup failed (${legality.unchecked}). Run check_deck again before relying on legality.`);
 
-  out.push(`# ${input.name ?? "Deck"} (Premier check)`);
-  out.push(errors.length ? `ILLEGAL: ${errors.length} problem(s)` : "LEGAL by the checks below");
+  out.push(`# ${input.name ?? "Deck"} (${F} check)`);
+  out.push(
+    errors.length
+      ? `ILLEGAL: ${errors.length} problem(s)`
+      : legality.unchecked
+        ? `NOT FULLY CHECKED: no problems found, but ${F} rotation and suspensions were not checked`
+        : "LEGAL by the checks below",
+  );
   for (const e of errors) out.push(`  ERROR: ${e}`);
   for (const w of warnings) out.push(`  WARN: ${w}`);
   out.push("");
-  if (leader) out.push(`Leader: ${formatCard(leader)}`);
-  if (base) out.push(`Base: ${formatCard(base)}`);
-  out.push(`Aspects provided: ${provided.join(", ") || "none"}`);
+  // The mark goes on the card's first line, before its rules text.
+  const marked = (c: Card, mark: string) => formatCard(c).replace(/\n|$/, `${mark}$&`);
+  if (leader) out.push(`Leader: ${marked(leader, leaderMark)}`);
+  if (base) out.push(`Base: ${marked(base, baseMark)}`);
+  // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
+  const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
+  out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve: ${table(curve, true)}`);
   out.push(`Types: ${table(types)}`);
@@ -242,20 +537,28 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
   out.push(`Keywords: ${table(keywords)}`);
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
-  if (priced) out.push(`Est. market price (${priced} priced cards, excl. leader/base): $${price.toFixed(2)}`);
+  if (priced[0] + priced[1]) {
+    const part = (label: string, i: number, total: number) =>
+      `${label} $${price[i].toFixed(2)} (${priced[i] === total ? `${total} card${total === 1 ? "" : "s"}` : `${priced[i]} of ${total} cards priced`})`;
+    const parts = [part("main deck", 0, mainTotal)];
+    if (sideTotal) parts.push(part("sideboard", 1, sideTotal), `total $${(price[0] + price[1]).toFixed(2)}`);
+    out.push(`Est. market price, excl. leader/base: ${parts.join(", ")}`);
+  }
   out.push("");
   out.push("## Main deck");
   out.push(...lines);
   if (side.size) {
     out.push("");
     out.push("## Sideboard");
-    for (const [id, n] of side) {
-      const c = cards.get(id);
-      out.push(c ? `${n}x ${formatCard(c, false)}` : `${n}x ${id} (not found)`);
-    }
+    out.push(...sideLines);
+    for (const [id, n] of side) if (!cards.has(id)) out.push(`${n}x ${id} (not found)`);
   }
   out.push("");
-  out.push("Not checked: format rotation/suspensions (search with format:premier or suspended:premier), and base or leader text that changes deck-building rules.");
+  out.push(
+    legality.unchecked
+      ? `Not checked: ${F} rotation/suspensions (lookup failed), and base or leader text that changes deck-building rules.`
+      : `Card pool checked against swu-db's ${F} legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.`,
+  );
   out.push("");
   out.push("## SWUDB import JSON");
   out.push(JSON.stringify(exportJson(input)));
@@ -263,7 +566,8 @@ export function analyzeDeck(input: DeckInput, cards: Map<string, Card>): string 
 }
 
 export function exportJson(input: DeckInput) {
-  const list = (m: Map<string, number>) => [...m.entries()].map(([id, count]) => ({ id, count }));
+  // A name that did not resolve to a card is left out: SWUDB imports ids only.
+  const list = (m: Map<string, number>) => [...m.entries()].filter(([id]) => parseId(id)).map(([id, count]) => ({ id, count }));
   return {
     metadata: { name: input.name ?? "Untitled deck", author: "" },
     leader: { id: normId(input.leader), count: 1 },
@@ -271,4 +575,104 @@ export function exportJson(input: DeckInput) {
     deck: list(mergeEntries(input.deck)),
     sideboard: list(mergeEntries(input.sideboard ?? [])),
   };
+}
+
+/**
+ * Where a card given by name got a printing that swu-db lists as not legal although a reprint
+ * is (Legality.viaReprint), switch to the reprint: the name did not ask for a printing.
+ * Updates `input`, `cards` and `legality` in place.
+ */
+export function useLegalReprints(
+  input: DeckInput,
+  named: Set<Entry | "leader" | "base">,
+  cards: Map<string, Card>,
+  legality: Legality,
+): void {
+  const swap = (id: string): string => {
+    const r = legality.viaReprint.get(normId(id));
+    if (!r) return id;
+    cards.set(cardId(r), r);
+    return cardId(r);
+  };
+  const swapped = new Set<string>();
+  const one = (id: string) => {
+    const to = swap(id);
+    if (to !== id) swapped.add(normId(id));
+    return to;
+  };
+  if (named.has("leader")) input.leader = one(input.leader);
+  if (named.has("base")) input.base = one(input.base);
+  for (const e of [...input.deck, ...(input.sideboard ?? [])]) if (named.has(e)) e.id = one(e.id);
+  // The warning is only for printings still in the deck because they were given by id.
+  const still = new Set([input.leader, input.base, ...input.deck.map((e) => e.id), ...(input.sideboard ?? []).map((e) => e.id)].map(normId));
+  for (const id of swapped) if (!still.has(id)) legality.viaReprint.delete(id);
+}
+
+// ---- Close names -----------------------------------------------------------------------------
+
+/** Comparison key: accents, case, punctuation and spacing dropped. "Padmé Amidala | Follow My Lead" -> "padmeamidalafollowmylead". */
+export function nameKey(s: string): string {
+  // NFD only where needed: it is the costly step, and most names are plain ASCII.
+  const t = /[^ -~]/.test(s) ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s;
+  return t.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** Dice coefficient over character bigrams, 0..1. */
+export function similarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = new Map<number, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const g = a.charCodeAt(i) * 65536 + a.charCodeAt(i + 1);
+    grams.set(g, (grams.get(g) ?? 0) + 1);
+  }
+  let hits = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const g = b.charCodeAt(i) * 65536 + b.charCodeAt(i + 1);
+    const n = grams.get(g) ?? 0;
+    if (n > 0) {
+      hits++;
+      grams.set(g, n - 1);
+    }
+  }
+  return (2 * hits) / (a.length + b.length - 2);
+}
+
+/** The name part of "Name | Subtitle", "Name - Subtitle" (swu-db's catalog) or "Name, Subtitle". */
+export function headName(s: string): string {
+  const m = / \| | - |, /.exec(s);
+  return m ? s.slice(0, m.index) : s;
+}
+
+/**
+ * Up to `n` of `options` closest to `input`, best first, scoring at least `min`. Each option is
+ * compared whole and by its name alone (headName), so "Tarful" finds "Tarfful | Fighting From the
+ * Shadowlands" as well as "Tarful, Fighting From the Shadowlands" does. An option that contains
+ * the input (a start typed, "Tarkin") scores higher; an input that contains a short option does
+ * not ("Shadowlands" is not close to "Tarful, Fighting From the Shadowlands").
+ */
+export function closest(input: string, options: string[], n = 5, min = 0.3): string[] {
+  return closestScored(input, options, n, min).map((x) => x.o);
+}
+
+/** closest with each option's score (0 to 1.5), best first. */
+export function closestScored(input: string, options: string[], n = 5, min = 0.3): { o: string; s: number }[] {
+  const k = nameKey(input);
+  const scored = [...new Set(options)].map((o) => {
+    const whole = nameKey(o);
+    const head = headName(o);
+    const keys = head === o ? [whole] : [whole, nameKey(head)];
+    let s = 0;
+    for (const ok of keys) {
+      const contains = k.length >= 3 && (ok.includes(k) || (ok === whole && ok.length >= 3 && k.includes(ok)));
+      s = Math.max(s, similarity(k, ok) + (contains ? 0.5 : 0));
+    }
+    return { o, s };
+  });
+  const best = Math.max(0, ...scored.map((x) => x.s));
+  // Also well behind the best is noise: "Tarful" is close to Tarfful (0.91), not to Darth Maul (0.31).
+  return scored
+    .filter((x) => x.s >= min && x.s >= best * 0.6)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, n);
 }

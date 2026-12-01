@@ -1,0 +1,143 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [2.0.0] - 2026-12-01
+
+Upgrading an existing deployment: the Worker moves to a new, private name, so follow the
+README's "Moving an existing deployment to a private name": choose a name, add the
+`CLOUDFLARE_WORKER_NAME` repository secret, **set the `MCP_AUTH_TOKEN` secret on the new
+name before you deploy** (`openssl rand -hex 32`, then
+`npx wrangler secret put MCP_AUTH_TOKEN --name <new-name>`), deploy, delete the old
+`swu-mcp` Worker in the Cloudflare dashboard (it otherwise keeps serving the old code,
+without authentication, at the old address), then remove your claude.ai connector and add
+it again with the new address and the token. Without the secret the server refuses every
+request. Every existing tool name and parameter still works; several tools' output changed
+shape (see Changed). The repository now deploys in paid mode with a CPU limit; if you are on
+the Workers free plan, set `SWU_PLAN` to `free` in `wrangler.jsonc` and delete its `limits`
+block.
+
+### Added
+
+- Tournament meta tools backed by SWU Meta Stats (swumetastats.com), sourced from Melee.gg
+  tournament results, for Premier and Eternal, by meta window or date range:
+  - `get_meta`: the top archetypes (leader + base) of a window, with share, win rate,
+    top-8 rate, tournament wins and KyberScore tier; sortable and filterable.
+  - `get_archetype`: one archetype's record, the bases it plays, its core, popular and flex
+    cards with copy counts (all decks, top 8 or winners), most played matchups and best finishes.
+  - `search_decklists`: tournament decklists by leader, base, aspect, placement, tournament
+    or player; with `full: true` each list comes as arguments to pass straight to `check_deck`.
+  - `get_matchups`: one archetype against each opponent, with a 95% range per matchup and
+    small samples hidden.
+  - `get_card_usage`: how many decks run a card and in how many copies, for a shortlist or
+    the most played cards of a window.
+  - `get_matchup_table` (paid mode only): the most played archetypes against each other.
+- `get_mechanics`: a main set's new and returning keywords with reminder text and its
+  tokens, or one keyword across sets.
+- `check_deck` checks the card pool: cards rotated out of Premier and suspended cards are
+  named with the reason. New optional `format` parameter (`premier`, the default, or `eternal`).
+- `check_deck` accepts card names as well as ids, for leader, base, deck and sideboard
+  entries and inside `deck_json`: `Name`, `Name, Subtitle`, `Name | Subtitle`, or a base's
+  name alone. Ambiguous or unknown names are reported with the ids to use instead.
+- `search_cards` has an `all_printings` parameter to list each printing on its own row.
+- `search_cards` explains an empty result when the query itself does: a set code swu-db does
+  not have (with the main set codes; one cached request, only then), or a `type:` or
+  `format:` value that does not exist.
+- A misspelt card name gets a "Did you mean" in `get_card`, `check_deck` and
+  `get_card_usage`, from swu-db's list of card names (one extra request, only when a name
+  matches nothing). Close names are offered, never used in its place.
+- Token ids such as `HMW_T03` work in `get_card` and `check_deck`; `get_card` shows the
+  tokens a card's text creates or gives, and the card's other printings.
+- `SWU_PLAN` variable in `wrangler.jsonc` to choose between paid mode (all tools) and
+  free mode (resource-saver, without `get_matchup_table`).
+- Optional `ALLOWED_ORIGIN_HOSTNAMES` variable: hostnames of browser-based MCP clients whose
+  `Origin` the server accepts, comma-separated. Unset or empty keeps today's behaviour exactly
+  (no `Origin`, localhost, or the Worker's own `workers.dev` hostname). Browsers send CORS
+  preflights without the `Authorization` header, so such a client must use the `/mcp/<token>`
+  path; refusals before authentication remain an identical empty 404.
+- A CPU limit of 2 seconds per request (`limits.cpu_ms` in `wrangler.jsonc`) as a cost guard
+  on the paid plan, in place of the 30-second default. Remove the `limits` block when
+  switching `SWU_PLAN` to `free`: limits are a paid-plan setting (see the README's
+  Deployment mode section).
+- Server `instructions`: a short overview of which tool to use when, sent at initialization.
+- Offline test suite (`npm test`) with faked upstreams, fixtures and golden files.
+
+### Changed
+
+- `search_cards` merges reprints of one card into one row ("also printed as ..."); the
+  match count, `limit` and `offset` now count rows, not printings. Variant printings are
+  labelled.
+- `get_card` by name returns every card whose name contains the text (up to 8), not only an
+  exact match; tokens print without swu-db's placeholder cost, rarity and price. It also
+  accepts `Name, Subtitle` and `Name | Subtitle` (any case) for one card, and when no card
+  has that subtitle it lists the subtitles that exist, with their ids. A bare name puts
+  cards of exactly that name first and leaders first among them; past the 8 shown in full,
+  every other match is listed by id, name and type.
+- `list_sets` lists main sets first, oldest first, with ISO dates and each set's Premier
+  status, then promo and special sets.
+- `check_deck` output: the verdict can now also read NOT FULLY CHECKED (the legality lookup
+  failed), and the price line gives main deck and sideboard separately with a total.
+- Tool descriptions rewritten as one consistent set.
+- Every tool rejects an argument it does not define, with an error that names it, lists the
+  valid ones and, where clear, the one probably meant (`card_id`: did you mean `id`?). Unknown
+  arguments used to be dropped silently, so `get_meta {"leader": ...}` answered for the whole
+  field. The published input schemas now say `"additionalProperties": false`.
+- Upstream requests time out (10 s; 30 s for the larger meta requests) with an error that
+  says what to do.
+- The repository's `wrangler.jsonc` sets `SWU_PLAN` to `paid`, which needs the Workers paid plan.
+- The MCP `serverInfo` version and the `User-Agent` sent to swu-db.com and SWU Meta Stats
+  carry the release version (`swu-mcp/2.0.0`), read from `package.json`.
+
+### Fixed
+
+- A card without abilities printed nothing where its text would be, as if text had been
+  left out; it now shows "(no rules text)".
+- `get_card` and `check_deck` match card names whatever the spacing around the comma or
+  pipe: `Han Solo,Worth the Risk`, `Name , Subtitle` and `Name |Subtitle` find the card that
+  `Han Solo, Worth the Risk` does.
+- A leader's epic action that carries its own label ("Epic Action [C=4]: ...", or a plain
+  action) is printed as written instead of gaining a second "Epic Action:".
+- Wording that was not true: `get_archetype`'s hint and `search_decklists`' description said
+  leader + `tournament_id` usually finds exactly one list (a tournament can hold several; the
+  hint now goes through the standing and the player); a custom date range inside one meta
+  window said it "spans" it, and `get_meta`'s key now says the tier is computed over the same
+  dates; `list_sets` printed "1 cards"; `check_deck` printed a base's aspect after the leader's
+  as if repeated by mistake ("Command, Heroism (leader) + Command (base)" now); `search_cards`'
+  description promised an arena on every row, which tokens such as Beast do not have.
+- A misspelt leader or base in the meta tools ("Tarful") now lists the close names; the
+  short name was compared with the whole "Name | Subtitle" and never came close enough.
+- Closed meta windows and custom date ranges no longer lose their last day: SWU Meta Stats
+  treats its end date as exclusive, so the server now sends the day after.
+- Mirror matchups (an archetype against itself) no longer show a win rate or 95% range in
+  `get_matchups` and `get_archetype`: SWU Meta Stats records each mirror match from one
+  player's side only, so its W-L-D there is not a result. Every meta tool now shows a mirror's
+  match count only, quotes upstream's record as such, and says that the overall W-L-D leaves
+  mirrors out (as upstream's does).
+- `get_card_usage` no longer prints a window total under the same label as `get_meta` when
+  the two disagree: SWU Meta Stats' card usage counts a few more decks per window than its
+  archetype figures (560 against 558), so the line now says whose count it is. Card usage is
+  cached for 3 hours like the other statistics, not 24.
+
+### Security
+
+- Every request must present the `MCP_AUTH_TOKEN` Worker secret, as an
+  `Authorization: Bearer` header or as a `/mcp/<token>` path. Anything else, on any path and
+  including CORS preflights, gets an empty 404; a missing or malformed secret refuses
+  everything and logs why. **Breaking for existing deployments and connectors.**
+- The root path no longer answers with a banner, and per-version Preview URLs are turned off.
+- The CI deploy step runs quietly so the Worker's address does not appear in public logs;
+  an optional `CLOUDFLARE_WORKERS_SUBDOMAIN` secret makes GitHub mask the subdomain.
+- The deployed Worker's name, half of its address, is no longer in the repository.
+  `wrangler.jsonc` names a public placeholder (`swu-mcp-placeholder`) for `wrangler dev` and
+  the build; CI deploys with `--name` from a new `CLOUDFLARE_WORKER_NAME` repository secret,
+  which GitHub masks in the logs, after checking it is a plain Worker name. Without the
+  secret CI deploys under the placeholder name and warns on the run. Local commands that
+  reach the deployed Worker take the name by hand (`wrangler deploy --name <name>`,
+  `wrangler secret put MCP_AUTH_TOKEN --name <name>`, `wrangler tail <name>`).
+  **Breaking for existing deployments**: see the upgrade note above.
+- `npm run deploy` now needs the name (`npm run deploy -- <name>`); without it Wrangler
+  stops before deploying instead of creating a Worker under the placeholder name.

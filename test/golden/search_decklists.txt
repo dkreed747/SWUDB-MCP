@@ -1,0 +1,6 @@
+Decklists: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26
+Filters: leader Tarfful | Fighting From the Shadowlands (HMW_010).
+19 lists match; showing 1-2, newest tournaments first; next page: offset 2.
+1. 2026-11-22 #14 | 0-4-0 matches (games 1-8-0) | Havers78 | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | Beskar Forge Gaming Homeworlds Planetary Qualifier (tournament_id 50710)
+2. 2026-11-21 #52 | 2-3-0 matches (games 5-6-0) | Sallads | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | Homeworlds Planetary Qualifier (tournament_id 50662)
+full: true (with tournament_id, player or offset/limit to pick lists) adds each list's cards as check_deck arguments.

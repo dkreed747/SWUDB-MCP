@@ -1,0 +1,163 @@
+{
+ "total_cards": 6,
+ "data": [
+  {
+   "Set": "SOR",
+   "Number": "010",
+   "Name": "Darth Vader",
+   "Subtitle": "Dark Lord of the Sith",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "5",
+   "HP": "8",
+   "FrontText": "Action [{C=1}, {Exhaust}]: If you played a Villainy card this phase, deal 1 damage to a unit and 1 damage to a base.",
+   "EpicAction": "Epic Action: If you control 7 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)",
+   "BackText": "On Attack: You may deal 2 damage to a unit.",
+   "DoubleSided": true,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "4.69"
+  },
+  {
+   "Set": "SOR",
+   "Number": "026",
+   "Name": "Catacombs of Cadera",
+   "Subtitle": "Jedha",
+   "Type": "Base",
+   "Aspects": [
+    "Aggression"
+   ],
+   "HP": "30",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.11"
+  },
+  {
+   "Set": "SOR",
+   "Number": "087",
+   "Name": "Darth Vader",
+   "Subtitle": "Commanding the First Legion",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "5",
+   "HP": "7",
+   "FrontText": "AMBUSH\nWhen Played: Search the top 10 cards of your deck for any number of Villainy units with combined cost 3 or less and play each of them for free.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "Keywords": [
+    "Ambush"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "6.66"
+  },
+  {
+   "Set": "SOR",
+   "Number": "095",
+   "Name": "Battlefield Marine",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "3",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.09"
+  },
+  {
+   "Set": "SOR",
+   "Number": "129",
+   "Name": "Admiral Ozzel",
+   "Subtitle": "Overconfident",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "FrontText": "Action [{exhaust}]: Play an IMPERIAL unit from your hand (paying its cost). It enters play ready. Each opponent may ready a unit.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "SOR",
+   "Number": "130",
+   "Name": "First Legion Snowtrooper",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "FrontText": "While attacking a damaged unit, this unit gets +2/+0 and gains Overwhelm. (Deal excess damage to the opponent's base.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.06"
+  }
+ ]
+}

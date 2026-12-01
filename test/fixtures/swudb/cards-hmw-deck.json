@@ -1,0 +1,620 @@
+{
+ "total_cards": 24,
+ "data": [
+  {
+   "Set": "HMW",
+   "Number": "135",
+   "Name": "Arena Reek",
+   "Subtitle": "Fixture of Ceremony",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "4",
+   "HP": "4",
+   "FrontText": "",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.19"
+  },
+  {
+   "Set": "HMW",
+   "Number": "140",
+   "Name": "Assault Frigate",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "CAPITAL SHIP"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "5",
+   "Power": "2",
+   "HP": "5",
+   "FrontText": "Raid 4 (This unit gets +4/+0 while attacking.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.21"
+  },
+  {
+   "Set": "HMW",
+   "Number": "120",
+   "Name": "Auzituck Avenger",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "5",
+   "Power": "4",
+   "HP": "4",
+   "FrontText": "Raid 2 (This unit gets +2/+0 while attacking.)\nRestore 2 (When this unit attacks, heal 2 damage from your base.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Raid",
+    "Restore"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.13"
+  },
+  {
+   "Set": "HMW",
+   "Number": "147",
+   "Name": "Beast Lair",
+   "Type": "Upgrade",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "FORTIFICATION"
+   ],
+   "Cost": "2",
+   "FrontText": "Fortify (Attach this to your base, not a unit.)\nAttached base gains: \"When the action phase starts: You may discard a card from your hand. If you do, create a Beast token.\"",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": false,
+   "Keywords": [
+    "Fortify"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.40"
+  },
+  {
+   "Set": "HMW",
+   "Number": "261",
+   "Name": "Ben Kenobi",
+   "Subtitle": "Don't Be Afraid",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "FORCE",
+    "FRINGE",
+    "JEDI"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "5",
+   "HP": "5",
+   "FrontText": "When Played: You may exhaust a unit with 3 or less power.\nOn Attack: You may heal 3 damage from another unit.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.24"
+  },
+  {
+   "Set": "HMW",
+   "Number": "122",
+   "Name": "Boga",
+   "Subtitle": "Loyal Varactyl",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "6",
+   "HP": "6",
+   "FrontText": "When Played/When Defeated: Choose a non-Vehicle unit in your discard pile not named Boga. For this phase, you may play that unit from your discard pile. It costs 1 less.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "HMW",
+   "Number": "255",
+   "Name": "C-3P0",
+   "Subtitle": "Captivating Storyteller",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "DROID"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "FrontText": "When Played: You may give an Ewok unit +2/+2 for this phase. You may give a Rebel unit +2/+2 for this phase.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "2.04"
+  },
+  {
+   "Set": "HMW",
+   "Number": "254",
+   "Name": "Captain Tarpals",
+   "Subtitle": "Grand Army Captain",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "GUNGAN",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "0",
+   "HP": "2",
+   "FrontText": "Shielded (When you play this unit, give a Shield token to him.) \nRaid 2 (This unit gets +2/+0 while attacking.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "Keywords": [
+    "Raid",
+    "Shielded"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.30"
+  },
+  {
+   "Set": "HMW",
+   "Number": "117",
+   "Name": "Chewbacca",
+   "Subtitle": "Resourceful Wookiee",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "0",
+   "HP": "5",
+   "FrontText": "This unit gains Raid 1 for each exhausted resource you control.\nWhile each resource you control is exhausted, this unit gains Overwhelm.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Overwhelm",
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.91"
+  },
+  {
+   "Set": "HMW",
+   "Number": "129",
+   "Name": "Child of Dathomir",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "NIGHT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "1",
+   "HP": "2",
+   "FrontText": "While you control 3 or more units (including this one), this unit gets +2/+0.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.20"
+  },
+  {
+   "Set": "HMW",
+   "Number": "138",
+   "Name": "Commander Gree",
+   "Subtitle": "Of the 41st Elite Corps",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "REPUBLIC",
+    "CLONE",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "While there are 3 or more Command aspect icons among friendly units (including this one) and upgrades, this unit gains Raid 4.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.34"
+  },
+  {
+   "Set": "HMW",
+   "Number": "130",
+   "Name": "Emerie Karr",
+   "Subtitle": "For Your Own Good",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "CLONE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "2",
+   "HP": "1",
+   "FrontText": "When Played: You may deal 1 damage to another ground unit. If you control that unit, the next unit you play this phase costs 1 less.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.45"
+  },
+  {
+   "Set": "HMW",
+   "Number": "257",
+   "Name": "Ewok Archers",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "2",
+   "HP": "5",
+   "FrontText": "While you control another unit that costs 3 or less, this unit gains Ambush. (When you play this unit, it may attack an enemy unit.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Ambush"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "HMW",
+   "Number": "116",
+   "Name": "Ewok Brigade",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "4",
+   "FrontText": "",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.16"
+  },
+  {
+   "Set": "HMW",
+   "Number": "139",
+   "Name": "Flock of Mynocks",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "4",
+   "Power": "4",
+   "HP": "4",
+   "FrontText": "Overwhelm (When attacking an enemy unit, deal excess damage to the opponent's base.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "HMW",
+   "Number": "121",
+   "Name": "Hijacked AT-ST",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "WALKER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "7",
+   "HP": "7",
+   "FrontText": "Overwhelm (When attacking an enemy unit, deal excess damage to the opponent's base.) \nWhen Played: This unit doesn't ready during the next regroup phase.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": false,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "2.27"
+  },
+  {
+   "Set": "HMW",
+   "Number": "115",
+   "Name": "Leia Organa",
+   "Subtitle": "These are My Friends",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "1",
+   "Power": "2",
+   "HP": "3",
+   "FrontText": "When you play another unit that costs 3 or less: Heal 1 damage from your base.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.25"
+  },
+  {
+   "Set": "HMW",
+   "Number": "136",
+   "Name": "Lifetree Caravan",
+   "Type": "Unit",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "2",
+   "HP": "1",
+   "FrontText": "When Played: If you control 3 or more units (including this one), you may resource the top card of your deck.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.20"
+  },
+  {
+   "Set": "HMW",
+   "Number": "148",
+   "Name": "Local Support",
+   "Type": "Upgrade",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "SUPPLY"
+   ],
+   "Cost": "2",
+   "Power": "1",
+   "HP": "3",
+   "FrontText": "When Played: Reveal the top card of your deck. If it shares a Trait with a friendly unit, draw it.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.22"
+  },
+  {
+   "Set": "HMW",
+   "Number": "149",
+   "Name": "Log Trap",
+   "Type": "Event",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "TRICK"
+   ],
+   "Cost": "2",
+   "FrontText": "Attack with a friendly unit. Then attack with it again, even if it's exhausted. It can't attack bases for the second attack.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.25"
+  },
+  {
+   "Set": "HMW",
+   "Number": "150",
+   "Name": "Migrate",
+   "Type": "Event",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "INNATE"
+   ],
+   "Cost": "3",
+   "FrontText": "For every 3 resources you control, create a Beast token.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.18"
+  },
+  {
+   "Set": "HMW",
+   "Number": "024",
+   "Name": "Origin Tree",
+   "Subtitle": "Kashyyyk",
+   "Type": "Base",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "KASHYYYK"
+   ],
+   "HP": "30",
+   "FrontText": "",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.00"
+  },
+  {
+   "Set": "HMW",
+   "Number": "151",
+   "Name": "Overgrowth",
+   "Type": "Event",
+   "Aspects": [
+    "Command"
+   ],
+   "Traits": [
+    "DISASTER"
+   ],
+   "Cost": "5",
+   "FrontText": "If you control a Kashyyyk base, a friendly unit deals damage equal to its power to an enemy unit. \nResource this card.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.18"
+  },
+  {
+   "Set": "HMW",
+   "Number": "010",
+   "Name": "Tarfful",
+   "Subtitle": "Fighting From the Shadowlands",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "3",
+   "HP": "7",
+   "FrontText": "Action [C=2, Exhaust, discard a card from your hand]: Create a Beast token.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader.",
+   "BackText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)\nOn Attack: You may pay 1. If you do, create a Beast token.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.13"
+  }
+ ]
+}

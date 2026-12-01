@@ -1,0 +1,30 @@
+{
+ "total_cards": 1,
+ "data": [
+  {
+   "Set": "LAW",
+   "Number": "253",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  }
+ ]
+}

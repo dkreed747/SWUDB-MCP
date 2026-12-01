@@ -1,0 +1,69 @@
+{
+ "total_cards": 2,
+ "data": [
+  {
+   "Set": "JTL",
+   "Number": "141",
+   "Name": "IG-88",
+   "Subtitle": "Murderous Phlutdroid",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER",
+    "PILOT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "4",
+   "HP": "5",
+   "FrontText": "While an enemy unit is damaged, this unit gets +3/+0.\nPiloting [C=2 Aggression Villainy] \nAttached unit gains: \u201cWhile an enemy unit is damaged, this unit gets +3/+0.\u201d",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Piloting"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.21"
+  },
+  {
+   "Set": "LAW",
+   "Number": "042",
+   "Name": "IG-88",
+   "Subtitle": "Programmed to Kill",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "DROID",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "6",
+   "HP": "3",
+   "FrontText": "Shielded",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Shielded"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.28"
+  }
+ ]
+}

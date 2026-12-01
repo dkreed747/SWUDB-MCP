@@ -1,0 +1,90 @@
+Matchup table: Premier meta window "Icons 2027" (IC27), 2026-11-27 to now (5 days so far), the current window
+Note: only 558 decks in this window (it started 2026-11-27, 5 days ago), so these numbers are noisy. For a larger sample, call again with window "previous" ("HMW (Post Suspension)", 2026-11-09 to 2026-11-26).
+558 decks in the window. The 8 most played archetypes (leader / base), each against the other 7.
+Archetypes (#1 = most played), each with its record against every opponent and against the other 7 here:
+#1 Mace Windu | Here with Backup (IC27_004) / Vigilance 30 HP | 74 decks (13.3%) | overall WR 46.8% over 359 matches | vs the other 7: 122 matches 59-53-10, WR 48.4% (95% range 40-57%)
+#2 Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 41 decks (7.3%) | overall WR 49.4% over 231 matches | vs the other 7: 96 matches 46-39-11, WR 47.9% (95% range 38-58%)
+#3 Darth Maul | Sith Revealed (LOF_009) / Vigilance 28 HP - Force | 25 decks (4.5%) | overall WR 45.8% over 142 matches | vs the other 7: 52 matches 16-30-6, WR 30.8% (95% range 20-44%)
+#4 Darth Vader | Victor Squadron Leader (JTL_006) / Cunning 30 HP | 25 decks (4.5%) | overall WR 48.9% over 139 matches | vs the other 7: 48 matches 24-22-2, WR 50.0% (95% range 36-64%)
+#5 Mother Talzin | Power Through Magick (LOF_002) / Cunning 28 HP - Force | 19 decks (3.4%) | overall WR 54.3% over 116 matches | vs the other 7: 50 matches 26-22-2, WR 52.0% (95% range 39-65%)
+#6 Luke Skywalker | Hero of Yavin (JTL_012) / Data Vault (JTL_024) | 18 decks (3.2%) | overall WR 49.5% over 109 matches | vs the other 7: 46 matches 26-16-4, WR 56.5% (95% range 42-70%)
+#7 Wicket | Few Greater Battles to Fight (HMW_014) / Command 30 HP | 17 decks (3.0%) | overall WR 36.4% over 99 matches | vs the other 7: 24 matches 6-18-0, WR 25.0% (95% range 12-45%)
+#8 Boba Fett | Any Methods Necessary (JTL_009) / Lake Country (JTL_031) | 16 decks (2.9%) | overall WR 48.8% over 82 matches | vs the other 7: 32 matches 13-16-3, WR 40.6% (95% range 26-58%)
+Against the other 7, best first: #6 Luke Skywalker / Data Vault 56.5% (46); #5 Mother Talzin / Cunning 28 HP - Force 52.0% (50); #4 Darth Vader / Cunning 30 HP 50.0% (48); #1 Mace Windu / Vigilance 30 HP 48.4% (122); #2 Lando Calrissian / Vigilance 30 HP 47.9% (96); #8 Boba Fett / Lake Country 40.6% (32); #3 Darth Maul / Vigilance 28 HP - Force 30.8% (52); #7 Wicket / Command 30 HP 25.0% (24).
+
+Head to head, each block from its archetype's side (matches, W-L-D, win rate); pairs with fewer than 5 matches (min_matches) show only their count:
+#1 Mace Windu / Vigilance 30 HP:
+  vs #2 Lando Calrissian / Vigilance 30 HP | 41 matches | 18-18-5 | WR 43.9% (95% range 30-59%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 15 matches | 8-6-1 | WR 53.3% (95% range 30-75%)
+  vs #4 Darth Vader / Cunning 30 HP | 16 matches | 6-10-0 | WR 37.5% (95% range 18-61%)
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 17 matches | 7-9-1 | WR 41.2% (95% range 22-64%)
+  vs #6 Luke Skywalker / Data Vault | 15 matches | 7-6-2 | WR 46.7% (95% range 25-70%)
+  vs #7 Wicket / Command 30 HP | 5 matches | 5-0-0 | WR 100.0% (95% range 57-100%)
+  vs #8 Boba Fett / Lake Country | 13 matches | 8-4-1 | WR 61.5% (95% range 36-82%)
+  mirror | 38 matches
+#2 Lando Calrissian / Vigilance 30 HP:
+  vs #1 Mace Windu / Vigilance 30 HP | 41 matches | 18-18-5 | WR 43.9% (95% range 30-59%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 11 matches | 5-3-3 | WR 45.5% (95% range 21-72%)
+  vs #4 Darth Vader / Cunning 30 HP | 10 matches | 6-3-1 | WR 60.0% (95% range 31-83%)
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 13 matches | 5-7-1 | WR 38.5% (95% range 18-64%)
+  vs #6 Luke Skywalker / Data Vault | 8 matches | 5-3-0 | WR 62.5% (95% range 31-86%)
+  vs #7 Wicket / Command 30 HP | 8 matches | 6-2-0 | WR 75.0% (95% range 41-93%)
+  vs #8 Boba Fett / Lake Country | 5 matches | 1-3-1 | WR 20.0% (95% range 4-62%)
+  mirror | 8 matches
+#3 Darth Maul / Vigilance 28 HP - Force:
+  vs #1 Mace Windu / Vigilance 30 HP | 15 matches | 6-8-1 | WR 40.0% (95% range 20-64%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 11 matches | 3-5-3 | WR 27.3% (95% range 10-57%)
+  vs #4 Darth Vader / Cunning 30 HP | 4 matches, too few to judge
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 7 matches | 2-5-0 | WR 28.6% (95% range 8-64%)
+  vs #6 Luke Skywalker / Data Vault | 8 matches | 1-5-2 | WR 12.5% (95% range 2-47%)
+  vs #7 Wicket / Command 30 HP | 2 matches, too few to judge
+  vs #8 Boba Fett / Lake Country | 5 matches | 1-4-0 | WR 20.0% (95% range 4-62%)
+  mirror | 5 matches
+#4 Darth Vader / Cunning 30 HP:
+  vs #1 Mace Windu / Vigilance 30 HP | 16 matches | 10-6-0 | WR 62.5% (95% range 39-82%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 10 matches | 3-6-1 | WR 30.0% (95% range 11-60%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 4 matches, too few to judge
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 5 matches | 5-0-0 | WR 100.0% (95% range 57-100%)
+  vs #6 Luke Skywalker / Data Vault | 6 matches | 1-5-0 | WR 16.7% (95% range 3-56%)
+  vs #7 Wicket / Command 30 HP | 4 matches, too few to judge
+  vs #8 Boba Fett / Lake Country | 3 matches, too few to judge
+  mirror | 6 matches
+#5 Mother Talzin / Cunning 28 HP - Force:
+  vs #1 Mace Windu / Vigilance 30 HP | 17 matches | 9-7-1 | WR 52.9% (95% range 31-74%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 13 matches | 7-5-1 | WR 53.8% (95% range 29-77%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 7 matches | 5-2-0 | WR 71.4% (95% range 36-92%)
+  vs #4 Darth Vader / Cunning 30 HP | 5 matches | 0-5-0 | WR 0.0% (95% range 0-43%)
+  vs #6 Luke Skywalker / Data Vault | 5 matches | 2-3-0 | WR 40.0% (95% range 12-77%)
+  vs #7 Wicket / Command 30 HP | 1 match, too few to judge
+  vs #8 Boba Fett / Lake Country | 2 matches, too few to judge
+  mirror | 2 matches
+#6 Luke Skywalker / Data Vault:
+  vs #1 Mace Windu / Vigilance 30 HP | 15 matches | 6-7-2 | WR 40.0% (95% range 20-64%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 8 matches | 3-5-0 | WR 37.5% (95% range 14-69%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 8 matches | 5-1-2 | WR 62.5% (95% range 31-86%)
+  vs #4 Darth Vader / Cunning 30 HP | 6 matches | 5-1-0 | WR 83.3% (95% range 44-97%)
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 5 matches | 3-2-0 | WR 60.0% (95% range 23-88%)
+  vs #7 Wicket / Command 30 HP | 2 matches, too few to judge
+  vs #8 Boba Fett / Lake Country | 2 matches, too few to judge
+  mirror | no matches
+#7 Wicket / Command 30 HP:
+  vs #1 Mace Windu / Vigilance 30 HP | 5 matches | 0-5-0 | WR 0.0% (95% range 0-43%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 8 matches | 2-6-0 | WR 25.0% (95% range 7-59%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 2 matches, too few to judge
+  vs #4 Darth Vader / Cunning 30 HP | 4 matches, too few to judge
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 1 match, too few to judge
+  vs #6 Luke Skywalker / Data Vault | 2 matches, too few to judge
+  vs #8 Boba Fett / Lake Country | 2 matches, too few to judge
+  mirror | 4 matches
+#8 Boba Fett / Lake Country:
+  vs #1 Mace Windu / Vigilance 30 HP | 13 matches | 4-8-1 | WR 30.8% (95% range 13-58%)
+  vs #2 Lando Calrissian / Vigilance 30 HP | 5 matches | 3-1-1 | WR 60.0% (95% range 23-88%)
+  vs #3 Darth Maul / Vigilance 28 HP - Force | 5 matches | 4-1-0 | WR 80.0% (95% range 38-96%)
+  vs #4 Darth Vader / Cunning 30 HP | 3 matches, too few to judge
+  vs #5 Mother Talzin / Cunning 28 HP - Force | 2 matches, too few to judge
+  vs #6 Luke Skywalker / Data Vault | 2 matches, too few to judge
+  vs #7 Wicket / Command 30 HP | 2 matches, too few to judge
+  mirror | 2 matches
+Too few to judge: 9 of 28 pairings have fewer than 5 matches (22 matches between them); min_matches sets the threshold.
+Key: matches are best-of-three rounds; W-L-D and WR (matches won / matches played, draws count as not won) are from the side of the archetype the line or block is about. 95% range: where the true win rate plausibly lies given the sample (Wilson interval). "vs the other N" adds up all of an archetype's matches against the others here, small pairings included. A mirror shows only its match count: it has no win rate for the archetype (each decided match is a win and a loss for it), and SWU Meta Stats leaves mirrors out of the overall WR. SWU Meta Stats records the actual base; plain bases are summed into their aspect and HP group as in get_meta.
+Next: get_matchups {"leader": "IC27_004", "base": "Vigilance 30 HP"} for one archetype against every opponent, not only these; get_archetype for an archetype's card choices; get_meta for the whole field.

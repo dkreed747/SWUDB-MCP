@@ -1,0 +1,367 @@
+{
+ "total_cards": 12,
+ "data": [
+  {
+   "Set": "ASH",
+   "Number": "243",
+   "Name": "Darth Vader",
+   "Subtitle": "Meet Your Destiny",
+   "Type": "Unit",
+   "Aspects": [
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "4",
+   "HP": "6",
+   "FrontText": "Shielded\nWhile this unit is ready, he gains Sentinel.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel",
+    "Shielded"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "4.75"
+  },
+  {
+   "Set": "HMW",
+   "Number": "007",
+   "Name": "Darth Vader",
+   "Subtitle": "Might of the Empire",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "5",
+   "HP": "5",
+   "FrontText": "Friendly units that cost 3 or more gain Raid 1.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader.",
+   "BackText": "Raid 1\nOther friendly units that cost 3 or more gain Raid 1.",
+   "DoubleSided": true,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.25"
+  },
+  {
+   "Set": "HMW",
+   "Number": "043",
+   "Name": "Darth Vader",
+   "Subtitle": "Any Methods Necessary",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "9",
+   "Power": "9",
+   "HP": "8",
+   "FrontText": "Saboteur\nWhen Played: Search the top 8 cards of your deck for up to 2 units that each cost 4 or less, play them for free, and deal 2 damage to each of them.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "Keywords": [
+    "Saboteur"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "2.35"
+  },
+  {
+   "Set": "IBH",
+   "Number": "53",
+   "Name": "Darth Vader",
+   "Subtitle": "Don't Fail Me Again",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "3",
+   "HP": "8",
+   "FrontText": "Action [C=1, Exhaust]: Deal 1 damage to a base.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)",
+   "BackText": "On Attack: Deal 2 damage to a base.",
+   "DoubleSided": true,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.34"
+  },
+  {
+   "Set": "IBH",
+   "Number": "82",
+   "Name": "Admiral Ozzel",
+   "Subtitle": "As Clumsy as He Is Stupid",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "3",
+   "HP": "1",
+   "FrontText": "When Defeated: Each opponent discards a card from their hand.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "1.22"
+  },
+  {
+   "Set": "IBH",
+   "Number": "85",
+   "Name": "Admiral Ozzel",
+   "Subtitle": "As Clumsy as He Is Stupid",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "3",
+   "HP": "1",
+   "FrontText": "When Defeated: Each opponent discards a card from their hand.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "1.12"
+  },
+  {
+   "Set": "IC27",
+   "Number": "001",
+   "Name": "Darth Vader",
+   "Subtitle": "No One to Stop Us",
+   "Type": "Leader",
+   "Aspects": [
+    "Vigilance",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "5",
+   "HP": "7",
+   "FrontText": "Action [C=1, Exhaust, defeat a friendly unit]: Draw a card and heal 2 damage from your base.",
+   "EpicAction": "Epic Action: If you control 7 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)",
+   "BackText": "On Attack: You may defeat another friendly unit. If you do, draw a card and heal 2 damage from your base.",
+   "DoubleSided": true,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "3.28"
+  },
+  {
+   "Set": "IC27",
+   "Number": "067",
+   "Name": "Darth Vader",
+   "Subtitle": "Useless to Resist",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "8",
+   "Power": "8",
+   "HP": "8",
+   "FrontText": "Ambush\nEach other friendly unit gains Ambush.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "Keywords": [
+    "Ambush"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "7.52"
+  },
+  {
+   "Set": "JTL",
+   "Number": "006",
+   "Name": "Darth Vader",
+   "Subtitle": "Victor Squadron Leader",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH",
+    "PILOT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "5",
+   "HP": "6",
+   "FrontText": "Action [Exhaust]: If you attacked with a non-token Vehicle unit this phase, create a TIE Fighter token.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, choose one:\nDeploy this leader.\nDeploy this leader as an upgrade on a friendly Vehicle unit without a Pilot on it.",
+   "BackText": "Attached unit is a leader unit.\nWhen deployed as an upgrade: Create 2 TIE Fighter tokens.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.09"
+  },
+  {
+   "Set": "JTL",
+   "Number": "142",
+   "Name": "Darth Vader",
+   "Subtitle": "Scourge of Squadrons",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH",
+    "PILOT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "7",
+   "HP": "7",
+   "FrontText": "Piloting [C=3 Aggression Villainy]\nAttached unit gains: \"On Attack: You may deal 1 damage to a unit. If a unit is defeated this way, you may deal 1 damage to a unit or base.\"",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "Keywords": [
+    "Piloting"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "3.56"
+  },
+  {
+   "Set": "LAW",
+   "Number": "011",
+   "Name": "Darth Vader",
+   "Subtitle": "Unstoppable",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "6",
+   "HP": "8",
+   "FrontText": "Action [Exhaust, discard a card from your hand]: Deal 1 damage to a unit or base.",
+   "EpicAction": "Epic Action: If you control 7 or more resources, deploy this leader.",
+   "BackText": "On Attack: Discard any number of cards from your hand. Deal damage to a unit or base equal to the number of cards discarded this way.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.10"
+  },
+  {
+   "Set": "LOF",
+   "Number": "037",
+   "Name": "Darth Vader",
+   "Subtitle": "Twilight of the Apprentice",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Villainy"
+   ],
+   "Traits": [
+    "FORCE",
+    "IMPERIAL",
+    "SITH"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "5",
+   "HP": "6",
+   "FrontText": "When Played: Give a Shield token to a friendly unit and to an enemy unit.\nOn Attack: Defeat an enemy unit with a Shield token on it.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "2.24"
+  }
+ ]
+}

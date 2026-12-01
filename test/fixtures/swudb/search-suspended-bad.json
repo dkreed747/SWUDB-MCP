@@ -1,0 +1,65 @@
+{
+ "total_cards": 2,
+ "data": [
+  {
+   "Set": "ASH",
+   "Number": "011",
+   "Name": "Cad Bane",
+   "Subtitle": "Still Faster Than You",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Villainy"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "BOUNTY HUNTER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "4",
+   "HP": "7",
+   "FrontText": "Action [Exhaust]: Deal 1 damage to a unit with 2 or more remaining HP.",
+   "EpicAction": "Epic Action: If you control 6 or more resources, deploy this leader.",
+   "BackText": "Overwhelm (When attacking an enemy unit, deal excess damage to the opponent's base.)\nOn Attack: You may deal 1 damage to a unit with 2 or more remaining HP.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  },
+  {
+   "Set": "ASH",
+   "Number": "052",
+   "Name": "Chimaera",
+   "Subtitle": "A Frightening Reality",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Villainy"
+   ],
+   "Traits": [
+    "IMPERIAL",
+    "VEHICLE",
+    "CAPITAL SHIP"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "7",
+   "Power": "6",
+   "HP": "6",
+   "FrontText": "When Played: You may choose a friendly unit and an enemy non-leader unit. If you do, defeat those units.\nWhen an enemy unit is defeated: Heal 2 damage from your base.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "13.50"
+  }
+ ]
+}

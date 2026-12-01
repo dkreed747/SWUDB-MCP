@@ -1,0 +1,239 @@
+{
+ "total_cards": 8,
+ "data": [
+  {
+   "Set": "SHD",
+   "Number": "050",
+   "Name": "Chewbacca",
+   "Subtitle": "Pykesbane",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "8",
+   "Power": "4",
+   "HP": "10",
+   "FrontText": "Grit \nWhen Played: You may defeat a unit with 5 or less remaining HP. \nSmuggle [C=9 Aggression Heroism]",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Grit",
+    "Smuggle"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.29"
+  },
+  {
+   "Set": "SHD",
+   "Number": "250",
+   "Name": "Tarfful",
+   "Subtitle": "Kashyyyk Chieftan",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "3",
+   "HP": "9",
+   "FrontText": "Restore 2 \nWhen a friendly Wookiee unit is dealt combat damage and isn't defeated: That unit deals that much damage to an enemy ground unit.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Restore"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.22"
+  },
+  {
+   "Set": "SOR",
+   "Number": "003",
+   "Name": "Chewbacca",
+   "Subtitle": "Walking Carpet",
+   "Type": "Leader",
+   "Aspects": [
+    "Vigilance",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "2",
+   "HP": "9",
+   "FrontText": "Action [{Exhaust}]: Play a unit that costs 3 or less from your hand (paying its cost). It gains Sentinel for this phase.",
+   "EpicAction": "Epic Action: If you control 7 or more resources, deploy this leader.",
+   "BackText": "SENTINEL (Units in this arena can't attack your non-Sentinel units or your base.)\nGRIT (This unit gets +1/+0 for each damage on it.)",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Grit",
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.05"
+  },
+  {
+   "Set": "SOR",
+   "Number": "009",
+   "Name": "Leia Organa",
+   "Subtitle": "Alliance General",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Action [{Exhaust}]: Attack with a REBEL unit. Then, you may attack with another REBEL unit.",
+   "EpicAction": "Epic Action: If you control 5 or more resources, deploy this leader.",
+   "BackText": "Raid 1 (This unit gets +1/+0 while attacking.)\nWhen this unit completes an attack: You may attack with another REBEL unit.",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "SOR",
+   "Number": "189",
+   "Name": "Leia Organa",
+   "Subtitle": "Defiant Princess",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "OFFICIAL"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "2",
+   "FrontText": "When Played: Either ready a resource or exhaust a unit.",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.40"
+  },
+  {
+   "Set": "SOR",
+   "Number": "196",
+   "Name": "Chewbacca",
+   "Subtitle": "Loyal Companion",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Sentinel (Units in this arena can't attack your non-Sentinel units or your base.)\nWhen this unit is attacked: Ready him.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.13"
+  },
+  {
+   "Set": "TS26",
+   "Number": "15",
+   "Name": "C-3P0",
+   "Subtitle": "Die, Jedi Dogs!",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Command"
+   ],
+   "Traits": [
+    "DROID"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "5",
+   "FrontText": "When Played: An opponent takes control of this unit.\nAction [Exhaust]: Deal damage equal to this unit's power to another ground unit. Only opponents may use this ability.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.27"
+  },
+  {
+   "Set": "TS26",
+   "Number": "44",
+   "Name": "Arena Reek",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "Traits": [
+    "CREATURE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "4",
+   "HP": "5",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.44"
+  }
+ ]
+}

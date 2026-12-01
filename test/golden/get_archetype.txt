@@ -1,0 +1,64 @@
+Tarfful | Fighting From the Shadowlands (HMW_010) / Vigilance 30 HP
+Window: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26
+No base given, so this is the leader's most played base. Its bases in this window: Vigilance 30 HP 18 decks (1.5%); Vigilance 27 HP - Splash 1 deck (0.1%). Pass base to see another.
+Record: 18 decks (1.5% of 1210 in the window) | top 8: 1 (5.6%), 0 tournament wins | WR 31.5% over 89 matches (28-54-7, mirrors not included)
+Base cards played: Kachirho (HMW_021) 6
+
+Card choices of all 18 decks (breakdown "all"; also "top8" 1 deck, "winners" 0 decks). Each card: % of decks playing it, then % of decks running 3, 2 or 1 copies.
+Main deck core (in 90%+ of decks):
+  Bestial Bond (HMW_038) | 94% of decks | 3x 94%
+  Overgrowth (HMW_151) | 94% of decks | 3x 94%
+  Latts Razzi | Deadly Whipmaster (LAW_039) | 94% of decks | 3x 72%, 2x 22%
+Main deck popular (50-90%):
+  Anakin Skywalker | Champion of Mortis (LOF_070) | 89% of decks | 3x 78%, 2x 11%
+  Blue Leader | Scarif Air Support (JTL_096) | 89% of decks | 3x 72%, 2x 11%, 1x 6%
+  Hunter | Everyone Get to Cover! (HMW_035) | 89% of decks | 3x 50%, 2x 33%, 1x 6%
+  T-6 Shuttle 1974 | With a Mentor's Dedication (ASH_109) | 83% of decks | 3x 44%, 2x 28%, 1x 11%
+  Bo-Katan Kryze | Alone (SEC_051) | 83% of decks | 3x 17%, 2x 61%, 1x 6%
+  Captain Typho | All Necessary Precautions (SEC_098) | 78% of decks | 3x 56%, 2x 22%
+  Obi-Wan Kenobi | Protective Padawan (LOF_096) | 78% of decks | 3x 44%, 2x 33%
+  The Mandalorian | Devoted Rescuer (ASH_062) | 78% of decks | 3x 28%, 2x 44%, 1x 6%
+  Qui-Gon Jinn | We'll Handle This (HMW_078) | 72% of decks | 2x 44%, 1x 28%
+  Pre Vizsla | Strong-Willed Ruler (ASH_053) | 67% of decks | 3x 33%, 2x 28%, 1x 6%
+  Lost and Forgotten (LAW_133) | 67% of decks | 3x 28%, 2x 33%, 1x 6%
+  Wookiee Rangers (HMW_142) | 61% of decks | 3x 39%, 2x 17%, 1x 6%
+  Nothing Left to Fear (LAW_041) | 61% of decks | 3x 17%, 2x 44%
+  Luminara Unduli | Besieged General (HMW_124) | 61% of decks | 2x 56%, 1x 6%
+  Kelnacca | Solitary Master (HMW_036) | 61% of decks | 3x 11%, 2x 33%, 1x 17%
+  Kelleran Beq | The Sabered Hand (LOF_100) | 56% of decks | 3x 22%, 2x 33%
+  Hyperspace Disaster (SEC_078) | 56% of decks | 2x 39%, 1x 17%
+Main deck flex (under 50%), the 10 most played; 2 rarer not shown (max_flex):
+  Rey | Skywalker (LAW_149) | 50% of decks | 2x 33%, 1x 17%
+  Ryder Azadi | Restored Governor (ASH_077) | 39% of decks | 3x 6%, 2x 28%, 1x 6%
+  Trask Walker (ASH_133) | 39% of decks | 3x 6%, 2x 28%, 1x 6%
+  Paz Vizsla | For a Brighter Future (ASH_028) | 33% of decks | 3x 11%, 2x 17%, 1x 6%
+  The Tree Remembers (LAW_132) | 28% of decks | 3x 6%, 2x 17%, 1x 6%
+  Queen Amidala | Championing Her People (SEC_101) | 28% of decks | 2x 17%, 1x 11%
+  Craving Power (LOF_091) | 22% of decks | 3x 17%, 2x 6%
+  Galen Erso | You'll Never Win (SEC_046) | 22% of decks | 3x 6%, 2x 17%
+  No Glory, Only Results (JTL_043) | 22% of decks | 2x 17%, 1x 6%
+  Luke Skywalker | Answering the Call (ASH_112) | 22% of decks | 2x 17%, 1x 6%
+Sideboard popular (50-90%):
+  Hyperspace Disaster (SEC_078) | 61% of decks | 2x 33%, 1x 28%
+Sideboard flex (under 50%):
+  Trask Walker (ASH_133) | 39% of decks | 2x 28%, 1x 11%
+  Lost and Forgotten (LAW_133) | 39% of decks | 2x 22%, 1x 17%
+  Rey | Skywalker (LAW_149) | 39% of decks | 2x 6%, 1x 33%
+  Galen Erso | You'll Never Win (SEC_046) | 33% of decks | 3x 6%, 2x 11%, 1x 17%
+  Eager Escort Fighter (JTL_112) | 28% of decks | 3x 6%, 2x 22%
+
+Most played matchups (6 of 14 opponents; get_matchups lists them all with sample-size filtering):
+  vs Wicket | Few Greater Battles to Fight (HMW_014) / Command 30 HP | 5 matches 3-2-0 | WR 60.0%
+  vs Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 5 matches 0-5-0 | WR 0.0%
+  vs Mother Talzin | Power Through Magick (LOF_002) / Aggression 28 HP - Force | 4 matches 1-2-1 | WR 25.0%
+  vs Luke Skywalker | I Can Save Him (ASH_005) / Command 30 HP | 4 matches 0-4-0 | WR 0.0%
+  vs Boba Fett | Any Methods Necessary (JTL_009) / Lake Country (JTL_031) | 4 matches 0-4-0 | WR 0.0%
+  vs Ahsoka Tano | Trust in the Force (ASH_009) / Vigilance 30 HP | 3 matches 1-2-0 | WR 33.3%
+
+Best finishes (5 of 6 lists):
+  #7 SWU - Homeworlds Planetary Qualifier - Chirnside park | base Kachirho (HMW_021) | tournament_id 50579
+  #9 Star Wars: Unlimited - Homeworlds - Planetary Qualifier | base Kachirho (HMW_021) | tournament_id 50616
+  #12 Planetary Qualifier - Homeworlds | base Kachirho (HMW_021) | tournament_id 50665
+  #14 Beskar Forge Gaming Homeworlds Planetary Qualifier | base Kachirho (HMW_021) | tournament_id 50710
+  #16 Homeworlds Planetary Qualifier | base Kachirho (HMW_021) | tournament_id 50156
+Next: search_decklists {"leader": "HMW_010", "tournament_id": 50579} lists this leader's lists from that tournament (often several), each with its standing and player; the best finish above placed #7. Then add "player" (from that line) and "full": true for that list ready for check_deck. search_decklists {"leader": "HMW_010", "base": "Vigilance 30 HP", "placement": "top8"} lists the top-8 lists with dates and players.

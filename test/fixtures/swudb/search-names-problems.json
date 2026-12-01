@@ -1,0 +1,609 @@
+{
+ "total_cards": 22,
+ "data": [
+  {
+   "Set": "ASH",
+   "Number": "166",
+   "Name": "Ewok Warrior",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "3",
+   "HP": "2",
+   "FrontText": "Hidden (This unit can't be attacked if it was played this phase.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Hidden"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.10"
+  },
+  {
+   "Set": "HMW",
+   "Number": "009",
+   "Name": "Chewbacca",
+   "Subtitle": "Relentless Rebel",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Action [C=2, Exhaust]: Attack with a unit, even if it's exhausted. It can't attack bases for this attack.",
+   "EpicAction": "Epic Action: If you control 5 or more resources, deploy this leader.",
+   "BackText": "Action: Attack with a unit, even if it's exhausted. It can't attack bases for this attack. Use this ability only once each round.",
+   "DoubleSided": true,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "1.02"
+  },
+  {
+   "Set": "HMW",
+   "Number": "116",
+   "Name": "Ewok Brigade",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "4",
+   "FrontText": "",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.16"
+  },
+  {
+   "Set": "HMW",
+   "Number": "117",
+   "Name": "Chewbacca",
+   "Subtitle": "Resourceful Wookiee",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "0",
+   "HP": "5",
+   "FrontText": "This unit gains Raid 1 for each exhausted resource you control.\nWhile each resource you control is exhausted, this unit gains Overwhelm.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Overwhelm",
+    "Raid"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.91"
+  },
+  {
+   "Set": "HMW",
+   "Number": "127",
+   "Name": "Chewbacca's Bowcaster",
+   "Subtitle": "Handcrafted Tradition",
+   "Type": "Upgrade",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "ITEM",
+    "WEAPON"
+   ],
+   "Cost": "3",
+   "Power": "3",
+   "HP": "1",
+   "FrontText": "Attach to a non-Vehicle unit. \nWhen Played: If attached unit is Chewbacca, resource the top card of your deck. (It enters play exhausted.)",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "1.91"
+  },
+  {
+   "Set": "HMW",
+   "Number": "177",
+   "Name": "Adamant Ewoks",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "2",
+   "Power": "3",
+   "HP": "2",
+   "FrontText": "When Played: If you control another Ewok unit or an Endor base, you may deal 1 damage to a base and 1 damage to an enemy unit.",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.16"
+  },
+  {
+   "Set": "HMW",
+   "Number": "257",
+   "Name": "Ewok Archers",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "EWOK"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "2",
+   "HP": "5",
+   "FrontText": "While you control another unit that costs 3 or less, this unit gains Ambush. (When you play this unit, it may attack an enemy unit.)",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "Keywords": [
+    "Ambush"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "IBH",
+   "Number": "3",
+   "Name": "Chewbacca",
+   "Subtitle": "Rrruuuurrr",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.16"
+  },
+  {
+   "Set": "IBH",
+   "Number": "46",
+   "Name": "Chewbacca",
+   "Subtitle": "Rrruuuurrr",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.14"
+  },
+  {
+   "Set": "IC27",
+   "Number": "162",
+   "Name": "Chewbacca",
+   "Subtitle": "Cool Backpack",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "6",
+   "Power": "4",
+   "HP": "6",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)\nWhile this unit is damaged, he gets +4/+0.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.35"
+  },
+  {
+   "Set": "JTL",
+   "Number": "103",
+   "Name": "Chewbacca",
+   "Subtitle": "Faithful First Mate",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE",
+    "PILOT"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "5",
+   "HP": "6",
+   "FrontText": "This unit can't be defeated or returned to hand by enemy card abilities.\nPiloting [C=3 Command Heroism] (You may play this as an upgrade on a friendly Vehicle without a Pilot.)\nAttached unit gains: \"This unit can't be defeated or returned to hand by enemy card abilities.\"",
+   "DoubleSided": false,
+   "Rarity": "Special",
+   "Unique": true,
+   "Keywords": [
+    "Piloting"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "1.40"
+  },
+  {
+   "Set": "LAW",
+   "Number": "013",
+   "Name": "Chewbacca",
+   "Subtitle": "Hero of Kessel",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "5",
+   "HP": "6",
+   "FrontText": "Action [C=1, Exhaust, defeat a friendly resource]: Deal 2 damage to a unit and create a Credit token.",
+   "EpicAction": "Epic Action [C=4]: Deploy this leader.",
+   "BackText": "On Attack: You may defeat a friendly resource. If you do, deal 2 damage to a unit and create a Credit token.",
+   "DoubleSided": true,
+   "Rarity": "Rare",
+   "Unique": true,
+   "VariantType": "Normal",
+   "MarketPrice": "0.12"
+  },
+  {
+   "Set": "LAW",
+   "Number": "034",
+   "Name": "Chewbacca",
+   "Subtitle": "Mighty Rescuer",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "4",
+   "Power": "4",
+   "HP": "4",
+   "FrontText": "Overwhelm\nWhen Attack Ends: If the defending unit was defeated, give an Experience token to this unit and heal 3 damage from him.",
+   "DoubleSided": false,
+   "Rarity": "Legendary",
+   "Unique": true,
+   "Keywords": [
+    "Overwhelm"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "3.69"
+  },
+  {
+   "Set": "LAW",
+   "Number": "253",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  },
+  {
+   "Set": "SHD",
+   "Number": "050",
+   "Name": "Chewbacca",
+   "Subtitle": "Pykesbane",
+   "Type": "Unit",
+   "Aspects": [
+    "Vigilance",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "8",
+   "Power": "4",
+   "HP": "10",
+   "FrontText": "Grit \nWhen Played: You may defeat a unit with 5 or less remaining HP. \nSmuggle [C=9 Aggression Heroism]",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": true,
+   "Keywords": [
+    "Grit",
+    "Smuggle"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.29"
+  },
+  {
+   "Set": "SHD",
+   "Number": "098",
+   "Name": "Sundari Peacekeeper",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Traits": [
+    "MANDALORIAN",
+    "TROOPER"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "3",
+   "Power": "1",
+   "HP": "5",
+   "FrontText": "Raid 2 (This unit gets +2/+0 while attacking.) \nRestore 2 (When this unit attacks, heal 2 damage from your base.)",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Raid",
+    "Restore"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.17"
+  },
+  {
+   "Set": "SOR",
+   "Number": "003",
+   "Name": "Chewbacca",
+   "Subtitle": "Walking Carpet",
+   "Type": "Leader",
+   "Aspects": [
+    "Vigilance",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "7",
+   "Power": "2",
+   "HP": "9",
+   "FrontText": "Action [{Exhaust}]: Play a unit that costs 3 or less from your hand (paying its cost). It gains Sentinel for this phase.",
+   "EpicAction": "Epic Action: If you control 7 or more resources, deploy this leader.",
+   "BackText": "SENTINEL (Units in this arena can't attack your non-Sentinel units or your base.)\nGRIT (This unit gets +1/+0 for each damage on it.)",
+   "DoubleSided": true,
+   "Rarity": "Common",
+   "Unique": true,
+   "Keywords": [
+    "Grit",
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.05"
+  },
+  {
+   "Set": "SOR",
+   "Number": "196",
+   "Name": "Chewbacca",
+   "Subtitle": "Loyal Companion",
+   "Type": "Unit",
+   "Aspects": [
+    "Cunning",
+    "Heroism"
+   ],
+   "Traits": [
+    "UNDERWORLD",
+    "WOOKIEE"
+   ],
+   "Arenas": [
+    "Ground"
+   ],
+   "Cost": "5",
+   "Power": "3",
+   "HP": "6",
+   "FrontText": "Sentinel (Units in this arena can't attack your non-Sentinel units or your base.)\nWhen this unit is attacked: Ready him.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": true,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.13"
+  },
+  {
+   "Set": "SOR",
+   "Number": "237",
+   "Name": "Alliance X-Wing",
+   "Type": "Unit",
+   "Aspects": [
+    "Heroism"
+   ],
+   "Traits": [
+    "REBEL",
+    "VEHICLE",
+    "FIGHTER"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "3",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.07"
+  },
+  {
+   "Set": "TS26",
+   "Number": "12",
+   "Name": "Sundari Palace",
+   "Subtitle": "Mandalore",
+   "Type": "Base",
+   "Aspects": [
+    "Cunning"
+   ],
+   "HP": "27",
+   "FrontText": "Epic Action: For each friendly leader unit, you may resource a card from your hand and ready it. If you do, defeat that many friendly resources at the start of the regroup phase.",
+   "DoubleSided": false,
+   "Rarity": "Rare",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.59"
+  },
+  {
+   "Set": "TS26",
+   "Number": "24",
+   "Name": "Sundari Gauntlet",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Aggression"
+   ],
+   "Traits": [
+    "MANDALORIAN",
+    "VEHICLE",
+    "TRANSPORT"
+   ],
+   "Arenas": [
+    "Space"
+   ],
+   "Cost": "5",
+   "Power": "6",
+   "HP": "5",
+   "FrontText": "Sentinel (Enemy units in this arena must attack a Sentinel when they attack you.)\nOn Defense: Deal 1 damage to your base.",
+   "DoubleSided": false,
+   "Rarity": "Uncommon",
+   "Unique": false,
+   "Keywords": [
+    "Sentinel"
+   ],
+   "VariantType": "Normal",
+   "MarketPrice": "0.29"
+  },
+  {
+   "Set": "TWI",
+   "Number": "020",
+   "Name": "Sundari",
+   "Subtitle": "Mandalore",
+   "Type": "Base",
+   "Aspects": [
+    "Vigilance"
+   ],
+   "HP": "30",
+   "DoubleSided": false,
+   "Rarity": "Common",
+   "Unique": false,
+   "VariantType": "Normal",
+   "MarketPrice": "0.08"
+  }
+ ]
+}

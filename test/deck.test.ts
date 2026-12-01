@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeDeck, aspectPenalty, formatCard, normId, parseDeckJson, parseId, type Card } from "../src/deck.ts";
+import {
+  analyzeDeck, aspectPenalty, baseName, cardId, flagNotLegal, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  tokenNames, type Card,
+} from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
   Set: set, Number: num, Name: name, Type: type, Aspects: aspects, Cost: "2", ...extra,
@@ -11,6 +14,44 @@ test("id parsing", () => {
   assert.deepEqual(parseId("jtl-106"), { set: "JTL", num: 106 });
   assert.equal(normId("sor 5"), "SOR_005");
   assert.equal(parseId("nonsense"), null);
+});
+
+test("token ids parse, and the ids we print are the ids we accept", () => {
+  assert.deepEqual(parseId("HMW_T03"), { set: "HMW", num: 3, token: true });
+  assert.deepEqual(parseId("hmw-t3"), { set: "HMW", num: 3, token: true });
+  assert.deepEqual(parseId("IC27 T01"), { set: "IC27", num: 1, token: true });
+  assert.equal(normId("hmw t3"), "HMW_T03");
+  // A set code ending in T is not a token number.
+  assert.deepEqual(parseId("CST_001"), { set: "CST", num: 1 });
+  assert.equal(normId("SOR_005"), "SOR_005");
+  const beast: Card = { Set: "HMW", Number: "T03", Name: "Beast", Type: "Token Unit" };
+  assert.equal(normId(cardId(beast)), cardId(beast));
+  assert.equal(cardId(beast), "HMW_T03");
+});
+
+test("tokens print their stats without swu-db's placeholder cost, rarity and price", () => {
+  // HMW_T03 and LOF_T03 as swu-db returns them.
+  const beast: Card = {
+    Set: "HMW", Number: "T03", Name: "Beast", Type: "Token Unit", Aspects: [], Traits: ["CREATURE"],
+    Cost: "0", Power: "3", HP: "3", Rarity: "Common", Unique: false, VariantType: "Normal", MarketPrice: "0.00",
+  };
+  assert.equal(formatCard(beast), "HMW_T03 | Beast | Token Unit | 3/3 | CREATURE\n    (no rules text)");
+  const force: Card = {
+    Set: "LOF", Number: "T03", Name: "The Force", Type: "Force Token", Aspects: [], Traits: [""], Cost: "0",
+    FrontText: "(The Force is with you. When you use the Force, remove this token from play.)", Rarity: "Common", MarketPrice: "0.00",
+  };
+  assert.equal(formatCard(force, false), "LOF_T03 | The Force | Force Token");
+});
+
+test("token names come from the capitalised words before 'token'", () => {
+  const c = (FrontText: string): Card => ({ Set: "X", Number: "1", Name: "x", Type: "Unit", FrontText });
+  assert.deepEqual(tokenNames(c("On Attack: Create a Beast token and ready it.")), ["Beast"]);
+  assert.deepEqual(tokenNames(c("When Played: Create a TIE Fighter token. Give a Shield token to it.")), ["TIE Fighter", "Shield"]);
+  assert.deepEqual(tokenNames(c("Create 2 Battle Droid tokens.")), ["Battle Droid"]);
+  assert.deepEqual(tokenNames(c("Deal 2 damage to a unit.")), []);
+  assert.ok(namesToken("Force", "The Force"));
+  assert.ok(namesToken("Enemy Credit", "Credit"));
+  assert.ok(!namesToken("Beast", "Beast Lair"));
 });
 
 test("aspect penalty is a multiset match", () => {
@@ -53,9 +94,35 @@ test("legal 50-card deck passes; SWUDB json parses", () => {
     deck.push({ id, count: i === 16 ? 2 : 3 });
   }
   const input = parseDeckJson(JSON.stringify({ metadata: { name: "T" }, leader: { id: "SOR_010", count: 1 }, base: { id: "SOR_021", count: 1 }, deck }));
-  const report = analyzeDeck(input, cards);
+  const checked = { format: "premier" as const, notLegal: new Map(), viaReprint: new Map() };
+  const report = analyzeDeck(input, cards, checked);
   assert.match(report, /LEGAL by the checks/);
   assert.match(report, /Main deck: 50 cards/);
+  // Without a card pool lookup the verdict does not claim the deck is legal.
+  const unchecked = analyzeDeck(input, cards);
+  assert.match(unchecked, /\nNOT FULLY CHECKED: no problems found, but Premier rotation and suspensions were not checked\n/);
+  assert.doesNotMatch(unchecked, /LEGAL by the checks/);
+});
+
+test("pool flags: normal printings by id, variant printings by the card they print", () => {
+  // Shapes as in swu-db's set dumps and -format:premier / suspended:premier results.
+  const droid = card("SOR", "059", "2-1B Surgical Droid", "Unit", ["Vigilance"], { VariantType: "Normal" });
+  const chimaera = card("ASH", "052", "Chimaera", "Unit", ["Vigilance", "Villainy"], { Subtitle: "A Frightening Reality", VariantType: "Normal" });
+  const militia = card("SOR", "113", "Homestead Militia", "Unit", ["Command"], { VariantType: "Normal" });
+  const deck = [
+    droid,
+    { ...droid, Number: "312", VariantType: "Hyperspace" },
+    { ...chimaera, Number: "320", VariantType: "Hyperspace" },
+    militia,
+    { ...militia, Number: "366", VariantType: "Hyperspace" },
+    { ...chimaera, Set: "XXX", Number: "001", Subtitle: "Another Card" },
+  ];
+  const flags = flagNotLegal(deck, [droid, chimaera], [chimaera]);
+  assert.deepEqual([...flags], [
+    ["SOR_059", "not in pool"],
+    ["SOR_312", "not in pool"],
+    ["ASH_320", "suspended"],
+  ]);
 });
 
 // Shapes below are copied from live api.swu-db.com responses.
@@ -72,6 +139,79 @@ test("epic action text is not prefixed twice", () => {
   assert.doesNotMatch(out, /Epic Action: Epic Action/);
 });
 
+test("an epic action with its own cost label keeps it, printed once", () => {
+  // LAW_013 as swu-db returns it.
+  const chewie: Card = {
+    Set: "LAW", Number: "013", Name: "Chewbacca", Subtitle: "Hero of Kessel", Type: "Leader",
+    Aspects: ["Aggression", "Heroism"], Cost: "4", Power: "5", HP: "6",
+    FrontText: "Action [C=1, Exhaust, defeat a friendly resource]: Deal 2 damage to a unit and create a Credit token.",
+    EpicAction: "Epic Action [C=4]: Deploy this leader.",
+  };
+  const out = formatCard(chewie);
+  assert.match(out, /\n {4}Epic Action \[C=4\]: Deploy this leader\.$/);
+  assert.doesNotMatch(out, /Epic Action: Epic Action/);
+});
+
+test("a deploy ability that is not an epic action is not labelled as one", () => {
+  // JTL_014 Admiral Trench: swu-db puts his deploy action in EpicAction.
+  const trench: Card = {
+    Set: "JTL", Number: "014", Name: "Admiral Trench", Type: "Leader",
+    EpicAction: "Action [C=3, Exhaust]: If you control 6 or more resources, deploy this leader.",
+  };
+  const out = formatCard(trench);
+  assert.match(out, /\n {4}Action \[C=3, Exhaust\]: If you control 6 or more resources, deploy this leader\.$/);
+  assert.doesNotMatch(out, /Epic Action/);
+  // Unlabelled text still gets the label.
+  assert.match(formatCard({ ...trench, EpicAction: "Deploy this leader." }), /\n {4}Epic Action: Deploy this leader\.$/);
+});
+
+test("a card with no rules text says so when text is requested", () => {
+  // LOF_093 and LAW_143 as swu-db returns them: FrontText is "" and there are no keywords.
+  const gungi: Card = {
+    Set: "LOF", Number: "093", Name: "Gungi", Subtitle: "Finding Himself", Type: "Unit",
+    Aspects: ["Command", "Heroism"], Traits: ["FORCE", "JEDI", "WOOKIEE"], Arenas: ["Ground"],
+    Cost: "2", Power: "2", HP: "5", FrontText: "", Rarity: "Uncommon", Unique: true,
+  };
+  const wookiee: Card = {
+    Set: "LAW", Number: "143", Name: "Liberated Wookiee", Type: "Unit", Cost: "3", Power: "4", HP: "3", FrontText: "",
+  };
+  for (const c of [gungi, wookiee]) {
+    assert.match(formatCard(c, true), /\n {4}\(no rules text\)$/);
+    assert.doesNotMatch(formatCard(c, false), /\n/);
+  }
+  const withText = formatCard({ ...wookiee, FrontText: "Ambush" });
+  assert.doesNotMatch(withText, /no rules text/);
+});
+
+test("printings merge on name, subtitle, type and stats, not on rarity or wording", () => {
+  // Shapes as in the swu-db set dumps.
+  const militia = (set: string, num: string, rarity: string, text: string): Card => ({
+    Set: set, Number: num, Name: "Homestead Militia", Type: "Unit", Aspects: ["Command"], Arenas: ["Ground"],
+    Cost: "3", Power: "3", HP: "4", Rarity: rarity, FrontText: text, VariantType: "Normal",
+  });
+  const sor = militia("SOR", "113", "Common", "While you control 6 or more resources, this unit gains SENTINEL.");
+  const jtl = militia("JTL", "113", "Common", "While you control 6 or more resources, this unit gains Sentinel.");
+  const snapEvent: Card = { Set: "SOR", Number: "215", Name: "Snapshot Reflexes", Type: "Event", Aspects: ["Cunning"], Cost: "1" };
+  const snapUpgrade: Card = { ...snapEvent, Set: "SHD", Number: "223", Type: "Upgrade", Power: "1", HP: "1" };
+  // swu-db's data disagrees on this card's HP between printings; keep both visible.
+  const tech = (set: string, num: string, hp: string): Card => ({
+    Set: set, Number: num, Name: "Superlaser Technician", Type: "Unit", Aspects: ["Command", "Villainy"], Cost: "3", Power: "2", HP: hp,
+  });
+  const hyper: Card = { ...sor, Number: "366", VariantType: "Hyperspace" };
+  const groups = groupPrintings([sor, snapEvent, jtl, tech("SOR", "083", "1"), snapUpgrade, tech("SHD", "085", "3"), hyper]);
+  assert.deepEqual(
+    groups.map((g) => [cardId(g.card), g.others.map(printingLabel)]),
+    [
+      ["SOR_113", ["JTL_113", "SOR_366 (Hyperspace)"]],
+      ["SOR_215", []],
+      ["SOR_083", []],
+      ["SHD_223", []],
+      ["SHD_085", []],
+    ],
+  );
+  assert.match(formatCard(hyper, false), / \| Hyperspace printing$/);
+});
+
 test("deck_json rejects null and bad entries with readable errors", () => {
   assert.throws(() => parseDeckJson("null"), /must be a JSON object/);
   assert.throws(() => parseDeckJson("[]"), /must be a JSON object/);
@@ -82,4 +222,84 @@ test("deck_json rejects null and bad entries with readable errors", () => {
   assert.throws(() => parseDeckJson(deck([{ id: "SOR_130", count: 1.5 }])), /invalid card entry/);
   const ok = parseDeckJson(deck([{ id: "SOR_128", count: "3" }, { id: "SOR_129" }]));
   assert.deepEqual(ok.deck, [{ id: "SOR_128", count: 3 }, { id: "SOR_129", count: 1 }]);
+});
+
+test("names match in any case and form; reprints are one card; different cards are ambiguous", () => {
+  const leia = (set: string, num: string, extra: Partial<Card> = {}): Card =>
+    card(set, num, "Leia Organa", "Unit", ["Command", "Heroism"], { Subtitle: "These are My Friends", ...extra });
+  const found = [
+    leia("HMW", "115"),
+    leia("XYZ", "009"), // a reprint: same card
+    card("SOR", "009", "Leia Organa", "Leader", ["Command", "Heroism"], { Subtitle: "Alliance General" }),
+    card("SOR", "001", "Leia Organa", "Unit", ["Heroism"], { Subtitle: "Defiant Princess" }),
+  ];
+  const id = (r: ReturnType<typeof pickByName>) => ("card" in r ? cardId(r.card) : r.problem);
+  for (const raw of ["Leia Organa, These are My Friends", "leia organa | these are my friends", "LEIA ORGANA |These are  My Friends"])
+    assert.equal(id(pickByName(raw, "deck", found)), "HMW_115");
+  assert.equal(id(pickByName("Leia Organa", "leader", found)), "SOR_009");
+  assert.match(id(pickByName("Leia Organa", "deck", found)), /^"Leia Organa" matches 2 different cards; give one of these ids instead: HMW_115 Leia Organa, These are My Friends \(Unit, cost 2\); SOR_001 Leia Organa, Defiant Princess \(Unit, cost 2\)\.$/);
+  // A leader named in the main deck still resolves, so the report can say it cannot go there.
+  assert.equal(id(pickByName("Leia Organa, Alliance General", "deck", found)), "SOR_009");
+  assert.equal(normName("Don’t  Be | Afraid"), "don't be, afraid");
+  assert.equal(baseName("Sundari | Mandalore"), "Sundari");
+});
+
+test("names match whatever the spacing around their comma or pipe, a comma inside the name included", () => {
+  for (const raw of ["Han Solo,Worth the Risk", "Han Solo ,Worth the Risk", "Han Solo , Worth the Risk", "Han Solo,  Worth the Risk", "Han Solo|Worth the Risk", "Han Solo |Worth the Risk", " Han  Solo\t|\tWorth the Risk "])
+    assert.equal(normName(raw), "han solo, worth the risk", raw);
+  assert.equal(normName("Every Day,More Lies"), "every day, more lies");
+  assert.equal(normName("Nevarro City,Restored|Nevarro"), "nevarro city, restored, nevarro");
+  // The search term is the same as for the well-spaced spelling.
+  for (const raw of ["Han Solo,Worth the Risk", "Han Solo ,Worth the Risk", "Han Solo |Worth the Risk", " Han  Solo\t, Worth the Risk"]) assert.equal(baseName(raw), "Han Solo");
+  assert.equal(baseName("Every Day,More Lies"), "Every Day");
+
+  const han = card("SHD", "013", "Han Solo", "Leader", ["Aggression", "Heroism"], { Subtitle: "Worth the Risk" });
+  const found = [
+    card("JTL", "017", "Han Solo", "Leader", ["Aggression", "Heroism"], { Subtitle: "Never Tell Me the Odds" }),
+    han,
+    card("LAW", "204", "Every Day, More Lies", "Event", ["Cunning"]),
+    card("ASH", "020", "Nevarro City, Restored", "Base", ["Command"], { Subtitle: "Nevarro" }),
+    card("SHD", "022", "Nevarro City", "Base", ["Command"], { Subtitle: "Nevarro" }),
+  ];
+  const id = (r: ReturnType<typeof pickByName>) => ("card" in r ? cardId(r.card) : r.problem);
+  for (const raw of ["Han Solo,Worth the Risk", "han solo ,worth the risk", "Han Solo , Worth the Risk", "Han Solo |Worth the Risk"])
+    assert.equal(id(pickByName(raw, "leader", found)), "SHD_013", raw);
+  for (const raw of ["Every Day,More Lies", "every day , more lies", "Every Day, More Lies"]) assert.equal(id(pickByName(raw, "deck", found)), "LAW_204", raw);
+  for (const raw of ["Nevarro City,Restored", "Nevarro City ,Restored,Nevarro", "Nevarro City,Restored|Nevarro"]) assert.equal(id(pickByName(raw, "base", found)), "ASH_020", raw);
+  assert.equal(id(pickByName("Nevarro City,Nevarro", "base", found)), "SHD_022");
+  const sub = (raw: string) => {
+    const r = pickBySubtitle(raw, found);
+    return "cards" in r ? r.cards.map(cardId) : r.problem;
+  };
+  assert.deepEqual(sub("Han Solo,Worth the Risk"), ["SHD_013"]);
+  assert.deepEqual(sub("Every Day,More Lies"), ["LAW_204"]);
+  assert.deepEqual(sub("Nevarro City,Restored"), ["ASH_020"]);
+  assert.equal(sub("Han Solo,No Such Subtitle").split(".")[0], 'No Han Solo has the subtitle "No Such Subtitle"');
+});
+
+test("a card given by name switches to its legal reprint; one given by id keeps its printing", () => {
+  const old = card("SOR", "237", "Alliance X-Wing", "Unit", ["Heroism"]);
+  const reprint = card("LAW", "253", "Alliance X-Wing", "Unit", ["Heroism"]);
+  const byName = { id: "SOR_237", count: 3 };
+  const input = { leader: "SOR_010", base: "SOR_026", deck: [byName, { id: "SOR_100", count: 1 }] };
+  const cards = new Map([["SOR_237", old]]);
+  const legality = { format: "premier" as const, notLegal: new Map(), viaReprint: new Map([["SOR_237", reprint]]) };
+  useLegalReprints(input, new Set([byName]), cards, legality);
+  assert.deepEqual(input.deck.map((e) => e.id), ["LAW_253", "SOR_100"]);
+  assert.equal(cards.get("LAW_253"), reprint);
+  assert.equal(legality.viaReprint.size, 0);
+});
+
+test("prices are split between main deck and sideboard", () => {
+  const cards = new Map<string, Card>([
+    ["SOR_010", card("SOR", "010", "L", "Leader", ["Aggression"], { MarketPrice: "9.00" })],
+    ["SOR_021", card("SOR", "021", "B", "Base", ["Aggression"])],
+    ["SOR_100", card("SOR", "100", "A", "Unit", ["Aggression"], { MarketPrice: "1.50" })],
+    ["SOR_101", card("SOR", "101", "B", "Unit", ["Aggression"])],
+    ["SOR_102", card("SOR", "102", "C", "Unit", ["Aggression"], { MarketPrice: "0.25" })],
+  ]);
+  const report = (sideboard: { id: string; count: number }[]) =>
+    analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: [{ id: "SOR_100", count: 2 }, { id: "SOR_101", count: 1 }], sideboard }, cards);
+  assert.match(report([{ id: "SOR_102", count: 4 }]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\), sideboard \$1\.00 \(4 cards\), total \$4\.00\n/);
+  assert.match(report([]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\)\n/);
 });
