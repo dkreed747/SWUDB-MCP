@@ -8,6 +8,28 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `check_deck` reads splash and Force bases: a splash base (whose epic action plays a card
+  ignoring one Vigilance, Command, Aggression or Cunning aspect penalty) gets a line of its
+  own, and a Force base a line with the deck's FORCE units. A splash targets line lists the
+  off-aspect main-deck cards (different cards, copies, each penalty and what the epic action
+  leaves of it) with the chance of having drawn at least one by round 3 and by round 5. With
+  a splash base, the play-cost curve's label says it is the cost without the epic action.
+- The deck-building skill: a principle on splashing (two splash targets, about six copies,
+  chosen to complement each other across matchups), and a strategy review stage before the
+  deck is presented, which then comes with its game plan.
+
+### Changed
+
+- `get_deckbuilding_guide` and the `build_deck` prompt leave out SKILL.md's owner-only
+  "How to extend this guide" section, marked by an `<!-- owner-only: ... -->` line; the
+  resource still serves the file whole. The guide calls itself "this guide", which reads
+  the same as a skill file or a tool result.
+- The deck-building guide now serves two uses, set by the player's goal: a deck of the
+  player's own (fun first, built around their idea, as before) and competition preparation
+  (strength first, starting from the field and the archetype's winning lists, departing
+  from the stock list on purpose). Its anti-meta phrasing is scoped to the first; the
+  workflow, strategy review and weighing of options carry short notes for the second.
+
 - `compare_deck`: compares a deck (given as to `check_deck`) with the card choices of
   tournament decks of its own leader + base (all, top-8 or winning decks, by meta window):
   core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the

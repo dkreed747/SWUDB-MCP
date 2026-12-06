@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "../src/server.ts";
 import { SKILL_MD } from "../src/skill.generated.ts";
-import { buildDeckPrompt, GUIDE_TOOL, SKILL_URI, skillBody } from "../src/skill.ts";
+import { buildDeckPrompt, GUIDE_TOOL, OWNER_ONLY_MARKER, SKILL_URI, skillBody } from "../src/skill.ts";
 import { callTool, fakeUpstream, initializeResult, listTools, mcpRequest } from "./helpers.ts";
 
 const SOURCE = new URL("../skills/swu-deckbuilding/SKILL.md", import.meta.url);
@@ -29,7 +29,22 @@ test("SKILL.md has the skill frontmatter (name, description) and a body", () => 
   assert.doesNotMatch(body, /^name: /m);
 });
 
-test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body without frontmatter", async (t) => {
+test("SKILL.md marks its owner-only part, and the guide ends before it", () => {
+  const lines = SKILL_MD.split("\n").filter((l) => l.startsWith(OWNER_ONLY_MARKER));
+  assert.equal(
+    lines.length,
+    1,
+    `SKILL.md needs exactly one line starting "${OWNER_ONLY_MARKER}" before the owner-only "How to extend" section; the guide tool and prompt cut there`,
+  );
+  assert.match(SKILL_MD.slice(SKILL_MD.indexOf(lines[0])), /\n## How to extend this guide\n/);
+  const body = skillBody();
+  assert.doesNotMatch(body, /How to extend|owner-only|build:skill/);
+  assert.match(body, /\n## Strategy review\n/);
+  // Without the marker nothing is cut.
+  assert.equal(skillBody("# T\n\nText.\n\n## How to extend\n\nx\n"), "# T\n\nText.\n\n## How to extend\n\nx");
+});
+
+test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body without frontmatter or the owner-only part", async (t) => {
   const up = fakeUpstream(t, {}).upstream;
   for (const plan of ["free", "paid"] as const) {
     const tool = (await listTools(up, { plan })).find((x) => x.name === GUIDE_TOOL);
@@ -40,9 +55,9 @@ test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body with
   const res = await callTool(up, GUIDE_TOOL, {});
   assert.equal(res.isError, false);
   assert.equal(res.text, skillBody());
-  // Independently of skillBody: the source file after its closing frontmatter fence.
+  // Independently of skillBody: the source file between its closing frontmatter fence and the owner-only marker.
   const source = readFileSync(SOURCE, "utf8");
-  assert.equal(res.text, source.slice(source.indexOf("\n---\n", 4) + 5).trim());
+  assert.equal(res.text, source.slice(source.indexOf("\n---\n", 4) + 5, source.indexOf("\n<!-- owner-only:")).trim());
   assert.ok(res.text.startsWith("# "));
   assert.doesNotMatch(res.text, /^name: swu-deckbuilding/m);
   const bad = await callTool(up, GUIDE_TOOL, { topic: "curve" });

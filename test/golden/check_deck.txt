@@ -30,6 +30,7 @@ Arenas: Ground: 12
 Keywords: none | granted or conditional (in text only): Overwhelm: 4
 Top traits: IMPERIAL: 10, TROOPER: 9, OFFICIAL: 3, REBEL: 2
 Off-aspect: 2x Battlefield Marine (Command/Heroism) +4
+Splash targets (off-aspect main-deck cards): 1 different card, 2 copies: 2x Battlefield Marine +4. At least one in the first 10 cards drawn (opening 6 + 2 per regroup phase: by round 3's action phase): 96.2%; in the first 13 (by round 5's action phase): 100.0%. Each copy pays its penalty: the base has no epic action that ignores one.
 Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 10 of 13 cards; at least one in the opening 6: 100.0%, with one mulligan: 100.0%
 Top end (play cost 7 or more): none
