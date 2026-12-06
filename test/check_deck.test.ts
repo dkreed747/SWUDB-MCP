@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API } from "../src/swudb.ts";
-import { callTool, fakeUpstream, fixture, hang, json, type Reply } from "./helpers.ts";
+import { assertGolden, callTool, fakeUpstream, fixture, hang, json, type Reply } from "./helpers.ts";
 
 const none = json({ total_cards: 0, data: [] });
 const OUT = `${API}/cards/search?q=-format%3Apremier*`;
@@ -47,6 +47,25 @@ test("check_deck: a legal deck passes the card pool check in three requests", as
   assert.match(searches[0], /^\S+ \(name:"Arena Reek" or .*name:"Ben Kenobi" or .* or name:"Tarfful"\)$/);
 });
 
+// The whole report of a real 50-card legal deck, its analysis included (card data: swu-db's HMW set).
+test("check_deck: the analysis of a legal 50-card deck", async (t) => {
+  const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  assert.equal(res.isError, false);
+  assertGolden("check_deck_tarfful.txt", res.text);
+});
+
+test("check_deck include_text prints rules text under each deck and sideboard row", async (t) => {
+  const plain = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, include_text: true });
+  assert.equal(res.isError, false);
+  assert.match(res.text, /\n3x HMW_261 \| Ben Kenobi, Don't Be Afraid \| .* \| stats -2\n {4}When Played: You may exhaust a unit with 3 or less power\. \/ On Attack: /);
+  assert.match(res.text, /\n3x HMW_135 \| Arena Reek, .* \| stats 0\n {4}\(no rules text\)\n/);
+  assert.match(res.text, /\n## Sideboard\n2x HMW_149 \| Log Trap \| .*\n {4}Attack with a friendly unit\. /);
+  // Without rules text the report is the same rows, one line each.
+  const rows = (s: string) => s.split("\n").filter((l) => !l.startsWith("    "));
+  assert.deepEqual(rows(res.text), rows(plain.text));
+});
+
 test("check_deck names rotated and suspended cards with the reason, in leader, deck and sideboard", async (t) => {
   const fake = fakeUpstream(t, {
     [`${API}/cards/ash`]: fixture("swudb/cards-ash-deck.json"),
@@ -81,7 +100,7 @@ test("check_deck names rotated and suspended cards with the reason, in leader, d
   assert.match(res.text, /\n3x ASH_052 \| Chimaera, .* \| OFF-ASPECT \+2 \| SUSPENDED\n/);
   assert.match(res.text, /\n## Sideboard\n1x SOR_059 \| 2-1B Surgical Droid \| .* \| NOT IN PREMIER POOL\n/);
   // An old printing of a card reprinted in a legal set (Homestead Militia, also JTL_113) is legal.
-  assert.match(res.text, /\n3x SOR_113 \| Homestead Militia \| .* \| \$0\.04\n/);
+  assert.match(res.text, /\n3x SOR_113 \| Homestead Militia \| .* \| \$0\.04 \| stats -1\n/);
   assert.doesNotMatch(res.text, /SOR_113,|SOR_113\)/);
   // The reprint search asks only about the printings flagged as out of the pool.
   const reprintQ = fake.calls.map((u) => new URL(u).searchParams.get("q")).find((q) => q?.startsWith("format:"));
