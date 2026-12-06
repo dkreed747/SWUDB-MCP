@@ -52,18 +52,22 @@ principle holds, so you can tell when a deck's goal or leader changes the answer
 A unit is competitively playable on stats when **power + HP = resource cost × 2 + 2**.
 A higher total is above curve. A unit can sit below the line when its ability is powerful
 enough; the abilities that best justify it, and that see the most play, are those with an
-immediate impact on the board state.
+immediate impact on the board state. The score is just a heuristic for the stats being
+good: most winning strategies come from synergy and powerful interaction abilities, not
+raw stats alone.
 
 Why: a unit's stats are what it contributes in every game, whatever else happens. An
 ability that needs setup, or pays off later, may never pay off; an ability that changes
 the board as the unit lands has already earned its cost.
 
 check_deck prints this difference on each unit's row (`stats +1`, `stats 0`, `stats -3`)
-and a summary line (how many units are above, at and below, and the average). Read each
-below-line unit as a starting question, "what does its ability buy?", never as a verdict.
-A `stats -3` unit that removes an enemy unit when played may be the best card in the
-deck; a `stats -1` unit whose ability rarely matters is a candidate to cut. The number
-ignores abilities entirely, so it cannot answer the question for you.
+and one summary line with the average over all unit copies. The average describes the
+deck; it is not a target. A negative number is normal: in a tournament-winning list
+tested with the tool, most units sat below the line, and its strongest cards well below,
+their value being in their text. What to question is a clearly negative unit whose
+ability does not make up for it: ask "what does its ability buy?" A `stats -3` unit that
+removes an enemy unit when played may be the best card in the deck. The number ignores
+abilities entirely, so it cannot answer the question for you.
 
 ### Cost 4 and up: impact on the board
 
@@ -79,10 +83,14 @@ resources, so it should move the board in your favour, now or dependably later. 
 extra condition (a trait on the board, a unit surviving, a card in hand) is another way
 for the play to fail.
 
-check_deck lists each unit costing 4+ with its stats difference and tags for the kinds of
-ability its text shows (When Played, When Defeated, On Attack, Action, keywords, other
-text, or none). It is a neutral text scan, material for the judgement: for each, ask how
-it swings the board in your favour. Use `include_text: true` to read the abilities.
+check_deck lists each unit costing 4+ with its stats difference and tags from a neutral
+scan of its text: standard triggers (When Played, When Deployed, When Defeated, On
+Attack, Action), other trigger labels as printed (such as "When you play a unit
+(including this one)"), the unit's own keywords, keywords marked granted or conditional
+(only given to another unit, or gained on a condition), "constant ability", or "no
+abilities". The deck-wide keyword count also keeps granted-or-conditional keywords apart.
+This is material for the judgement: for each unit, ask how it swings the board in your
+favour. Use `include_text: true` to read the abilities.
 
 ### Curve
 
@@ -141,7 +149,8 @@ idea override them.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
    numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
    resources unspent), the top end, the stats summary and the 4+ cost units. Use
-   `include_text: true` when roles need judging. Revise and check again.
+   `include_text: true` when roles need judging. Sideboard cards brought in pay aspect
+   penalties too (the sideboard off-aspect line). Revise and check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
    show what the field's lists do differently: core cards the draft lacks, copy counts,
    cards nobody plays. Treat differences as information, not corrections: a missing core
