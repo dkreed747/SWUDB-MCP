@@ -599,7 +599,7 @@ export function formatArchetype(v: ArchetypeView): string {
     out.push(`Card choices: no ${k.label} decks for this archetype in the window (breakdown ${others}).`);
   } else {
     out.push(
-      `Card choices of ${v.breakdown === "all" ? `all ${plural(bdDecks, "deck")}` : `the ${plural(bdDecks, `${k.label} deck`)}`} (breakdown "${v.breakdown}"; also ${others}). Each card: % of decks playing it, then % of decks running 3, 2 or 1 copies.`,
+      `Card choices of ${v.breakdown === "all" ? `all ${plural(bdDecks, "deck")}` : `the ${plural(bdDecks, `${k.label} deck`)}`} (breakdown "${v.breakdown}"; also ${others}). Each card: % of these decks playing it, then % of all these decks running 3, 2 or 1 copies.`,
     );
     out.push(...sectionLines("Main deck", sectionCards(d[k.main], v.maxFlex), bdDecks, idMap));
     out.push(...sectionLines("Sideboard", sectionCards(d[k.side], v.maxFlex), bdDecks, idMap));
@@ -1646,7 +1646,7 @@ export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToo
   server.registerTool(
     "get_meta",
     {
-      description: `What is played and winning in competitive Star Wars: Unlimited: the top archetypes (leader + base) of a meta window, each with decks and % of all decks, match win rate (W-L-D; draws count as not won, mirrors left out), top-8 count and % of the archetype's decks, tournament wins, and SWU Meta Stats' KyberScore tier (lower is better; over the whole window, before filters) and trend. Start here for tournament play, to see the field or how a leader does.
+      description: `What is played and winning in competitive Star Wars: Unlimited: the top archetypes (leader + base) of a meta window, each with decks and % of all decks, match win rate (W-L-D; draws count as not won, mirrors left out), top-8 count and % of the archetype's decks, tournament wins, and SWU Meta Stats' KyberScore tier (lower is better; over the whole window, before filters) and trend (rising or falling when its recent win rate is 3+ points off its window win rate, else stable). Start here for tournament play.
 Bases: plain bases are grouped by aspect and HP ("Vigilance 30 HP", "Command 27 HP - Splash", "Cunning 28 HP - Force"), and the meta tools take these labels as base; bases with their own text are named ("Data Vault"). Give get_archetype a row's leader id and base exactly as shown.
 Rankings by a rate hide archetypes under min_decks decks, so one lucky deck does not top the list, and say how many they hid. A new window can be days old: the output says when the sample is thin and which window to ask for instead.`,
       inputSchema: toolInput({

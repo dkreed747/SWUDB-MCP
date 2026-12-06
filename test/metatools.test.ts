@@ -699,7 +699,10 @@ test("the meta tools are registered by createServer", async (t) => {
     (await serverInstructions(fakeUpstream(t, {}).upstream)) ?? "",
     /\(data from SWU Meta Stats, swumetastats\.com, sourced from Melee\.gg results\)/,
   );
-  for (const x of await listTools(fakeUpstream(t, {}).upstream)) assert.doesNotMatch(x.description, /swumetastats\.com/, x.name);
+  const tools = await listTools(fakeUpstream(t, {}).upstream);
+  for (const x of tools) assert.doesNotMatch(x.description, /swumetastats\.com/, x.name);
+  // Every trend value get_meta prints is explained.
+  assert.match(tools.find((x) => x.name === "get_meta").description, /trend \(rising or falling when .*, else stable\)/);
   const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
   assert.match(res.text, /^Error: Unknown format "standard"/);
 });

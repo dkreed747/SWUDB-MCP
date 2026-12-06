@@ -3,7 +3,7 @@ Window: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11
 Base: Kachirho (HMW_021), counted by SWU Meta Stats in the group "Vigilance 30 HP"; the comparison covers the whole group.
 Compared with the card choices of all 18 decks of this archetype (breakdown "all"; also "top8" 1 deck, "winners" 0 decks). Legality is not checked here: check_deck does that.
 
-Main deck: plays 3 of 3 core cards (1 below the usual count) and 14 of 17 popular cards; of its 21 different cards, 2 are flex and 2 are in no deck's main deck.
+Main deck: plays 3 of 3 core cards (1 below the usual count) and 14 of 17 popular cards; of its 21 different cards, 2 are flex and 2 are yours alone, in no sampled deck's main deck: Eager Escort Fighter; Chewbacca | Resourceful Wookiee.
 Main deck, missing core and popular cards, and core cards below their usual count:
   Latts Razzi | Deadly Whipmaster (LAW_039) | yours 1x (1x in your sideboard) | 94% of decks | 3x 72%, 2x 22%
   Obi-Wan Kenobi | Protective Padawan (LOF_096) | yours none | 78% of decks | 3x 44%, 2x 33%
@@ -19,7 +19,7 @@ Main deck, your cards no deck in the sample main-decks:
   Eager Escort Fighter (JTL_112) | yours 2x | sideboard: 28% of decks | 3x 6%, 2x 22%
   Chewbacca | Resourceful Wookiee (HMW_117) | yours 1x
 
-Sideboard: plays 0 of 0 core cards and 1 of 1 popular cards; of its 3 different cards, 1 is flex and 1 is in no deck's sideboard.
+Sideboard: plays 0 of 0 core cards and 1 of 1 popular cards; of its 3 different cards, 1 is flex and 1 is yours alone, in no sampled deck's sideboard: Latts Razzi | Deadly Whipmaster.
 Sideboard, your flex cards (in 50% of decks or less):
   Trask Walker (ASH_133) | yours 1x | 39% of decks | 2x 28%, 1x 11%
 Sideboard, your cards no deck in the sample sideboards:

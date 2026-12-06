@@ -208,6 +208,9 @@ function rowLine(r: Row, decks: number, side: boolean, idMap: Map<string, CardId
   return `  ${fieldName(r, idMap)} | yours ${copiesText(r.yours)}${elsewhere} | ${cardUseText(r.field.use, decks)}`;
 }
 
+/** Cards only the given deck plays, named in a section's summary line before "and N more". */
+const UNLISTED_NAMED = 5;
+
 function sectionText(s: SectionComparison, decks: number, idMap: Map<string, CardIdResult>): string[] {
   const where = s.side ? "Sideboard" : "Main deck";
   const core = s.missing.filter((r) => r.field.tier === "core");
@@ -215,8 +218,15 @@ function sectionText(s: SectionComparison, decks: number, idMap: Map<string, Car
   const absent = core.filter((r) => !r.yours).length;
   if (absent) gaps.push(`${absent} missing`);
   if (core.length > absent) gaps.push(`${core.length - absent} below the usual count`);
+  const section = s.side ? "sideboard" : "main deck";
+  // Named, up to UNLISTED_NAMED, so the count is never all the reader gets.
+  const named = s.unlisted.slice(0, UNLISTED_NAMED).map((u) => u.card.name);
+  const more = s.unlisted.length - named.length;
+  const yoursAlone = s.unlisted.length
+    ? `${s.unlisted.length} ${s.unlisted.length === 1 ? "is" : "are"} yours alone, in no sampled deck's ${section}: ${named.join("; ")}${more ? `; and ${more} more` : ""}`
+    : `every one is in some sampled deck's ${section}`;
   const out = [
-    `${where}: plays ${s.core.played} of ${s.core.total} core cards${gaps.length ? ` (${gaps.join(", ")})` : ""} and ${s.popular.played} of ${s.popular.total} popular cards; of its ${plural(s.cards, "different card")}, ${s.flex.length} ${s.flex.length === 1 ? "is" : "are"} flex and ${s.unlisted.length} ${s.unlisted.length === 1 ? "is" : "are"} in no deck's ${s.side ? "sideboard" : "main deck"}.`,
+    `${where}: plays ${s.core.played} of ${s.core.total} core cards${gaps.length ? ` (${gaps.join(", ")})` : ""} and ${s.popular.played} of ${s.popular.total} popular cards; of its ${plural(s.cards, "different card")}, ${s.flex.length} ${s.flex.length === 1 ? "is" : "are"} flex and ${yoursAlone}.`,
   ];
   const block = (title: string, lines: string[]) => {
     if (lines.length) out.push(`${where}, ${title}:`, ...lines);
@@ -350,7 +360,7 @@ export function registerCompareTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "compare_deck",
     {
-      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50% and under 90%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart. Each line: your copies (and any in your other section), the % of decks playing the card there, then the % running 3, 2 or 1 copies; the usual count is the most common one (ties are all usual). Cards match by name and subtitle, so reprints and variant printings count as one card. A plain base counts as its aspect and HP group, as in get_meta. A tournament list from the window is itself one of the compared decks, which weighs most in a small sample.
+      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50% and under 90%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart. Each line: your copies (and any in your other section), the % of decks playing the card there, then the % of all compared decks running 3, 2 or 1 copies; the usual count is the most common one (ties are all usual). Reprints and variants count as one card. A plain base counts as its aspect and HP group, as in get_meta. A tournament list from the window is itself one of the compared decks, which weighs most in a small sample.
 Give the deck as check_deck takes it. It compares only and does not check legality: use check_deck for that. For how to read these numbers and build with them: get_deckbuilding_guide.`,
       inputSchema: toolInput({
         ...deckFieldsShort,

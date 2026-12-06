@@ -269,6 +269,8 @@ test("compare_deck against all decks of its archetype (golden)", async (t) => {
   assert.match(res.text, /\n {2}Hyperspace Disaster \(SEC_078\) \| yours none \(2x in your sideboard\) \| 56% of decks/);
   assert.match(res.text, /\n {2}Eager Escort Fighter \(JTL_112\) \| yours 2x \| sideboard: 28% of decks \| 3x 6%, 2x 22%\n/);
   assert.match(res.text, /\n {2}Chewbacca \| Resourceful Wookiee \(HMW_117\) \| yours 1x\n/);
+  // The summary names the cards only this deck plays, not just their count.
+  assert.match(res.text, /2 are flex and 2 are yours alone, in no sampled deck's main deck: Eager Escort Fighter; Chewbacca \| Resourceful Wookiee\.\n/);
   // Exactly 50% is SWU Meta Stats' flex: the heading says so.
   assert.match(res.text, /\nMain deck, your flex cards \(in 50% of decks or less\):\n {2}Rey \| Skywalker \(LAW_149\) \| yours 2x \| 50% of decks/);
   // The fixed key lives in the description, with the caveat that the deck may itself be in the sample.
