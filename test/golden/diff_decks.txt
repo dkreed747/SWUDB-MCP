@@ -2,6 +2,7 @@ Deck diff: A "Tarfful" (50 main + 10 sideboard) / B untitled (50 main + 7 sidebo
 Leader: both Tarfful, Fighting From the Shadowlands (HMW_010).
 Base: both Origin Tree, Kashyyyk (HMW_024).
 A and B share 46 of 50 main-deck cards and 7 of A's 10 and B's 7 sideboard cards.
+Price (estimate, swu-db market, USD; whole deck with leader and base): A $27.74, B $27.12 (B -$0.62).
 
 Main deck, only in A:
   3x Assault Frigate (HMW_140)

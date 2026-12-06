@@ -234,13 +234,19 @@ test("check_deck accepts names with any spacing around the comma or pipe, a comm
   }
 });
 
-test("check_deck reports main deck and sideboard prices separately, with a total", async (t) => {
+test("check_deck prices the whole deck with leader and base, and names the cards that carry the cost", async (t) => {
   const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
-  assert.match(
-    res.text,
-    /\nEst\. market price, excl\. leader\/base: main deck \$25\.55 \(50 cards\), sideboard \$2\.06 \(10 cards\), total \$27\.61\n/,
-  );
-  assert.doesNotMatch(res.text, /60 priced cards/);
+  const line =
+    "Price (estimate, swu-db market, USD): $27.74 for the whole deck with leader and base (main $25.55, sideboard $2.06, leader + base $0.13). Priciest: 3x Hijacked AT-ST $6.81 (25%); 3x C-3P0, Captivating Storyteller $6.12 (22%).";
+  assert.ok(res.text.split("\n").includes(line), res.text);
+  // The summary keeps the same line.
+  const summary = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, detail: "summary" });
+  assert.ok(summary.text.split("\n").includes(line));
+  // prices: true puts each row's market price back, before its stats; rows have none otherwise.
+  assert.doesNotMatch(res.text, /\n3x HMW_121 .*\$/);
+  const priced = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, prices: true });
+  assert.match(priced.text, /\n3x HMW_121 \| Hijacked AT-ST \| .*, WALKER \| \$2\.27 \| stats \+2\n/);
+  assert.match(priced.text, /\n## Sideboard\n2x HMW_149 \| Log Trap \| .* \| TRICK \| \$0\.25\n/);
 });
 
 test("check_deck: ambiguous and unknown names list what to use instead; id-shaped names and bare base names resolve", async (t) => {
@@ -375,7 +381,7 @@ test("check_deck detail: summary keeps the verdict and the numbers, without rows
   assert.match(res.text, /^# Tarfful \(Premier check, summary\)\nLEGAL \(.*\)\n\nLeader: HMW_010 Tarfful, Fighting From the Shadowlands \| Base: HMW_024 Origin Tree, Kashyyyk\n/);
   assert.doesNotMatch(res.text, /## Main deck|## Sideboard|Units costing 4\+|Keywords:|Top traits:|\n {4}[A-Z(]/);
   // Every numeric line of the full report is in the summary, unchanged.
-  for (const prefix of ["Aspects provided:", "Main deck:", "Play-cost curve", "  cost ", "Types:", "Splash targets", "Sideboard off-aspect:", "Turn-1 units", "Top end", "Copies:", "Run at 1x", "Unit stats", "Est. market price"]) {
+  for (const prefix of ["Aspects provided:", "Main deck:", "Play-cost curve", "  cost ", "Types:", "Splash targets", "Sideboard off-aspect:", "Turn-1 units", "Top end", "Copies:", "Run at 1x", "Unit stats", "Price ("]) {
     const line = full.text.split("\n").find((l) => l.startsWith(prefix));
     assert.ok(line, prefix);
     assert.ok(res.text.split("\n").includes(line), prefix);

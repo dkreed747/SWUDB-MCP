@@ -4,7 +4,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { type DeckCard, deckCards } from "./compare.ts";
-import { type Card, cardId, FORMATS, fullName, nameKey, normId } from "./deck.ts";
+import { type Card, cardId, type DeckPrice, deckPrice, FORMATS, fullName, nameKey, normId } from "./deck.ts";
 import { metaName } from "./metacards.ts";
 import { deckFieldsShort, deckInput, toolInput } from "./schema.ts";
 import { type ResolvedDeck, resolveDeck, type Upstream } from "./swudb.ts";
@@ -100,6 +100,22 @@ export interface DiffSide {
   base: { raw: string; card?: Card };
   /** Entries that did not resolve, as given. */
   unknown: string[];
+  /** The deck's market price (deckPrice), when looked up. */
+  price?: DeckPrice;
+}
+
+/**
+ * "Price (...): A $X, B $Y (B +$Z)": what the change costs. "" without prices, when a leader or
+ * base did not resolve (the totals would not compare), or when the totals are the same.
+ */
+export function priceDiffLine(a?: DeckPrice, b?: DeckPrice): string {
+  if (!a || !b || a.copies === a.unpriced || b.copies === b.unpriced || a.leaderBaseFound < 2 || b.leaderBaseFound < 2) return "";
+  const $ = (x: number) => `$${x.toFixed(2)}`;
+  const d = b.total - a.total;
+  if (Math.abs(d) < 0.005) return "";
+  const gaps = [a.unpriced ? `A ${a.unpriced}` : "", b.unpriced ? `B ${b.unpriced}` : ""].filter(Boolean);
+  const note = gaps.length ? `; cards with no price: ${gaps.join(", ")}` : "";
+  return `Price (estimate, swu-db market, USD; whole deck with leader and base): A ${$(a.total)}, B ${$(b.total)} (B ${d < 0 ? "-" : "+"}${$(Math.abs(d))})${note}.`;
 }
 
 const cardText = (x: { raw: string; card?: Card }) => (x.card ? `${fullName(x.card)} (${cardId(x.card)})` : `"${x.raw}" (not found)`);
@@ -135,6 +151,8 @@ export function formatDiff(a: DiffSide, b: DiffSide, d: DeckDiff): string {
   const of = (shared: number, na: number, nb: number, what: string) =>
     `${shared} of ${na === nb ? na : `A's ${na} and B's ${nb}`} ${what}`;
   out.push(`A and B share ${of(d.shared.main, t.a.main, t.b.main, "main-deck cards")} and ${of(d.shared.side, t.a.side, t.b.side, "sideboard cards")}.`);
+  const price = priceDiffLine(a.price, b.price);
+  if (price) out.push(price);
   const changes = [...sectionLines(d.main, "main"), ...sectionLines(d.side, "side")];
   if (d.moved.length)
     changes.push(
@@ -154,7 +172,7 @@ type DeckArgs = Parameters<typeof deckInput>[0];
 
 function side(r: ResolvedDeck, unknown: string[]): DiffSide {
   const pick = (raw: string) => ({ raw, card: r.cards.get(normId(raw)) });
-  return { name: r.input.name, leader: pick(r.input.leader), base: pick(r.input.base), unknown };
+  return { name: r.input.name, leader: pick(r.input.leader), base: pick(r.input.base), unknown, price: deckPrice(r.input, r.cards) };
 }
 
 /** The upstream with each URL requested once per call, so B's lookups reuse A's responses. */
@@ -200,7 +218,7 @@ export function registerDiffTool(server: McpServer, up: Upstream): void {
   server.registerTool(
     "diff_decks",
     {
-      description: `What changed between two decks (a and b): leader and base, how many cards they share, then the cards only in A, only in B and in both at different counts, main deck and sideboard apart; a card whose total is unchanged and only moved between main deck and sideboard is listed once, under Moved. Cards match by name and subtitle, so reprints and variant printings are one card. Use it to compare two tournament lists, or your deck (a SWUDB export) with a list.
+      description: `What changed between two decks (a and b): leader and base, how many cards they share, their price, then the cards only in A, only in B and in both at different counts, main deck and sideboard apart; a card whose total is unchanged and only moved between main deck and sideboard is listed once, under Moved. Cards match by name and subtitle, so reprints and variant printings are one card. Use it to compare two tournament lists, or your deck (a SWUDB export) with a list.
 It diffs only: check_deck validates a deck, compare_deck holds one against its archetype's tournament decks.`,
       inputSchema: toolInput({
         a: deckSide(

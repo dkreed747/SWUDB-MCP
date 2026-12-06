@@ -7,6 +7,11 @@ which does better against the expected field), and what each costs. A third copy
 better card is usually stronger than a first copy of the next one. Then recommend one,
 and let the player decide when the answer turns on taste.
 
+**A budget.** Cost is reported, not optimised, unless the player asks for a budget. Then
+start from the cards check_deck's price line names as the priciest, look for cheaper
+options with search_cards `order: "price"` (there is no price filter) and check_deck
+`prices: true`, and give what each swap saves (diff_decks).
+
 **A brew with no tournament data.** When compare_deck, get_archetype or get_matchups find
 nothing for the leader + base, lean on the principles and say the meta check is thin. You
 can still check the field (get_meta) and reason about how the deck handles the most played

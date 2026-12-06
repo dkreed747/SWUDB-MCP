@@ -34,7 +34,7 @@ Top end (play cost 7 or more): none
 Copies: 4 different cards: 1 at 4x (4 cards), 2 at 3x (6), 1 at 2x (2). A given 3x / 2x / 1x card drawn by round 3 (10 cards): 99.7% / 96.2% / 76.9%; by round 5 (13): 100.0% / 100.0% / 100.0%
 Run at 1x or 2x, by play cost, cheapest first: 2x Battlefield Marine (6)
 Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average -0.6 over 12 unit copies
-Est. market price, excl. leader/base: main deck $0.93 (12 of 13 cards priced), sideboard $0.07 (1 card), total $1.00
+Price (estimate, swu-db market, USD): $5.80 for the whole deck with leader and base (main $0.93, sideboard $0.07, leader + base $4.80). Priciest: 1x Darth Vader, Dark Lord of the Sith $4.69 (81%).
 
 ## Main deck
 3x SOR_128 | Death Star Stormtrooper | Unit | Aggression/Villainy | cost 1 | 3/1 | Ground | IMPERIAL, TROOPER | stats 0

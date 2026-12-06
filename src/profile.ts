@@ -99,6 +99,7 @@ type Fmt = (x: number) => string;
 const plain: Fmt = (x) => String(Number(x.toFixed(1)));
 const signedFmt: Fmt = (x) => (x > 0 ? `+${plain(x)}` : plain(x));
 const pctFmt: Fmt = (x) => `${(x * 100).toFixed(1)}%`;
+const dollars: Fmt = (x) => `$${Math.round(x)}`;
 const span = (a: number, b: number, f: Fmt) => (a === b ? f(a) : `${f(a)} to ${f(b)}`);
 
 /** "yours 8; median 12, middle half 10 to 14, range 8 to 17". No verdict. */
@@ -146,6 +147,8 @@ export function profileLines(shapes: DeckShape[], yours?: DeckShape): string[] {
   const line = (label: string, pick: (s: DeckShape) => number, f: Fmt = plain) =>
     `${label}: ${distText(shapes.map(pick), f, yours && pick(yours))}`;
   const statShapes = shapes.filter((s) => s.stats !== undefined);
+  // Lists with a card swu-db has no price for are left out of the price line rather than undercounted.
+  const priced = shapes.filter((s) => s.price !== undefined);
   const count = (pick: (s: DeckShape) => boolean) => {
     const own = yours ? `yours ${pick(yours) ? "yes" : "no"}; ` : "";
     return `${own}${shapes.filter(pick).length} of ${shapes.length} lists`;
@@ -179,6 +182,9 @@ export function profileLines(shapes: DeckShape[], yours?: DeckShape): string[] {
     line("  different cards", (s) => s.offCards),
     `Lists with no off-aspect main-deck card: ${count((s) => s.offCopies === 0)}`,
     `Splash base (epic action ignores one aspect penalty): ${count((s) => s.splashBase)}; Force base: ${count((s) => s.forceBase)}`,
+    ...(priced.length
+      ? [`Price (estimate, swu-db market, USD; whole deck with leader and base): ${distText(priced.map((s) => s.price as number), dollars, yours?.price)}${priced.length < shapes.length ? ` (${priced.length} of ${shapes.length} lists fully priced)` : ""}`]
+      : []),
   ];
 }
 
@@ -350,7 +356,7 @@ export function registerProfileTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "get_deck_profile",
     {
-      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of check_deck's numbers (deck size, unit, event and upgrade counts, turn-1 units, play-cost curve by role, top end, units costing ${IMPACT_COST}+, unit stats, copies, splash targets, splash and Force bases), computed per list as check_deck computes them (play cost against each list's own leader and base, without a splash base's epic action), so they compare directly. It shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
+      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of check_deck's numbers (deck size, unit, event and upgrade counts, turn-1 units, play-cost curve by role, top end, units costing ${IMPACT_COST}+, unit stats, copies, splash targets, splash and Force bases, price), computed per list as check_deck computes them (play cost against each list's own leader and base, without a splash base's epic action), so they compare directly. It shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
 Profiles the newest ${cap.lists} matching lists per call (lists: fewer; a field-wide sample stops earlier at ${cap.names} different cards) and says how many it rests on; lists with a card it cannot look up are left out and counted. For how to read the numbers: get_deckbuilding_guide.`,
       inputSchema: toolInput({
         leader: z.string().optional().describe(LEADER_SHORT),

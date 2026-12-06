@@ -185,7 +185,7 @@ Fetch only when needed (get_deckbuilding_guide `topic`, or the file):
 - [`competition-prep`](references/competition-prep.md): meta tools, workflow changes,
   matchup plan and sideboard guide for an event.
 - [`weighing-options`](references/weighing-options.md): choosing between two cards or
-  builds; a brew with no tournament data.
+  builds; a budget; a brew with no tournament data.
 
 <!-- owner-only: everything below this line is for the owner editing this file. The get_deckbuilding_guide tool and the build_deck prompt leave it out. -->
 
