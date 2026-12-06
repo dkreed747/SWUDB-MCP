@@ -171,7 +171,7 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   server.registerTool(
     "search_cards",
     {
-      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality, one row per card; reprints share a row (all_printings splits them), tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
+      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality, one row per card; reprints share a row (all_printings splits them), tokens are cards too (name:beast). Text omits keyword reminders (get_mechanics) and a leader's usual Epic Action (deploys at its cost). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks run, get_card_usage or get_archetype.
 ${SYNTAX}`,
       inputSchema: toolInput({
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
@@ -185,30 +185,28 @@ ${SYNTAX}`,
         include_text: z
           .boolean()
           .optional()
-          .describe('Include rules text (default true). "(no rules text)" then means the card has no abilities.'),
+          .describe('Rules text (default true; false: a compact scan). "(no rules text)" then means the card has no abilities.'),
         all_printings: z
           .boolean()
           .optional()
           .describe(
-            "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and the match count, limit and offset count those rows.",
+            "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of one card share a row (naming variants); count, limit and offset count rows.",
           ),
+        prices: z.boolean().optional().describe("Price on each row (default false)."),
       }, { q: 'the search goes in "query"' }),
     },
-    async ({ query, order, dir, limit, offset, include_text, all_printings }) => {
+    async ({ query, order, dir, limit, offset, include_text, all_printings, prices }) => {
       try {
         const all = await searchCards(query, order, dir, up);
         if (!all.length) return text(`No cards matched: ${query}${await emptyHints(query, up)}`);
         // Merged over the whole result set, so paging by rows never splits or repeats a card.
         const rows: Printings[] = all_printings ? all.map((card) => ({ card, others: [] })) : groupPrintings(all);
-        const merged =
-          rows.length < all.length
-            ? ` (${all.length} printings; reprints of one card share a row, all_printings lists each)`
-            : "";
         const start = offset ?? 0;
         const page = rows.slice(start, start + (limit ?? 20));
-        if (!page.length) return text(`${rows.length} match(es) for "${query}"${merged}; offset ${start} is past the end.`);
-        const head = `${rows.length} match(es) for "${query}"${merged}, showing ${start + 1}-${start + page.length}`;
-        return text([head, ...page.map((r) => formatPrintings(r, include_text ?? true))].join("\n"));
+        const count = `${rows.length} ${all_printings ? "printing" : "card"}${rows.length === 1 ? "" : "s"}`;
+        if (!page.length) return text(`${count}; offset ${start} is past the end.`);
+        const head = page.length < rows.length ? `${count}, showing ${start + 1}-${start + page.length}` : count;
+        return text([head, ...page.map((r) => formatPrintings(r, include_text ?? true, prices))].join("\n"));
       } catch (e) {
         return fail(e);
       }

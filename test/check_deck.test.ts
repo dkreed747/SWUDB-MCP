@@ -60,6 +60,9 @@ test("check_deck include_text prints rules text under each deck and sideboard ro
   assert.match(res.text, /\n3x HMW_261 \| Ben Kenobi, Don't Be Afraid \| .* \| stats -2\n {4}When Played: You may exhaust a unit with 3 or less power\. \/ On Attack: /);
   assert.match(res.text, /\n3x HMW_135 \| Arena Reek, .* \| stats 0\n {4}\(no rules text\)\n/);
   assert.match(res.text, /\n## Sideboard\n2x HMW_149 \| Log Trap \| .*\n {4}Attack with a friendly unit\. /);
+  // Keyword reminder text is left out (get_mechanics has it); other parentheses stay.
+  assert.match(res.text, /\n3x HMW_120 \| Auzituck Avenger \| .*\n {4}Raid 2 \/ Restore 2\n/);
+  assert.match(res.text, /\n3x HMW_129 \| Child of Dathomir \| .*\n {4}While you control 3 or more units \(including this one\)/);
   // Without rules text the report is the same rows, one line each.
   const rows = (s: string) => s.split("\n").filter((l) => !l.startsWith("    "));
   assert.deepEqual(rows(res.text), rows(plain.text));

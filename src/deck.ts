@@ -159,8 +159,63 @@ export function printingLabel(c: Card): string {
   return c.VariantType && c.VariantType !== "Normal" ? `${cardId(c)} (${c.VariantType})` : cardId(c);
 }
 
-/** `lean` leaves out rarity and price: a deck's card rows, where get_card has both. */
-export function formatCard(c: Card, withText = true, lean = false): string {
+/**
+ * Keyword reminder text, as swu-db prints it inside parentheses: the definitions of the keywords
+ * swu-db lists (Sentinel, Raid 2, Coordinate - ...), which get_mechanics explains, and the
+ * search reminder "put the other cards on the bottom". Matched on the whole parenthetical, so
+ * rules text that happens to be in parentheses ("(including this one)", "(lose your Force
+ * token)", indirect damage, capture) stays.
+ */
+const REMINDER = (() => {
+  const it = "(?:this unit|that unit|it|he|she|they|either of those units)";
+  const defs = [
+    "(?:enemy )?units in (?:this|its) arena (?:must attack a sentinel when they attack you|can't attack your non-sentinel units or your base)\\.",
+    "(?:(?:when|while) attacking an enemy unit, )?deal excess damage to the opponent's base\\.",
+    `(?:when ${it} attacks?, )?ignore sentinel and defeat the defender's shields\\.`,
+    "this unit can't be attacked if (?:it|he|she) was (?:played|deployed) this phase\\.",
+    "(?:when|after) you (?:play|deploy) (?:this unit|this leader|that unit|the unit|it), (?:it|he|she) may (?:immediately )?(?:ready and )?attack an enemy unit\\.",
+    "when you deploy a leader, you may play this card from your resources, paying its cost\\. replace it with the top card of your deck\\.",
+    `when ${it} attacks?, heal \\d+ damage from (?:your|its controller's) base\\.`,
+    `${it} gets? \\+\\d+/\\+0 while attacking\\.`,
+    "when you (?:play this unit|deploy this leader), you may attack with another unit\\. it gains this unit's other abilities for this attack\\.",
+    "you may play this as an upgrade on a friendly vehicle without a pilot\\.",
+    "when you (?:play|deploy|create) (?:this|that) (?:unit|leader|card|token), give (?:a shield token to (?:it|him|her)|(?:it|him|her) a shield token)\\.",
+    `${it} gets? \\+1/\\+0 for each damage on (?:it|him|her)\\.`,
+    "if this card is a resource, you may play (?:it|him|her) for (?:its|his|her) smuggle cost\\. replace (?:it|him|her) with the top card of your deck\\.",
+    "attach this to your base, not (?:to )?a unit\\.",
+    "while playing this card, defeat up to \\d+ units? you control\\. this card costs 2 less for each unit defeated this way\\.",
+    "when this unit is defeated or captured, (?:your|its) opponent collects (?:its|his|her) bounty\\.",
+    "put the (?:other|rest of the) cards on the bottom of your deck in a random order\\.?",
+  ];
+  const coordinate = "gain this (?:ability|keyword) while you control 3 or more units(?:, including this one)?\\.";
+  return new RegExp(`^(?:${coordinate})?\\s*(?:${defs.join("|")})?$`, "i");
+})();
+
+/** Rules text without keyword reminder text (REMINDER). */
+export function stripReminders(t: string): string {
+  return t.replace(/\s*\(([^()]*)\)/g, (m, inner: string) => {
+    const s = inner.replace(/’/g, "'").trim();
+    return s && REMINDER.test(s) ? "" : m;
+  });
+}
+
+/**
+ * The usual leader deploy ("If you control N or more resources, deploy this leader.", N its cost),
+ * with or without its reminder "(Flip him, ready him, and move him to the ground arena.)".
+ */
+function standardEpic(c: Card): boolean {
+  const flip = String.raw`(?: \(Flip (?<p>\w+), ready \k<p>, and move \k<p> to the ground arena\.\))?`;
+  const re = new RegExp(String.raw`^Epic Action: If you control (?<n>\d+) or more resources, deploy this leader\.${flip}$`);
+  const m = re.exec(c.EpicAction?.trim() ?? "");
+  return m?.groups?.n === c.Cost;
+}
+
+/**
+ * `lean` leaves out rarity and price: a deck's card rows, where get_card has both. `brief` (a
+ * search row) leaves out rarity, keyword reminder text and a leader's usual epic action (its
+ * cost says when it deploys).
+ */
+export function formatCard(c: Card, withText = true, lean = false, brief = false): string {
   // swu-db gives tokens cost "0", rarity "Common" and price "0.00"; none of it means anything.
   const token = isToken(c);
   const traits = c.Traits?.filter((t) => t.trim()) ?? []; // The Force token has [""]
@@ -170,16 +225,24 @@ export function formatCard(c: Card, withText = true, lean = false): string {
   if (c.Power || c.HP) bits.push(`${c.Power ?? "-"}/${c.HP ?? "-"}`);
   if (c.Arenas?.length) bits.push(c.Arenas.join("/"));
   if (traits.length) bits.push(traits.join(", "));
-  if (c.Rarity && !token && !lean) bits.push(c.Rarity);
+  if (c.Rarity && !token && !lean && !brief) bits.push(c.Rarity);
   if (c.Unique) bits.push("unique");
   // Otherwise a Hyperspace or Foil printing looks exactly like the normal one.
   if (c.VariantType && c.VariantType !== "Normal") bits.push(`${c.VariantType} printing`);
   if (c.MarketPrice && !token && !lean) bits.push(`$${c.MarketPrice}`);
   let out = bits.join(" | ");
   if (withText) {
-    if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
-    if (c.EpicAction) out += `\n    ${epicAction(c.EpicAction)}`;
-    if (c.BackText) out += `\n    Back: ${c.BackText.replace(/\s*\n\s*/g, " / ")}`;
+    const t = (s: string) =>
+      brief
+        ? s
+            .split("\n")
+            .map((l) => stripReminders(l).trim())
+            .filter(Boolean)
+            .join(" / ")
+        : s.replace(/\s*\n\s*/g, " / ");
+    if (c.FrontText) out += `\n    ${t(c.FrontText)}`;
+    if (c.EpicAction && !(brief && standardEpic(c))) out += `\n    ${epicAction(c.EpicAction)}`;
+    if (c.BackText) out += `\n    Back: ${t(c.BackText)}`;
     // Say so, so a card with no abilities is not mistaken for text being left out.
     if (!c.FrontText?.trim() && !c.EpicAction?.trim() && !c.BackText?.trim()) out += "\n    (no rules text)";
   }
@@ -211,10 +274,14 @@ export function tokensOf(c: Card, tokens: Card[]): Card[] {
   return tokens.filter((t) => names.some((n) => namesToken(n, t.Name)));
 }
 
-/** formatCard for a merged row: the other printings go at the end of the first line. */
-export function formatPrintings(p: Printings, withText = true): string {
-  const out = formatCard(p.card, withText);
-  if (!p.others.length) return out;
+/**
+ * A search_cards row: formatCard `brief`, price only with `prices`. Other printings go at the end
+ * of the first line only when variants are among them (v:all asked for them); reprints in other
+ * sets are the same card in a deck (check_deck follows legal reprints), so they are not listed.
+ */
+export function formatPrintings(p: Printings, withText = true, prices = false): string {
+  const out = formatCard(p.card, withText, !prices, true);
+  if (!p.others.some((o) => o.VariantType && o.VariantType !== "Normal")) return out;
   const nl = out.indexOf("\n");
   const also = ` | also printed as ${p.others.map(printingLabel).join(", ")}`;
   return nl < 0 ? out + also : out.slice(0, nl) + also + out.slice(nl);
@@ -779,7 +846,8 @@ export function analyzeDeck(
   // Main-deck units of printed cost IMPACT_COST+, for the listing of what each brings.
   const big: { cost: number; name: string; line: string }[] = [];
   // A card's row; the suffix goes on its first line, before any rules text.
-  const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText, true).replace(/\n|$/, (m) => suffix + m);
+  // Rules text without keyword reminder text, as in search_cards.
+  const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText, true, true).replace(/\n|$/, (m) => suffix + m);
   // With `prices`, each row's market price goes before its stats (a budget pass).
   const stats = (c: Card) => {
     const d = statDiff(c);

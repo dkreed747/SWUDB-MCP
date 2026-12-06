@@ -19,24 +19,21 @@ test("search_cards", async (t) => {
   assertGolden("search_cards.txt", res.text);
 });
 
-test("search_cards merges reprints of one card into one row (Homestead Militia)", async (t) => {
+test("search_cards merges reprints of one card into one row (Homestead Militia), price on request", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-homestead-militia.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: 'name:"Homestead Militia"', include_text: false });
   assert.deepEqual(fake.calls, [`${API}/cards/search?q=name%3A%22Homestead+Militia%22`]);
-  assert.equal(
-    res.text,
-    [
-      '1 match(es) for "name:"Homestead Militia"" (3 printings; reprints of one card share a row, all_printings lists each), showing 1-1',
-      "IC27_090 | Homestead Militia | Unit | Command | cost 3 | 3/4 | Ground | FRINGE, TROOPER | Common | $0.23 | also printed as SOR_113, JTL_113",
-    ].join("\n"),
-  );
+  // Reprints in other sets are not listed, and the row has no rarity or price.
+  assert.equal(res.text, "1 card\nIC27_090 | Homestead Militia | Unit | Command | cost 3 | 3/4 | Ground | FRINGE, TROOPER");
+  const priced = await callTool(fake.upstream, "search_cards", { query: 'name:"Homestead Militia"', include_text: false, prices: true });
+  assert.equal(priced.text, "1 card\nIC27_090 | Homestead Militia | Unit | Command | cost 3 | 3/4 | Ground | FRINGE, TROOPER | $0.23");
 });
 
 test("search_cards with all_printings lists each printing", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-homestead-militia.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: 'name:"Homestead Militia"', all_printings: true });
   const rows = res.text.split("\n").filter((l) => l && !l.startsWith(" "));
-  assert.equal(rows[0], '3 match(es) for "name:"Homestead Militia"", showing 1-3');
+  assert.equal(rows[0], "3 printings");
   assert.deepEqual(rows.slice(1).map((r) => r.split(" | ")[0]), ["IC27_090", "SOR_113", "JTL_113"]);
   assert.doesNotMatch(res.text, /also printed/);
 });
@@ -44,7 +41,7 @@ test("search_cards with all_printings lists each printing", async (t) => {
 test("search_cards keeps same-name cards of different types apart (Snapshot Reflexes)", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-snapshot-reflexes.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: 'name:"Snapshot Reflexes"', include_text: false });
-  assert.match(res.text, /^2 match\(es\) for "name:"Snapshot Reflexes"", showing 1-2\n/);
+  assert.match(res.text, /^2 cards\n/);
   assert.match(res.text, /\nSOR_215 \| Snapshot Reflexes \| Event \|/);
   assert.match(res.text, /\nSHD_223 \| Snapshot Reflexes \| Upgrade \|/);
 });
@@ -54,13 +51,9 @@ test("search_cards pages by merged rows without splitting or repeating a card", 
   const query = 'name:"Homestead Militia" or name:Dogfight';
   const page = async (offset: number) =>
     (await callTool(fake.upstream, "search_cards", { query, limit: 1, offset, include_text: false })).text;
-  const note = "(5 printings; reprints of one card share a row, all_printings lists each)";
-  assert.equal(
-    await page(0),
-    `2 match(es) for "${query}" ${note}, showing 1-1\nIC27_094 | Dogfight | Event | Command | cost 1 | TACTIC | Uncommon | $0.13 | also printed as JTL_123`,
-  );
-  assert.match(await page(1), /^2 match\(es\) .*, showing 2-2\nIC27_090 \| Homestead Militia .* also printed as SOR_113, JTL_113$/);
-  assert.equal(await page(2), `2 match(es) for "${query}" ${note}; offset 2 is past the end.`);
+  assert.equal(await page(0), "2 cards, showing 1-1\nIC27_094 | Dogfight | Event | Command | cost 1 | TACTIC");
+  assert.equal(await page(1), "2 cards, showing 2-2\nIC27_090 | Homestead Militia | Unit | Command | cost 3 | 3/4 | Ground | FRINGE, TROOPER");
+  assert.equal(await page(2), "2 cards; offset 2 is past the end.");
 });
 
 test("get_card by id lists the card's other printings (JTL_113)", async (t) => {
@@ -241,8 +234,8 @@ test("get_card by name with any spacing around the comma or pipe, a comma inside
 test("search_cards shows the Beast token once, with its stats and no price", async (t) => {
   const fake = fakeUpstream(t, { [`${API}/cards/search?*`]: fixture("swudb/search-beast.json") });
   const res = await callTool(fake.upstream, "search_cards", { query: "name:beast" });
-  assert.match(res.text, /^5 match\(es\) for "name:beast" \(7 printings; /);
-  assert.match(res.text, /\nHMW_T03 \| Beast \| Token Unit \| 3\/3 \| CREATURE \| also printed as HMW_T04, HMW_T05\n {4}\(no rules text\)\n/);
+  assert.match(res.text, /^5 cards\n/);
+  assert.match(res.text, /\nHMW_T03 \| Beast \| Token Unit \| 3\/3 \| CREATURE\n {4}\(no rules text\)\n/);
   assert.doesNotMatch(res.text, /HMW_T04 \|/);
 });
 
@@ -252,7 +245,7 @@ test("search_cards with v:all shows the Beast token's six printings as one row",
   assert.equal(
     res.text,
     [
-      '1 match(es) for "name:beast type:token v:all" (6 printings; reprints of one card share a row, all_printings lists each), showing 1-1',
+      "1 card",
       "HMW_T03 | Beast | Token Unit | 3/3 | CREATURE | also printed as HMW_T04, HMW_T05, HMW_T08 (Hyperspace), HMW_T09 (Hyperspace), HMW_T10 (Hyperspace)",
       "    (no rules text)",
     ].join("\n"),

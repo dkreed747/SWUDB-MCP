@@ -170,6 +170,40 @@ test("a deploy ability that is not an epic action is not labelled as one", () =>
   assert.match(formatCard({ ...trench, EpicAction: "Deploy this leader." }), /\n {4}Epic Action: Deploy this leader\.$/);
 });
 
+test("brief rows (search_cards) leave out keyword reminder text, rarity and a leader's usual epic action", () => {
+  // Texts as swu-db returns them (JTL_058, TWI_061, LOF_003, SEC_059, LAW_112).
+  const graduate: Card = {
+    Set: "JTL", Number: "058", Name: "Academy Graduate", Type: "Unit", Cost: "2", Rarity: "Common", MarketPrice: "0.10",
+    FrontText: "Sentinel (Units in this arena can't attack your non-Sentinel units or your base.)\nPiloting [C=2 Vigilance] (You may play this as an upgrade on a friendly Vehicle without a Pilot.)\nAttached unit gains Sentinel.",
+  };
+  assert.equal(formatCard(graduate, true, true, true), "JTL_058 | Academy Graduate | Unit | cost 2\n    Sentinel / Piloting [C=2 Vigilance] / Attached unit gains Sentinel.");
+  // Only the brief row changes: get_card's keeps rarity, price and reminder text.
+  assert.match(formatCard(graduate), /\| Common \| \$0\.10\n {4}Sentinel \(Units in this arena/);
+  const brief = (FrontText: string) => formatCard({ Set: "X", Number: "1", Name: "C", Type: "Unit", FrontText }, true, true, true).split("\n    ")[1];
+  // Coordinate's reminder goes whole.
+  assert.equal(brief("Coordinate - Sentinel (Gain this keyword while you control 3 or more units. Units in this arena can't attack your non-Sentinel units or your base.)"), "Coordinate - Sentinel");
+  // Rules text in parentheses stays: Force costs, disclose, "including ...".
+  const ahsoka = "Action [Exhaust, use the Force (lose your Force token)]: Give a friendly unit Sentinel for this phase. (Enemy units in its arena must attack a sentinel when they attack you.)";
+  assert.equal(brief(ahsoka), "Action [Exhaust, use the Force (lose your Force token)]: Give a friendly unit Sentinel for this phase.");
+  for (const kept of [
+    "When Defeated: You may disclose Vigilance (reveal a card from your hand with this aspect icon). If you do, give an Experience token to a unit.",
+    "When a friendly unit attacks: If no other units have attacked this phase (including enemy units), heal 2 damage from your base.",
+    "On Attack: Deal 1 indirect damage to a player. (That player assigns 1 unpreventable damage among their bases and units.)",
+  ])
+    assert.equal(brief(kept), kept);
+  // The usual epic action (with or without its flip reminder) goes when it deploys at the leader's cost; others stay.
+  const leader: Card = {
+    Set: "IC27", Number: "001", Name: "Darth Vader", Subtitle: "No One to Stop Us", Type: "Leader", Cost: "7",
+    FrontText: "Action [C=1, Exhaust, defeat a friendly unit]: Draw a card and heal 2 damage from your base.",
+    EpicAction: "Epic Action: If you control 7 or more resources, deploy this leader. (Flip him, ready him, and move him to the ground arena.)",
+    BackText: "On Attack: You may defeat another friendly unit. If you do, draw a card and heal 2 damage from your base.",
+  };
+  assert.doesNotMatch(formatCard(leader, true, true, true), /Epic Action/);
+  assert.match(formatCard(leader, true, true, true), /\n {4}Back: On Attack:/);
+  assert.match(formatCard({ ...leader, Cost: "6" }, true, true, true), /\n {4}Epic Action: If you control 7 or more/);
+  assert.match(formatCard({ ...leader, EpicAction: "Epic Action [C=4]: Deploy this leader." }, true, true, true), /Epic Action \[C=4\]/);
+});
+
 test("a card with no rules text says so when text is requested", () => {
   // LOF_093 and LAW_143 as swu-db returns them: FrontText is "" and there are no keywords.
   const gungi: Card = {

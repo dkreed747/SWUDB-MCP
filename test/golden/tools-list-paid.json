@@ -1,7 +1,7 @@
 [
   {
     "name": "search_cards",
-    "description": "Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality, one row per card; reprints share a row (all_printings splits them), tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.\nQuery syntax (swu-db.com), terms are ANDed by default:\nname:\"Darth Vader\" or a bare word (name contains it; subtitles are not searched) | t:\"When Played\" (rules text) | type:unit|event|upgrade|leader|base|token\na:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk finds cards whose aspects are all among r and k)\ntr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique | is:vanilla (no abilities) | is:reprint, not:reprint (first printed in another set)\nc, p, h, pc (cost, power, HP, piloting cost) with = != > < >= <=, e.g. c<=2 p>=3\nformat:premier|eternal|future (future: Premier once the next set releases) | suspended:premier | v:all (include variant printings)\nor, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or group, keep quotes and apostrophes out of values (swu-db then drops terms or returns nothing): name:koba, not name:\"A'Koba\".",
+    "description": "Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality, one row per card; reprints share a row (all_printings splits them), tokens are cards too (name:beast). Text omits keyword reminders (get_mechanics) and a leader's usual Epic Action (deploys at its cost). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks run, get_card_usage or get_archetype.\nQuery syntax (swu-db.com), terms are ANDed by default:\nname:\"Darth Vader\" or a bare word (name contains it; subtitles are not searched) | t:\"When Played\" (rules text) | type:unit|event|upgrade|leader|base|token\na:<letters> aspects: b=Vigilance g=Command r=Aggression y=Cunning w=Heroism k=Villainy (a:rk = Aggression+Villainy; aspect:command also works; a<=rk finds cards whose aspects are all among r and k)\ntr:Jedi (trait) | k:sentinel (keyword) | ar:ground|space | r:c|u|r|l|s (rarity) | s:sor (set) | is:unique | is:vanilla (no abilities) | is:reprint, not:reprint (first printed in another set)\nc, p, h, pc (cost, power, HP, piloting cost) with = != > < >= <=, e.g. c<=2 p>=3\nformat:premier|eternal|future (future: Premier once the next set releases) | suspended:premier | v:all (include variant printings)\nor, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or group, keep quotes and apostrophes out of values (swu-db then drops terms or returns nothing): name:koba, not name:\"A'Koba\".",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -46,11 +46,15 @@
           "minimum": 0
         },
         "include_text": {
-          "description": "Include rules text (default true). \"(no rules text)\" then means the card has no abilities.",
+          "description": "Rules text (default true; false: a compact scan). \"(no rules text)\" then means the card has no abilities.",
           "type": "boolean"
         },
         "all_printings": {
-          "description": "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of the same card share one row that lists the other ids, and the match count, limit and offset count those rows.",
+          "description": "List every printing (reprints in other sets, and variants with v:all) as its own row. Default false: printings of one card share a row (naming variants); count, limit and offset count rows.",
+          "type": "boolean"
+        },
+        "prices": {
+          "description": "Price on each row (default false).",
           "type": "boolean"
         }
       },
