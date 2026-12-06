@@ -23,8 +23,10 @@ All notable changes to this project are documented here. The format is based on
   events and upgrades; units playable on turn 1 (play cost 2 or less) with the chance of at
   least one in the opening 6 and with one mulligan; the top end (play cost 7 or more), named;
   each unit's power + HP against printed cost x 2 + 2 on its row (`stats +1`), with a summary
-  (a rule of thumb that ignores abilities); and how many units costing 4 or more have a When
-  Played or When Deployed ability, Ambush or Shielded (a text match), naming those without.
+  (a rule of thumb that ignores abilities); and each unit costing 4 or more, one line each,
+  with its stats difference and the kinds of ability its text shows (When Played, When
+  Deployed, When Defeated, On Attack, Action, its keywords, other text, or no abilities): a
+  text scan to judge what it brings to the board, not a verdict.
   The existing cost curve is now labelled as printed cost.
 
 ## [2.0.0] - 2026-12-01

@@ -412,15 +412,48 @@ export function statDiff(c: Card): number | undefined {
   return power + hp - (cost * 2 + 2);
 }
 
+/** Ability labels abilityTags names, in the order it lists them. */
+const TRIGGERS = ["When Played", "When Deployed", "When Defeated", "On Attack", "Action"];
+
 /**
- * Whether a card's text shows an effect as it enters play: a When Played or When Deployed
- * trigger (alone or shared, "When Played/When Defeated:"), or Ambush or Shielded in swu-db's
- * keyword list (which also lists keywords a unit only gains on a condition). "When played as
- * an upgrade" (pilots) does not count: that is not the unit entering play. A text match only.
+ * The kinds of ability a card's front text shows, from a scan of its lines, for a reader to
+ * judge; not a rating. Per line:
+ * - a label before ":" ("When Played:", "On Attack:", "Action [C=2, Exhaust]:"), split on "/"
+ *   so "When Played/When Defeated:" gives both; a label part outside TRIGGERS ("On Defense",
+ *   "When Attack Ends", "While ...") counts as other text;
+ * - a line starting with one of swu-db's keywords for the card ("Raid 2 (...)", "SENTINEL").
+ * Every keyword in swu-db's list is a tag, as listed: that list includes keywords a unit only
+ * gains on a condition ("While you control ..., this unit gains Ambush"), whose line is then
+ * also other text. A Piloting unit's upgrade-mode lines ("Attached unit gains: ...", "When
+ * played as an upgrade: ...") count under Piloting, so an "On Attack" its pilot form grants is
+ * not the unit's. Any other line is "other text" (constant abilities, other triggers); no
+ * text and no keywords is "no abilities". Labels are matched as swu-db capitalises them.
  */
-export function entersWithEffect(c: Card): boolean {
-  if ((c.Keywords ?? []).some((k) => k === "Ambush" || k === "Shielded")) return true;
-  return /(?:^|[\s/])When (?:Played|Deployed)\s*[:/]/.test(c.FrontText ?? "");
+export function abilityTags(c: Card): string[] {
+  const keywords = (c.Keywords ?? []).filter((k) => k.trim());
+  const pilot = keywords.includes("Piloting");
+  const tags = new Set<string>();
+  let other = false;
+  for (const raw of (c.FrontText ?? "").split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const lower = line.toLowerCase();
+    if (keywords.some((k) => lower.startsWith(k.toLowerCase()) && /^[\s([]?$/.test(lower.charAt(k.length)))) continue;
+    if (pilot && /^(Attached unit gains|When played as an upgrade)\b/i.test(line)) continue;
+    const label = /^([A-Z][^:."()]{0,60}?)\s*:/.exec(line);
+    if (!label) {
+      other = true;
+      continue;
+    }
+    for (const part of label[1].split("/").map((p) => p.trim())) {
+      const t = TRIGGERS.find((x) => part === x || (x === "Action" && /^Action\s*\[/.test(part)));
+      if (t) tags.add(t);
+      else other = true;
+    }
+  }
+  const out = [...TRIGGERS.filter((t) => tags.has(t)), ...keywords];
+  if (other) out.push("other text");
+  return out.length ? out : ["no abilities"];
 }
 
 const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
@@ -460,7 +493,7 @@ function roleTable(m: Map<string, RoleCounts>): string[] {
 const EARLY_COST = 2;
 /** Play cost from which a card counts as the deck's top end. */
 const TOP_COST = 7;
-/** Printed cost from which a unit is expected to make an immediate impact. */
+/** Printed cost from which units are listed with what each brings to the board. */
 const IMPACT_COST = 4;
 
 /**
@@ -549,8 +582,8 @@ export function analyzeDeck(
   const statCards = [0, 0, 0];
   let statSum = 0;
   let statCopies = 0;
-  // Units of printed cost IMPACT_COST+: [cards, copies] with an entry effect, of all; names without.
-  const impact = { cards: [0, 0], copies: [0, 0], without: [] as string[] };
+  // Main-deck units of printed cost IMPACT_COST+, for the listing of what each brings.
+  const big: { cost: number; name: string; line: string }[] = [];
   // A card's row; the suffix goes on its first line, before any rules text.
   const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText).replace(/\n|$/, (m) => suffix + m);
   const stats = (c: Card) => {
@@ -598,13 +631,12 @@ export function analyzeDeck(
         statSum += d * n;
         statCopies += n;
       }
-      if (unit && (num(c.Cost) ?? -1) >= IMPACT_COST) {
-        impact.cards[1]++;
-        impact.copies[1] += n;
-        if (entersWithEffect(c)) {
-          impact.cards[0]++;
-          impact.copies[0] += n;
-        } else impact.without.push(fullName(c));
+      const cost = num(c.Cost);
+      if (unit && cost !== undefined && cost >= IMPACT_COST) {
+        const bits = [`${n}x ${fullName(c)}`, `cost ${cost}${pen ? ` +${pen}` : ""}`];
+        if (d !== undefined) bits.push(`stats ${signed(d)}`);
+        bits.push(abilityTags(c).join(", "));
+        big.push({ cost, name: fullName(c), line: `  ${bits.join(" | ")}` });
       }
       bump(types, c.Type, n);
       for (const a of c.Arenas ?? []) bump(arenas, a, n);
@@ -672,16 +704,19 @@ export function analyzeDeck(
       ? `Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of ${statCards[0] + statCards[1] + statCards[2]} units, ${statCards[0]} above, ${statCards[1]} at, ${statCards[2]} below; average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} copies`
       : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
   );
-  if (impact.cards[1])
-    out.push(
-      `Units costing ${IMPACT_COST}+ (printed) with a When Played/When Deployed ability, Ambush or Shielded: ${impact.cards[0]} of ${impact.cards[1]} (${impact.copies[0]} of ${impact.copies[1]} copies)${impact.without.length ? `; without: ${impact.without.join("; ")}` : ""}. A text match: other kinds of immediate value are missed`,
-    );
   if (priced[0] + priced[1]) {
     const part = (label: string, i: number, total: number) =>
       `${label} $${price[i].toFixed(2)} (${priced[i] === total ? `${total} card${total === 1 ? "" : "s"}` : `${priced[i]} of ${total} cards priced`})`;
     const parts = [part("main deck", 0, mainTotal)];
     if (sideTotal) parts.push(part("sideboard", 1, sideTotal), `total $${(price[0] + price[1]).toFixed(2)}`);
     out.push(`Est. market price, excl. leader/base: ${parts.join(", ")}`);
+  }
+  if (big.length) {
+    out.push(
+      `Units costing ${IMPACT_COST}+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (keywords as swu-db lists them, conditional ones included); a text scan, not a verdict:`,
+    );
+    big.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+    out.push(...big.map((b) => b.line));
   }
   out.push("");
   out.push("## Main deck");

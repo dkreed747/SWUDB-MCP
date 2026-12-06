@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  analyzeDeck, aspectPenalty, baseName, cardId, chanceOfAny, entersWithEffect, flagNotLegal, playCost, statDiff, withMulligan, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
+  analyzeDeck, aspectPenalty, baseName, cardId, abilityTags, chanceOfAny, flagNotLegal, playCost, statDiff, withMulligan, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
   tokenNames, type Card,
 } from "../src/deck.ts";
 
@@ -343,21 +343,40 @@ test("statDiff compares a unit's power + HP with printed cost x 2 + 2", () => {
   assert.equal(statDiff(card("X", "T1", "Beast", "Token Unit", [], { Cost: "0", Power: "3", HP: "3" })), undefined);
 });
 
-test("entersWithEffect: When Played / When Deployed triggers, Ambush or Shielded, from swu-db's text", () => {
+test("abilityTags names the kinds of ability a card's text shows, combined triggers split", () => {
   const unit = (FrontText: string, Keywords?: string[]) => card("X", "1", "u", "Unit", [], { Cost: "5", FrontText, Keywords });
-  // Shapes from swu-db's card text (HMW_261, HMW_122, HMW_257, HMW_254).
-  assert.equal(entersWithEffect(unit("When Played: You may exhaust a unit with 3 or less power.\nOn Attack: You may heal 3 damage.")), true);
-  assert.equal(entersWithEffect(unit("When Played/When Defeated: Choose a non-Vehicle unit in your discard pile.")), true);
-  assert.equal(entersWithEffect(unit("Raid 1\nWhen Defeated/When Played: Draw a card.")), true);
-  assert.equal(entersWithEffect(unit("When Deployed: Deal 2 damage to a unit.")), true);
-  assert.equal(entersWithEffect(unit("While you control another unit that costs 3 or less, this unit gains Ambush.", ["Ambush"])), true);
-  assert.equal(entersWithEffect(unit("Shielded (When you play this unit, give a Shield token to him.)", ["Raid", "Shielded"])), true);
-  // No entry trigger: keywords that act later, other triggers, pilot text, no text.
-  assert.equal(entersWithEffect(unit("Raid 4 (This unit gets +4/+0 while attacking.)", ["Raid"])), false);
-  assert.equal(entersWithEffect(unit("When you play another unit that costs 3 or less: Heal 1 damage from your base.")), false);
-  assert.equal(entersWithEffect(unit("Piloting [C=2]\nWhen played as an upgrade: Deal 1 damage to a unit.")), false);
-  assert.equal(entersWithEffect(unit("")), false);
-  assert.equal(entersWithEffect(card("X", "1", "u", "Unit", [])), false);
+  // Shapes from swu-db's card text (HMW_261, HMW_122, HMW_121, HMW_138, SOR_090, SOR_129, JTL_142).
+  assert.deepEqual(abilityTags(unit("When Played: You may exhaust a unit with 3 or less power.\nOn Attack: You may heal 3 damage.")), ["When Played", "On Attack"]);
+  assert.deepEqual(abilityTags(unit("When Played/When Defeated: Choose a non-Vehicle unit in your discard pile.")), ["When Played", "When Defeated"]);
+  assert.deepEqual(abilityTags(unit("When Defeated/On Attack: Draw a card.")), ["When Defeated", "On Attack"]);
+  assert.deepEqual(abilityTags(unit("When Deployed: Deal 2 damage to a unit.")), ["When Deployed"]);
+  assert.deepEqual(abilityTags(unit("Action [{exhaust}]: Play an IMPERIAL unit from your hand.")), ["Action"]);
+  assert.deepEqual(abilityTags(unit("Action [C=2, Exhaust]: Deal 1 damage.")), ["Action"]);
+  // Keywords as swu-db lists them, any case, reminder text or not.
+  assert.deepEqual(
+    abilityTags(unit("SENTINEL\nOVERWHELM\nWhen Played: You may deal damage to a unit.", ["Overwhelm", "Sentinel"])),
+    ["When Played", "Overwhelm", "Sentinel"],
+  );
+  assert.deepEqual(abilityTags(unit("Raid 4 (This unit gets +4/+0 while attacking.)", ["Raid"])), ["Raid"]);
+  // A keyword gained on a condition is still listed; the condition line is other text.
+  assert.deepEqual(
+    abilityTags(unit("While there are 3 or more Command aspect icons among friendly units, this unit gains Raid 4.", ["Raid"])),
+    ["Raid", "other text"],
+  );
+  // Other triggers and constant abilities are other text; a "When you play" condition is not When Played.
+  assert.deepEqual(abilityTags(unit("When you play another unit that costs 3 or less: Heal 1 damage from your base.")), ["other text"]);
+  assert.deepEqual(abilityTags(unit("On Defense: Deal 1 damage.")), ["other text"]);
+  assert.deepEqual(abilityTags(unit("When Played/On Defense: Deal 1 damage.")), ["When Played", "other text"]);
+  assert.deepEqual(abilityTags(unit("While this unit is attacking, the defending unit gets -3/-0.")), ["other text"]);
+  // A pilot's upgrade-mode text counts under Piloting, not as the unit's own trigger.
+  assert.deepEqual(
+    abilityTags(unit('Piloting [C=3 Aggression Villainy]\nAttached unit gains: "On Attack: You may deal 1 damage to a unit."', ["Piloting"])),
+    ["Piloting"],
+  );
+  assert.deepEqual(abilityTags(unit("Piloting [C=2]\nWhen played as an upgrade: Deal 1 damage to a unit.", ["Piloting"])), ["Piloting"]);
+  // Vanilla units.
+  assert.deepEqual(abilityTags(unit("")), ["no abilities"]);
+  assert.deepEqual(abilityTags(card("X", "1", "u", "Unit", [])), ["no abilities"]);
 });
 
 test("playCost adds the aspect penalty to a numeric printed cost", () => {
@@ -368,7 +387,7 @@ test("playCost adds the aspect penalty to a numeric printed cost", () => {
   assert.equal(playCost(card("X", "1", "a", "Unit", ["Command"], { Cost: "X" }), provided), undefined);
 });
 
-test("deck analysis: play-cost curve by role, turn-1 units, top end, stats and entry effects", () => {
+test("deck analysis: play-cost curve by role, turn-1 units, top end, stats and what 4+ units bring", () => {
   const u = (num: string, name: string, aspects: string[], cost: string, stats: string, extra: Partial<Card> = {}) => {
     const [Power, HP] = stats.split("/");
     return card("SOR", num, name, "Unit", aspects, { Cost: cost, Power, HP, Arenas: ["Ground"], ...extra });
@@ -404,9 +423,15 @@ test("deck analysis: play-cost curve by role, turn-1 units, top end, stats and e
   has(
     "Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of 4 units, 2 above, 2 at, 0 below; average +0.6 over 5 copies",
   );
-  has(
-    "Units costing 4+ (printed) with a When Played/When Deployed ability, Ambush or Shielded: 2 of 3 (2 of 3 copies); without: Big. A text match: other kinds of immediate value are missed",
-  );
+  // Units of printed cost 4+, by cost then name: a plain listing, no grouping.
+  const i = lines.findIndex((l) => l.startsWith("Units costing 4+ (printed): what each brings to the board."));
+  assert.ok(i > 0, report);
+  assert.deepEqual(lines.slice(i + 1, i + 4), [
+    "  1x Ship | cost 4 | stats 0 | When Played",
+    "  1x Big | cost 5 | stats +1 | no abilities",
+    "  1x Odd | cost 5 | Ambush",
+  ]);
+  assert.equal(lines[i + 4], "");
   has("2x SOR_100 | Zero | Unit | Aggression | cost 0 | 1/1 | Ground | stats 0");
   has("1x SOR_101 | Off Two | Unit | Command | cost 2 | 4/4 | Ground | stats +2 | OFF-ASPECT +2");
   has("1x SOR_104 | Odd | Unit | Aggression | cost 5 | X/5 | Ground");
@@ -434,4 +459,16 @@ test("deck analysis with no early units and no units at 4+ says so", () => {
   assert.match(report, /\nTop end \(play cost 7 or more\): none\n/);
   assert.match(report, /\nUnit stats against printed cost x 2 \+ 2: no units with plain-number stats\n/);
   assert.doesNotMatch(report, /Units costing 4\+/);
+});
+
+test("deck analysis lists an off-aspect 4+ unit with its penalty, and one without plain stats", () => {
+  const cards = new Map<string, Card>([
+    ["SOR_010", card("SOR", "010", "L", "Leader", ["Aggression"])],
+    ["SOR_021", card("SOR", "021", "B", "Base", ["Aggression"])],
+    ["SOR_100", card("SOR", "100", "Far", "Unit", ["Command"], { Cost: "4", Power: "5", HP: "5", Keywords: ["Grit"], FrontText: "Grit" })],
+    ["SOR_101", card("SOR", "101", "Odd", "Unit", ["Aggression"], { Cost: "6", Power: "X", HP: "6", FrontText: "This unit gets +1/+0 for each card in your hand." })],
+  ]);
+  const deck = [{ id: "SOR_101", count: 1 }, { id: "SOR_100", count: 2 }];
+  const report = analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck }, cards);
+  assert.match(report, /\n {2}2x Far \| cost 4 \+2 \| stats 0 \| Grit\n {2}1x Odd \| cost 6 \| other text\n/);
 });
