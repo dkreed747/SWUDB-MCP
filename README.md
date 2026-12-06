@@ -15,7 +15,7 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 
 | Tool | What it is for | Data source | Availability |
 | --- | --- | --- | --- |
-| `search_cards` | Find cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality (full swu-db query syntax; sort by price, no price filter) | swu-db.com | All modes |
+| `search_cards` | Find cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality (full swu-db query syntax; compact rows without keyword reminder text; prices on request with `prices`, sort by price, no price filter) | swu-db.com | All modes |
 | `get_card` | One card in full: both sides, other printings, prices, art, and the tokens it creates | swu-db.com | All modes |
 | `list_sets` | Every set code with release date; main sets marked Premier legal or not | swu-db.com | All modes |
 | `get_mechanics` | A main set's new and returning keywords and its tokens, or what one keyword means | swu-db.com (derived from card data) | All modes |

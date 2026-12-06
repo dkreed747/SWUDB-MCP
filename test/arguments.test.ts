@@ -77,7 +77,7 @@ test("documented calls still work, and _meta beside the arguments is not an unkn
     });
     assert.equal(res.error, undefined);
     assert.equal(res.result.isError, undefined);
-    assert.match(res.result.content[0].text, /^\d+ match\(es\) for "name:dogfight"/);
+    assert.match(res.result.content[0].text, /^1 card\nIC27_094 \| Dogfight \|/);
   } finally {
     await client.close();
   }

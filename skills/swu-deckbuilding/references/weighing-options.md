@@ -9,8 +9,8 @@ and let the player decide when the answer turns on taste.
 
 **A budget.** Cost is reported, not optimised, unless the player asks for a budget. Then
 start from the cards check_deck's price line names as the priciest, look for cheaper
-options with search_cards `order: "price"` (there is no price filter) and check_deck
-`prices: true`, and give what each swap saves (diff_decks).
+options with search_cards `order: "price"` (there is no price filter) and `prices: true`
+in search_cards and check_deck, and give what each swap saves (diff_decks).
 
 **A brew with no tournament data.** When compare_deck, get_archetype or get_matchups find
 nothing for the leader + base, lean on the principles and say the meta check is thin. You

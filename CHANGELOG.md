@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- `search_cards` rows are about a fifth shorter (six deck-building searches: 34,944 to
+  28,157 characters): keyword reminder text is left out of rules text (get_mechanics has
+  it; other parenthesised rules text stays), as is a leader's usual epic action (it deploys
+  at its cost); no rarity; price only with the new `prices: true`; other printings named
+  only when variants are among them (v:all); the head line is "76 cards, showing 1-20"
+  without the query. `check_deck` `include_text` leaves out keyword reminder text too.
+
 ### Added
 
 - `get_deckbuilding_guide` `topic`: the guidance is split into a core (about 10,500
