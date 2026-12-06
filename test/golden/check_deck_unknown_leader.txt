@@ -5,18 +5,17 @@ ILLEGAL: 1 problem(s)
 Base: HMW_024 | Origin Tree, Kashyyyk | Base | Command | -/30 | KASHYYYK | Common | $0.00
     (no rules text)
 Aspects provided: Command (base)
-Aspects unknown: the leader was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out.
+Aspects unknown: the leader was not found, so aspect penalties, the play-cost curve, splash targets (off-aspect cards), turn-1 units and the top end are left out.
 Main deck: 50 cards | Sideboard: 10
 Cost curve (printed cost): 1: 11, 2: 9, 3: 9, 4: 6, 5: 12, 6: 3
-Types: Unit: 47, Upgrade: 3
-Arenas: Ground: 38, Space: 9
+Types: Unit: 47, Upgrade: 3 | Arenas: Ground: 38, Space: 9
 Keywords: Raid: 9, Overwhelm: 6, Restore: 3, Fortify: 3, Shielded: 3 | granted or conditional (in text only): Raid: 6, Overwhelm: 3, Ambush: 3
 Top traits: REBEL: 11, CREATURE: 9, VEHICLE: 9, TROOPER: 6, CLONE: 6, EWOK: 6, CAPITAL SHIP: 3, FIGHTER: 3, FORTIFICATION: 3, FORCE: 3
-Copies: 17 different cards: 16 at 3x (48 cards), 1 at 2x (2). Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the first 10 cards (round 3's action phase): 49.6% / 36.3% / 20.0%; in the first 14 cards (round 5's action phase): 63.6% / 48.6% / 28.0%
+Copies: 17 different cards: 16 at 3x (48 cards), 1 at 2x (2). A given 3x / 2x / 1x card drawn by round 3 (10 cards): 49.6% / 36.3% / 20.0%; by round 5 (14): 63.6% / 48.6% / 28.0%
 Run at 1x or 2x, by printed cost, cheapest first: 2x Leia Organa, These are My Friends (1)
-Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average -1.4 over 47 unit copies
+Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average -1.4 over 47 unit copies
 Est. market price, excl. leader/base: main deck $25.55 (50 cards), sideboard $2.06 (10 cards), total $27.61
-Units costing 4+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (a keyword marked "granted or conditional" is in swu-db's list but only inside other text); a text scan, not a verdict:
+Units costing 4+ (printed): stats and the kinds of ability their text shows (a text scan, not a verdict):
   3x Commander Gree, Of the 41st Elite Corps | cost 4 | stats -1 | Raid (granted or conditional), constant ability
   3x Flock of Mynocks | cost 4 | stats -2 | Overwhelm
   3x Assault Frigate | cost 5 | stats -5 | Raid
@@ -26,32 +25,27 @@ Units costing 4+ (printed): what each brings to the board. Stats difference and 
   3x Boga, Loyal Varactyl | cost 6 | stats -2 | When Played, When Defeated
 
 ## Main deck
-3x HMW_135 | Arena Reek, Fixture of Ceremony | Unit | Command | cost 3 | 4/4 | Ground | CREATURE | Uncommon | unique | $0.19 | stats 0
-3x HMW_140 | Assault Frigate | Unit | Command | cost 5 | 2/5 | Space | REBEL, VEHICLE, CAPITAL SHIP | Common | $0.21 | stats -5
-3x HMW_120 | Auzituck Avenger | Unit | Command/Heroism | cost 5 | 4/4 | Space | VEHICLE, FIGHTER | Common | $0.13 | stats -4
-3x HMW_122 | Boga, Loyal Varactyl | Unit | Command/Heroism | cost 6 | 6/6 | Ground | CREATURE | Uncommon | unique | $0.17 | stats -2
-3x HMW_147 | Beast Lair | Upgrade | Command | cost 2 | FORTIFICATION | Rare | $0.40
-3x HMW_261 | Ben Kenobi, Don't Be Afraid | Unit | Heroism | cost 5 | 5/5 | Ground | FORCE, FRINGE, JEDI | Uncommon | unique | $0.24 | stats -2
-3x HMW_117 | Chewbacca, Resourceful Wookiee | Unit | Command/Heroism | cost 3 | 0/5 | Ground | WOOKIEE | Rare | unique | $0.91 | stats -3
-3x HMW_255 | C-3P0, Captivating Storyteller | Unit | Heroism | cost 2 | 2/3 | Ground | REBEL, DROID | Special | unique | $2.04 | stats -1
-3x HMW_254 | Captain Tarpals, Grand Army Captain | Unit | Heroism | cost 1 | 0/2 | Ground | GUNGAN, TROOPER | Uncommon | unique | $0.30 | stats -2
-3x HMW_129 | Child of Dathomir | Unit | Command | cost 1 | 1/2 | Ground | NIGHT | Common | $0.20 | stats -1
-3x HMW_138 | Commander Gree, Of the 41st Elite Corps | Unit | Command | cost 4 | 3/6 | Ground | REPUBLIC, CLONE, TROOPER | Rare | unique | $0.34 | stats -1
-3x HMW_130 | Emerie Karr, For Your Own Good | Unit | Command | cost 1 | 2/1 | Ground | IMPERIAL, CLONE | Rare | unique | $0.45 | stats -1
-3x HMW_257 | Ewok Archers | Unit | Heroism | cost 3 | 2/5 | Ground | EWOK | Common | $0.17 | stats -1
-3x HMW_116 | Ewok Brigade | Unit | Command/Heroism | cost 2 | 2/4 | Ground | EWOK | Common | $0.16 | stats 0
-3x HMW_139 | Flock of Mynocks | Unit | Command | cost 4 | 4/4 | Space | CREATURE | Common | $0.17 | stats -2
-3x HMW_121 | Hijacked AT-ST | Unit | Command/Heroism | cost 5 | 7/7 | Ground | REBEL, VEHICLE, WALKER | Special | $2.27 | stats +2
-2x HMW_115 | Leia Organa, These are My Friends | Unit | Command/Heroism | cost 1 | 2/3 | Ground | REBEL, OFFICIAL | Uncommon | unique | $0.25 | stats +1
+3x HMW_135 | Arena Reek, Fixture of Ceremony | Unit | Command | cost 3 | 4/4 | Ground | CREATURE | unique | stats 0
+3x HMW_140 | Assault Frigate | Unit | Command | cost 5 | 2/5 | Space | REBEL, VEHICLE, CAPITAL SHIP | stats -5
+3x HMW_120 | Auzituck Avenger | Unit | Command/Heroism | cost 5 | 4/4 | Space | VEHICLE, FIGHTER | stats -4
+3x HMW_122 | Boga, Loyal Varactyl | Unit | Command/Heroism | cost 6 | 6/6 | Ground | CREATURE | unique | stats -2
+3x HMW_147 | Beast Lair | Upgrade | Command | cost 2 | FORTIFICATION
+3x HMW_261 | Ben Kenobi, Don't Be Afraid | Unit | Heroism | cost 5 | 5/5 | Ground | FORCE, FRINGE, JEDI | unique | stats -2
+3x HMW_117 | Chewbacca, Resourceful Wookiee | Unit | Command/Heroism | cost 3 | 0/5 | Ground | WOOKIEE | unique | stats -3
+3x HMW_255 | C-3P0, Captivating Storyteller | Unit | Heroism | cost 2 | 2/3 | Ground | REBEL, DROID | unique | stats -1
+3x HMW_254 | Captain Tarpals, Grand Army Captain | Unit | Heroism | cost 1 | 0/2 | Ground | GUNGAN, TROOPER | unique | stats -2
+3x HMW_129 | Child of Dathomir | Unit | Command | cost 1 | 1/2 | Ground | NIGHT | stats -1
+3x HMW_138 | Commander Gree, Of the 41st Elite Corps | Unit | Command | cost 4 | 3/6 | Ground | REPUBLIC, CLONE, TROOPER | unique | stats -1
+3x HMW_130 | Emerie Karr, For Your Own Good | Unit | Command | cost 1 | 2/1 | Ground | IMPERIAL, CLONE | unique | stats -1
+3x HMW_257 | Ewok Archers | Unit | Heroism | cost 3 | 2/5 | Ground | EWOK | stats -1
+3x HMW_116 | Ewok Brigade | Unit | Command/Heroism | cost 2 | 2/4 | Ground | EWOK | stats 0
+3x HMW_139 | Flock of Mynocks | Unit | Command | cost 4 | 4/4 | Space | CREATURE | stats -2
+3x HMW_121 | Hijacked AT-ST | Unit | Command/Heroism | cost 5 | 7/7 | Ground | REBEL, VEHICLE, WALKER | stats +2
+2x HMW_115 | Leia Organa, These are My Friends | Unit | Command/Heroism | cost 1 | 2/3 | Ground | REBEL, OFFICIAL | unique | stats +1
 
 ## Sideboard
-2x HMW_149 | Log Trap | Event | Command | cost 2 | TRICK | Uncommon | $0.25
-2x HMW_150 | Migrate | Event | Command | cost 3 | INNATE | Common | $0.18
-2x HMW_151 | Overgrowth | Event | Command | cost 5 | DISASTER | Common | $0.18
-2x HMW_136 | Lifetree Caravan | Unit | Command | cost 3 | 2/1 | Ground | EWOK | Common | $0.20 | stats -5
-2x HMW_148 | Local Support | Upgrade | Command | cost 2 | 1/3 | SUPPLY | Uncommon | $0.22
-
-Card pool checked against swu-db's Premier legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.
-
-## SWUDB import JSON
-Left out: the leader was not found, and an import needs real ids. Fix it and run check_deck again.
+2x HMW_149 | Log Trap | Event | Command | cost 2 | TRICK
+2x HMW_150 | Migrate | Event | Command | cost 3 | INNATE
+2x HMW_151 | Overgrowth | Event | Command | cost 5 | DISASTER
+2x HMW_136 | Lifetree Caravan | Unit | Command | cost 3 | 2/1 | Ground | EWOK | stats -5
+2x HMW_148 | Local Support | Upgrade | Command | cost 2 | 1/3 | SUPPLY
