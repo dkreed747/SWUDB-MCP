@@ -27,7 +27,8 @@ archetype is a legitimate, often right, starting point, and the tournament data 
 main input, not just a reality check: what the field looks like and what the player is
 likely to face (get_meta, get_matchups, and get_matchup_table where available); what the
 winning lists of the chosen archetype run and where they differ (get_archetype and
-compare_deck with breakdown top8 or winners, search_decklists by placement); then where
+compare_deck with breakdown top8 or winners, search_decklists by placement or by the
+cards a list plays, diff_decks between two lists); then where
 to depart from the stock list on purpose: card options and combinations others may not
 be playing that answer the expected field, in the main deck and the sideboard. Creativity
 still matters, aimed at an edge against known opponents rather than at self-expression.
