@@ -35,6 +35,23 @@ All notable changes to this project are documented here. The format is based on
   a `Sideboard off-aspect` line (`2x Direct Hit (Vigilance) +2`, or `none`) and its
   sideboard rows carry the `OFF-ASPECT +N` marker main-deck rows have. The main-deck warning
   and play-cost curve still count the main deck only.
+- `get_archetype` and `compare_deck` described the card groups as popular = 50-90% and
+  flex = under 50%, while SWU Meta Stats puts a card in exactly 50% of decks in flex. The
+  headings, `compare_deck`'s Key and the tool descriptions now say popular = over 50% and
+  under 90%, flex = 50% or less. The groups themselves are SWU Meta Stats' and unchanged.
+- `compare_deck` (since its addition): a count tied for most common (`2x 50%, 1x 50%`) is
+  usual, so a deck running either is no longer flagged; a core card is short only below
+  every tied count. The `Next` line offers `get_card` only when a missing card has an id.
+  A sideboard card that is popular but run at another count is listed under "copy counts
+  unlike the usual", as in the main deck, not with flex cards. The missing-cards heading is
+  "missing core and popular cards, and core cards below their usual count", and the summary
+  counts missing core cards apart from short ones (`plays 2 of 3 core cards (1 missing, 1
+  below the usual count)`). The Key notes that a tournament list from the window is one of
+  its own compared decks, and an archetype with no decks in the window also suggests
+  another window.
+- A misspelt name whose subtitle matches no card ("Mace Windoo, Wrong Subtitle") got no
+  "Did you mean" in `check_deck`, `get_card` or `compare_deck`'s leader and base errors; it
+  now offers the close name's cards.
 
 ## [2.0.0] - 2026-12-01
 

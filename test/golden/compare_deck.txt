@@ -4,7 +4,7 @@ Base: Kachirho (HMW_021), counted by SWU Meta Stats in the group "Vigilance 30 H
 Compared with the card choices of all 18 decks of this archetype (breakdown "all"; also "top8" 1 deck, "winners" 0 decks). Legality is not checked here: check_deck does that.
 
 Main deck: plays 3 of 3 core cards (1 below the usual count) and 14 of 17 popular cards; of its 21 different cards, 2 are flex and 2 are in no deck's main deck.
-Main deck, core cards below their usual count and popular cards not played:
+Main deck, missing core and popular cards, and core cards below their usual count:
   Latts Razzi | Deadly Whipmaster (LAW_039) | yours 1x (1x in your sideboard) | 94% of decks | 3x 72%, 2x 22%
   Obi-Wan Kenobi | Protective Padawan (LOF_096) | yours none | 78% of decks | 3x 44%, 2x 33%
   Pre Vizsla | Strong-Willed Ruler (ASH_053) | yours none | 67% of decks | 3x 33%, 2x 28%, 1x 6%
@@ -12,7 +12,7 @@ Main deck, core cards below their usual count and popular cards not played:
 Main deck, copy counts unlike the usual:
   Hunter | Everyone Get to Cover! (HMW_035) | yours 2x | 89% of decks | 3x 50%, 2x 33%, 1x 6%
   Lost and Forgotten (LAW_133) | yours 3x | 67% of decks | 3x 28%, 2x 33%, 1x 6%
-Main deck, your flex cards (under 50% of decks):
+Main deck, your flex cards (in 50% of decks or less):
   Rey | Skywalker (LAW_149) | yours 2x | 50% of decks | 2x 33%, 1x 17%
   Craving Power (LOF_091) | yours 1x | 22% of decks | 3x 17%, 2x 6%
 Main deck, your cards no deck in the sample main-decks:
@@ -20,10 +20,10 @@ Main deck, your cards no deck in the sample main-decks:
   Chewbacca | Resourceful Wookiee (HMW_117) | yours 1x
 
 Sideboard: plays 0 of 0 core cards and 1 of 1 popular cards; of its 3 different cards, 1 is flex and 1 is in no deck's sideboard.
-Sideboard, your other sideboard cards the sample plays there:
+Sideboard, your flex cards (in 50% of decks or less):
   Trask Walker (ASH_133) | yours 1x | 39% of decks | 2x 28%, 1x 11%
 Sideboard, your cards no deck in the sample sideboards:
   Latts Razzi | Deadly Whipmaster (LAW_039) | yours 1x | main deck: 94% of decks | 3x 72%, 2x 22%
 
-Key: core = in 90%+ of the compared decks, popular = 50-90%, flex = under 50% (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one. Cards match by name and subtitle, so reprints and variant printings count as one card.
+Key: core = in 90%+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one, and counts tied for most common are all usual. Cards match by name and subtitle, so reprints and variant printings count as one card. A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown.
 Next: get_card {"id": "LOF_096"} for a missing card's text; get_archetype {"leader":"HMW_010","base":"Vigilance 30 HP","window":"previous"} for the full card list, matchups and best finishes; check_deck with the same deck to validate it.

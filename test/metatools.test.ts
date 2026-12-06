@@ -253,6 +253,9 @@ test("get_archetype with only a leader id picks its most played base and lists t
   // A tournament can hold several lists of one leader: the hint goes through the standing, not "full".
   assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579\} lists this leader's lists from that tournament \(often several\), each with its standing and player; the best finish above placed #7\. Then add "player"/);
   assert.doesNotMatch(res.text, /Note: only/); // 1210 decks is not thin
+  // SWU Meta Stats groups a card in exactly 50% of decks as flex (9 of 18 here); the headings say so.
+  assert.match(res.text, /\nMain deck popular \(over 50%, under 90%\):\n/);
+  assert.match(res.text, /\nMain deck flex \(50% or less\), [^\n]*\n {2}Rey \| Skywalker \(LAW_149\) \| 50% of decks/);
   assertGolden("get_archetype.txt", res.text);
 });
 

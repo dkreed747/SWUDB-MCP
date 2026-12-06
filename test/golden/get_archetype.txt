@@ -9,7 +9,7 @@ Main deck core (in 90%+ of decks):
   Bestial Bond (HMW_038) | 94% of decks | 3x 94%
   Overgrowth (HMW_151) | 94% of decks | 3x 94%
   Latts Razzi | Deadly Whipmaster (LAW_039) | 94% of decks | 3x 72%, 2x 22%
-Main deck popular (50-90%):
+Main deck popular (over 50%, under 90%):
   Anakin Skywalker | Champion of Mortis (LOF_070) | 89% of decks | 3x 78%, 2x 11%
   Blue Leader | Scarif Air Support (JTL_096) | 89% of decks | 3x 72%, 2x 11%, 1x 6%
   Hunter | Everyone Get to Cover! (HMW_035) | 89% of decks | 3x 50%, 2x 33%, 1x 6%
@@ -27,7 +27,7 @@ Main deck popular (50-90%):
   Kelnacca | Solitary Master (HMW_036) | 61% of decks | 3x 11%, 2x 33%, 1x 17%
   Kelleran Beq | The Sabered Hand (LOF_100) | 56% of decks | 3x 22%, 2x 33%
   Hyperspace Disaster (SEC_078) | 56% of decks | 2x 39%, 1x 17%
-Main deck flex (under 50%), the 10 most played; 2 rarer not shown (max_flex):
+Main deck flex (50% or less), the 10 most played; 2 rarer not shown (max_flex):
   Rey | Skywalker (LAW_149) | 50% of decks | 2x 33%, 1x 17%
   Ryder Azadi | Restored Governor (ASH_077) | 39% of decks | 3x 6%, 2x 28%, 1x 6%
   Trask Walker (ASH_133) | 39% of decks | 3x 6%, 2x 28%, 1x 6%
@@ -38,9 +38,9 @@ Main deck flex (under 50%), the 10 most played; 2 rarer not shown (max_flex):
   Galen Erso | You'll Never Win (SEC_046) | 22% of decks | 3x 6%, 2x 17%
   No Glory, Only Results (JTL_043) | 22% of decks | 2x 17%, 1x 6%
   Luke Skywalker | Answering the Call (ASH_112) | 22% of decks | 2x 17%, 1x 6%
-Sideboard popular (50-90%):
+Sideboard popular (over 50%, under 90%):
   Hyperspace Disaster (SEC_078) | 61% of decks | 2x 33%, 1x 28%
-Sideboard flex (under 50%):
+Sideboard flex (50% or less):
   Trask Walker (ASH_133) | 39% of decks | 2x 28%, 1x 11%
   Lost and Forgotten (LAW_133) | 39% of decks | 2x 22%, 1x 17%
   Rey | Skywalker (LAW_149) | 39% of decks | 2x 6%, 1x 33%
