@@ -9,5 +9,3 @@ Ranks 1-6; next page: offset 6:
 4. Outer Rim Constable (SEC_163) | Unit, Aggression, cost 2 | 163 decks (29.1%) | 3x 3.2%, 2x 18.4%, 1x 11.3%
 5. Blue Leader | Scarif Air Support (JTL_096) | Unit, Command/Heroism, cost 3 | 155 decks (27.7%) | 3x 17.3%, 2x 7.1%, 1x 4.5%
 6. Bo-Katan Kryze | Alone (SEC_051) | Unit, Vigilance/Heroism, cost 9 | 153 decks (27.3%) | 3x 20.2%, 2x 6.6%, 1x 1.6%
-Key: deck counts and % are of all decks in the window (every placement). A deck counts if it runs the card in its main deck, its sideboard or both: SWU Meta Stats does not tell them apart (get_archetype does, for one leader + base). 3x/2x/1x = % of all decks with that many copies in the main deck or in the sideboard; a deck running different counts in the two is in both, so these can add up to more than the total. Usage is per card name, so all printings count together. SWU Meta Stats has no per-card win rates.
-Next: cards [ids or names] to check a shortlist; get_archetype for one leader + base's card choices; get_card for a card's text.

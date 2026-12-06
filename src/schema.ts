@@ -36,14 +36,67 @@ export function unknownArgsMessage(keys: string[], valid: string[], hints: Recor
 }
 
 /**
+ * A published input schema without what carries no information for a caller: "$schema" (MCP's
+ * default dialect anyway) and integer bounds that only restate JavaScript's safe-integer range
+ * (zod adds them to every .int()). Validation is zod's and keeps them.
+ */
+export function leanJsonSchema(json: Record<string, unknown>): Record<string, unknown> {
+  const walk = (v: unknown, inProperties = false): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x));
+    if (!v || typeof v !== "object") return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) {
+      // Under "properties" the keys are argument names, never keywords.
+      if (!inProperties) {
+        if (k === "$schema") continue;
+        if ((k === "maximum" && x === Number.MAX_SAFE_INTEGER) || (k === "minimum" && x === -Number.MAX_SAFE_INTEGER)) continue;
+      }
+      out[k] = walk(x, !inProperties && k === "properties");
+    }
+    return out;
+  };
+  return walk(json) as Record<string, unknown>;
+}
+
+type Issue = { path?: ReadonlyArray<PropertyKey | { key: PropertyKey }>; code?: string };
+
+/**
+ * One issue per argument once its type is wrong: zod also measures a string against an array's
+ * length limit, so cards: "Han Solo" said "expected array, received string" and then "expected
+ * string to have <=4 characters", which reads as a limit on the name.
+ */
+export function oneIssuePerArgument<I extends Issue>(issues: readonly I[]): I[] {
+  const key = (i: Issue) => JSON.stringify((i.path ?? []).map((p) => (typeof p === "object" ? p.key : p)));
+  const wrongType = new Set(issues.filter((i) => i.code === "invalid_type").map(key));
+  return issues.filter((i) => i.code === "invalid_type" || !wrongType.has(key(i)));
+}
+
+/**
  * z.object for a tool's (or a nested entry's) arguments that rejects unknown keys with
- * unknownArgsMessage. Same shape, parsing and defaults as z.object otherwise.
+ * unknownArgsMessage. Same shape, parsing and defaults as z.object otherwise; its published JSON
+ * Schema is lean (leanJsonSchema) and a wrongly typed argument gets one message.
  */
 export function toolInput<T extends z.ZodRawShape>(shape: T, hints: Record<string, string> = {}) {
   const valid = Object.keys(shape);
-  return z.strictObject(shape, {
+  const schema = z.strictObject(shape, {
     error: (iss) => (iss.code === "unrecognized_keys" ? unknownArgsMessage(iss.keys, valid, hints) : undefined),
   });
+  // The MCP SDK validates with ~standard.validate and lists the schema from ~standard.jsonSchema.
+  const std = schema["~standard"];
+  type Result = Awaited<ReturnType<typeof std.validate>>;
+  const tidy = (r: Result): Result => (r.issues ? { ...r, issues: oneIssuePerArgument(r.issues) } : r);
+  schema["~standard"] = {
+    ...std,
+    validate: (value) => {
+      const r = std.validate(value);
+      return r instanceof Promise ? r.then(tidy) : tidy(r);
+    },
+    jsonSchema: {
+      input: (o) => leanJsonSchema(std.jsonSchema.input(o)),
+      output: (o) => leanJsonSchema(std.jsonSchema.output(o)),
+    },
+  };
+  return schema;
 }
 
 // ---- Deck inputs (check_deck and compare_deck) ---------------------------------------------
@@ -58,14 +111,30 @@ const deckEntry = toolInput({
   count: z.number().int().min(1),
 });
 
-/** A deck as the deck tools take it: deck_json, or leader, base, deck and sideboard. */
+/** A card entry described once by deck's entries: the same fields, without the examples. */
+const shortEntry = toolInput({ id: z.string().optional(), name: z.string().optional(), count: z.number().int().min(1) });
+
+/**
+ * A deck as check_deck takes it: deck_json, or leader, base, deck and sideboard. check_deck,
+ * listed first, describes it in full; the other deck tools take deckFieldsShort.
+ */
 export const deckFields = {
   deck_json: z.string().optional().describe("SWUDB deck JSON export, as text; entries may use names too"),
   name: z.string().optional().describe("Deck name for the report and the export"),
   leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010', or name"),
   base: z.string().optional().describe("Base card id, e.g. 'HMW_024', or name"),
   deck: z.array(deckEntry).optional(),
-  sideboard: z.array(deckEntry).optional(),
+  sideboard: z.array(shortEntry).optional().describe("Entries as in deck"),
+};
+
+/** deckFields with short descriptions, for the deck tools after check_deck. Same validation. */
+export const deckFieldsShort = {
+  deck_json: z.string().optional().describe("SWUDB deck JSON export, as text"),
+  name: z.string().optional().describe("Deck name"),
+  leader: z.string().optional().describe("Leader card id or name"),
+  base: z.string().optional().describe("Base card id or name"),
+  deck: z.array(shortEntry).optional().describe("Main deck: {id or name, count} per card, as check_deck takes it"),
+  sideboard: z.array(shortEntry).optional().describe("Sideboard, entries as in deck"),
 };
 
 type DeckEntryArg = { id?: string; name?: string; count: number };

@@ -11,4 +11,3 @@ SWU Meta Stats cannot search by card, so lists 1-8 of the 8 matching the other f
    runs: Trask Walker 2 sideboard
 5. list 7, 2026-11-15 #54 | 1-2-0 matches (games 3-4-0) | zephilix | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 51 main + 10 sideboard | PLANETARY QUALIFIER @ Tabletop Village (tournament_id 50331)
    runs: Trask Walker 2 main + 1 sideboard
-full: true (with tournament_id, player or offset/limit to pick lists) adds each list's cards as check_deck arguments.

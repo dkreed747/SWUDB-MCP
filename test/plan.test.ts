@@ -45,21 +45,20 @@ test("paid mode: get_matchup_table after get_matchups, get_deck_profile, and sib
   );
   assert.equal(names.indexOf("get_matchup_table"), names.indexOf("get_matchups") + 1);
   const table = tools.find((x) => x.name === "get_matchup_table");
-  assert.match(table.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
   assert.deepEqual(Object.keys(table.inputSchema.properties), ["format", "window", "start_date", "end_date", "top", "archetypes", "min_matches"]);
   const matchups = tools.find((x) => x.name === "get_matchups");
   assert.doesNotMatch(matchups.description, /not offered/);
   assert.match(matchups.description, /get_matchup_table shows the most played archetypes against each other in one call\./);
-  assert.match(tools.find((x) => x.name === "get_meta").description, /get_matchup_table \(the most played archetypes against each other\)/);
-  // Apart from the new tool, only those two descriptions differ from free mode, and
-  // search_decklists' card scan, which covers more lists per call in paid mode.
+  // Apart from the new tools, only get_matchups' description differs from free mode (the server
+  // instructions name get_matchup_table for the rest), and search_decklists' card scan, which
+  // covers more lists per call in paid mode.
   const changed = tools.filter((x) => {
     const f = free.find((y) => y.name === x.name);
     return f && JSON.stringify(f) !== JSON.stringify(x);
   });
   assert.deepEqual(
     changed.map((x) => x.name),
-    ["get_meta", "search_decklists", "get_matchups"],
+    ["search_decklists", "get_matchups"],
   );
   const scans = (ts: any[]) => ts.find((x) => x.name === "search_decklists").description.match(/scans the newest (\d+) lists/)[1];
   assert.deepEqual([scans(free), scans(tools)], ["50", "500"]);

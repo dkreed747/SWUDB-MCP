@@ -181,7 +181,7 @@ test("get_deck_profile: the 8 Tarfful lists, every card looked up with two name 
   assert.equal(fake.calls.filter((u) => u.startsWith(`${API}/cards/search`)).length, 2);
   assert.equal(fake.calls.length, 6);
   assert.match(res.text, /\nSample: all 8 matching lists; the profile rests on 8 lists\.\nNote: only 8 lists, so a single list moves the median and range; treat them as anecdotes\.\n\n/);
-  assert.match(res.text, /\nNext: check_deck for your own deck's numbers; compare_deck for card choices against one archetype; get_deckbuilding_guide for how to read them\.\n/);
+  assert.match(res.text, /\nThese numbers describe the lists' shape, not their card choices, and are not targets\.$/);
   assertGolden("get_deck_profile.txt", res.text);
 
   // A warm isolate has every card memoised: no name search again, only the leader id and the lists.
@@ -207,7 +207,6 @@ test("get_deck_profile with your deck: yours beside each line, from the same num
   assert.match(res.text, /\nMain deck: yours 50; /);
   assert.match(res.text, /\nSideboard: yours 10; /);
   assert.match(res.text, /\n {2}cost .* {2}yours\n/);
-  assert.match(res.text, /"yours" is the deck given/);
   // The leader by id was already looked up, the base and cards by name in one more search.
   assert.equal(fake.calls.filter((u) => u.startsWith(`${API}/cards/search`)).length, 3);
 });

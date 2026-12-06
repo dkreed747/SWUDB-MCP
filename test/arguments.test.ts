@@ -82,3 +82,27 @@ test("documented calls still work, and _meta beside the arguments is not an unkn
     await client.close();
   }
 });
+
+test("a list argument given as a string gets one message, not a length limit on the string", async (t) => {
+  const up = fakeUpstream(t, {}).upstream;
+  for (const tool of ["search_decklists", "get_card_usage"]) {
+    const res = await callTool(up, tool, { cards: "Han Solo, Worth the Risk" }, { plan: "paid" });
+    assert.equal(res.isError, true, tool);
+    assert.equal(res.text, `${PREFIX} ${tool}: cards: Invalid input: expected array, received string`);
+  }
+  // Limits still apply to a real list, and a wrong type inside one is still named.
+  const many = await callTool(up, "search_decklists", { cards: ["a", "b", "c", "d", "e"] });
+  assert.match(many.text, /cards: Too big: expected array to have <=4 items/);
+  const inner = await callTool(up, "check_deck", { leader: "HMW_010", base: "HMW_024", deck: [{ id: "HMW_038", count: "3" }] });
+  assert.match(inner.text, /deck\.0\.count: Invalid input: expected number, received string/);
+});
+
+test("published input schemas carry no $schema and no safe-integer bounds; real bounds stay", async (t) => {
+  const tools = await listTools(fakeUpstream(t, {}).upstream, { plan: "paid" });
+  assert.doesNotMatch(JSON.stringify(tools), /\$schema|9007199254740991/);
+  const meta = tools.find((x) => x.name === "get_meta").inputSchema.properties;
+  assert.deepEqual([meta.min_decks.minimum, meta.min_decks.maximum, meta.limit.maximum, meta.offset.minimum], [1, undefined, 50, 0]);
+  const deck = tools.find((x) => x.name === "check_deck").inputSchema.properties.deck.items;
+  assert.deepEqual(deck.properties.count, { type: "integer", minimum: 1 });
+  assert.deepEqual(deck.required, ["count"]);
+});

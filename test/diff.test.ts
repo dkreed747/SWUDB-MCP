@@ -102,7 +102,7 @@ test("diff_decks: two decks given as check_deck takes them, the second reusing t
   // One whole-set fetch: B's cards all come from A's.
   assert.deepEqual(fake.calls, [`${API}/cards/hmw`]);
   assert.match(res.text, /\nA and B share 46 of 50 main-deck cards and 7 of A's 10 \(B: 7\) sideboard cards\.\n/);
-  assert.match(res.text, /\nMoved between main deck and sideboard \(same total\):\n {2}Log Trap \(HMW_149\): A 2 sideboard; B 2 main\n/);
+  assert.match(res.text, /\nMoved between main deck and sideboard \(same total\):\n {2}Log Trap \(HMW_149\): A 2 sideboard; B 2 main$/);
   assert.doesNotMatch(res.text, /Overgrowth/);
   assertGolden("diff_decks.txt", res.text);
 });
@@ -116,5 +116,5 @@ test("diff_decks: a missing side or an unknown argument inside a deck names whic
   // A search_decklists check_deck object for an Eternal list carries format; it is accepted.
   const eternal = fakeUpstream(t, { [`${API}/cards/hmw`]: fixture("swudb/cards-hmw-deck.json") });
   const same = await callTool(eternal.upstream, "diff_decks", { a: { ...A, format: "eternal" }, b: A });
-  assert.match(same.text, /\nA and B share 50 of 50 main-deck cards and 10 of 10 sideboard cards\.\nTheir cards are the same, copy for copy\.\n/);
+  assert.match(same.text, /\nA and B share 50 of 50 main-deck cards and 10 of 10 sideboard cards\.\nTheir cards are the same, copy for copy\.$/);
 });

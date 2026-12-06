@@ -345,9 +345,8 @@ export function registerMechanicsTool(server: McpServer, up: Upstream): void {
     "get_mechanics",
     {
       description: `What a Star Wars: Unlimited main set's keywords and tokens are, or what one keyword means, in one call.
-With set (e.g. "HMW"): the keywords the set introduced (no card in an earlier main set has them) and the earlier keywords it uses with the set each first appeared in, each with a card count and its reminder text quoted from a named card, then the set's token cards, marked new or not.
-With keyword (e.g. "Fortify"): the first main set with it, its reminder text and older wordings, and how many cards per main set have it.
-Use it instead of reading cards to learn what a set adds or what a keyword does; then search_cards with k:<keyword> (and s:<set>) lists the cards. Derived from swu-db card data at request time: keywords and tokens only, not named abilities, traits or set themes.`,
+With set (e.g. "HMW"): the keywords the set introduced and the earlier ones it uses, each with a card count and its reminder text, then the set's tokens. With keyword (e.g. "Fortify"): the first main set with it, its reminder text and older wordings, and cards per main set.
+Use it instead of reading cards to learn what a set adds or what a keyword does; search_cards with k:<keyword> (and s:<set>) lists the cards. Keywords and tokens only, derived from swu-db card data: not named abilities, traits or set themes.`,
       inputSchema: toolInput({
         set: z.string().optional().describe('Main set code, any case, e.g. "HMW" or "sor" (list_sets has the codes)'),
         keyword: z.string().optional().describe('One keyword, any case, e.g. "Fortify" or "raid"'),

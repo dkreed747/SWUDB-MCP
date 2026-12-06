@@ -65,8 +65,8 @@ or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or
 export function instructions(plan: Plan): string {
   return [
     "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
-    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates and analyses a deck (rotation and suspensions), diff_decks diffs two decks.",
-    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists, also by card; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks${plan === "paid" ? ", get_deck_profile its numbers against real lists' shape" : ""}. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets, get_mechanics explains a set's keywords and tokens, check_deck validates and analyses a deck, diff_decks diffs two decks.",
+    `Tournament meta (data from SWU Meta Stats, swumetastats.com, sourced from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists, also by card; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks${plan === "paid" ? ", get_deck_profile its numbers against real lists' shape" : ""}. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
     `Before building, tuning or judging a deck, read ${GUIDE_TOOL} once.`,
   ].join("\n");
 }
@@ -170,7 +170,7 @@ export function createServer(up: Upstream, opts: ServerOptions = {}) {
   server.registerTool(
     "search_cards",
     {
-      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality. One row per card: id, name, type, aspects, cost, power/HP, arena (where swu-db lists one), traits, rarity, market price and rules text; reprints share a row ("also printed as ...", see all_printings), variant printings are labelled, tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
+      description: `Find Star Wars: Unlimited cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality, one row per card; reprints share a row (all_printings splits them), tokens are cards too (name:beast). For one card in full use get_card; to validate a deck use check_deck, which checks legality itself; for what tournament decks actually run, get_card_usage or get_archetype.
 ${SYNTAX}`,
       inputSchema: toolInput({
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
@@ -217,7 +217,7 @@ ${SYNTAX}`,
     "get_card",
     {
       description:
-        "One card in full: rules text of both sides, epic action, keywords, market and low price, art URLs, its other printings (variants labelled), and the stats and text of tokens its text creates or gives (tokens have no price). By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, 8 in full and the rest by id (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
+        "One card in full: rules text of both sides, prices, art, its other printings, and the tokens its text creates or gives. By id: one card or token. By name, any case: \"Name, Subtitle\" or \"Name | Subtitle\" gives that card; a name alone gives every card whose name contains it, 8 in full and the rest by id (\"Han Solo\" gives each Han Solo; take the id of the one you mean). To find cards by what they do, use search_cards.",
       inputSchema: toolInput({
         id: z.string().optional().describe("Card or token id, e.g. 'SOR_010', 'jtl-106' or 'HMW_T03'"),
         name: z
@@ -295,7 +295,7 @@ ${SYNTAX}`,
     "list_sets",
     {
       description:
-        "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count and release date: main sets oldest first, each marked Premier legal, legal except N cards (suspended), not Premier legal, or unclear (X of Y cards legal), or unmarked with a note when legality could not be looked up; then promo and special sets.",
+        "Every Star Wars: Unlimited set code (for s: in search_cards and set in get_mechanics) with name, card count, release date and, for main sets, Premier legality; then promo and special sets.",
       inputSchema: toolInput({}),
     },
     async () => {
@@ -324,7 +324,7 @@ ${SYNTAX}`,
   server.registerTool(
     "check_deck",
     {
-      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base; a splash base's epic action (one card ignores an aspect penalty, once per game) and a Force base's text, stated as facts; the off-aspect main-deck cards as splash targets (with a splash base, those its epic action can cover, the others apart), with the chance of having drawn one by rounds 3 and 5; cost curve (printed, and by play cost including aspect penalties: ground and space units, events, upgrades), type/arena/trait breakdown, keywords (the card's own apart from those its text only grants or gains on a condition), turn-1 units (play cost 2 or less) with the chance of one in the opening 6 and after one mulligan, top end (play cost 7+), copies (different cards, how many at 3x, 2x and 1x, the chance of having drawn a copy of a 3-, 2- or 1-of by rounds 3 and 5, and the 1-ofs and 2-ofs by play cost), each unit's power + HP against printed cost x 2 + 2 and its average over unit copies (a heuristic that ignores abilities), each unit costing 4+ listed with its stats difference and the kinds of ability its text shows (When Played, When Defeated, On Attack, Action, other trigger labels as written, its keywords, keywords only granted or conditional, constant ability; a text scan, not a verdict), market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules. For how to read these numbers and build with them: get_deckbuilding_guide.
+      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then the deck's numbers: aspect penalties and splash targets, cost curves, types, keywords, turn-1 units, top end, copies with draw odds, unit stats against cost (a heuristic that ignores abilities), units costing 4+ with the kinds of ability their text shows, price, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules. For how to read these numbers and build with them: get_deckbuilding_guide.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: toolInput({
         ...deckFields,
@@ -338,7 +338,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
           .boolean()
           .optional()
           .describe(
-            "Print each main deck and sideboard card's rules text under its row (default false), to judge cards' roles without a get_card call each. Makes the output several times longer.",
+            "Print each main deck and sideboard card's rules text under its row (default false), to judge cards' roles without a get_card call each. Makes the output about a third longer.",
           ),
       }),
     },

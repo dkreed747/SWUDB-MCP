@@ -6,7 +6,7 @@ import { z } from "zod";
 import { type DeckCard, deckCards } from "./compare.ts";
 import { type Card, cardId, FORMATS, fullName, nameKey, normId } from "./deck.ts";
 import { metaName } from "./metacards.ts";
-import { deckFields, deckInput, toolInput } from "./schema.ts";
+import { deckFieldsShort, deckInput, toolInput } from "./schema.ts";
 import { type ResolvedDeck, resolveDeck, type Upstream } from "./swudb.ts";
 
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
@@ -145,11 +145,6 @@ export function formatDiff(a: DiffSide, b: DiffSide, d: DeckDiff): string {
   else out.push("Their cards are the same, copy for copy.");
   const unknown = [a.unknown.length ? `A: ${a.unknown.join(", ")}` : "", b.unknown.length ? `B: ${b.unknown.join(", ")}` : ""].filter(Boolean);
   if (unknown.length) out.push(`Not compared (no such card on swu-db; check_deck says why): ${unknown.join("; ")}.`);
-  out.push(
-    "",
-    "Key: cards match by name and subtitle, so reprints and variant printings are one card (their ids are listed together). Counts are copies; a card listed under one section shows its other section's copies in brackets. A card whose total is unchanged and only moved between main deck and sideboard is listed once, under Moved.",
-    "Next: check_deck with either deck to validate and analyse it; compare_deck to hold one against its archetype's tournament decks.",
-  );
   return out.join("\n");
 }
 
@@ -194,22 +189,25 @@ async function diff(args: { a: DeckArgs; b: DeckArgs }, upstream: Upstream): Pro
   return formatDiff(side(ra, ca.unknown), side(rb, cb.unknown), diffDecks(ca.cards, cb.cards));
 }
 
-const deckSide = (which: string) =>
+const deckSide = (description: string) =>
   toolInput({
-    ...deckFields,
+    ...deckFieldsShort,
     // search_decklists' check_deck objects carry format: "eternal" for Eternal lists.
-    format: z.enum(FORMATS).optional().describe("Accepted so check_deck arguments paste unchanged; the diff does not depend on it."),
-  }).describe(
-    `Deck ${which}, as check_deck takes a deck: deck_json (a SWUDB JSON export, as text) or leader, base and deck (and sideboard), each card an id or a name. A "check_deck: {...}" object from search_decklists full: true goes here unchanged.`,
-  );
+    format: z.enum(FORMATS).optional().describe("Accepted so check_deck arguments paste unchanged; ignored."),
+  }).describe(description);
 
 export function registerDiffTool(server: McpServer, up: Upstream): void {
   server.registerTool(
     "diff_decks",
     {
-      description: `What changed between two decks (a and b): leader and base first, then how many cards they share, then the cards only in A, only in B and in both at different counts, main deck and sideboard apart, and cards that only moved between main deck and sideboard on one line each. Reprints and variant printings count as the same card. Use it to compare two tournament lists (search_decklists full: true gives each as an object to pass as a or b), or your deck (a SWUDB export) with a list.
+      description: `What changed between two decks (a and b): leader and base, how many cards they share, then the cards only in A, only in B and in both at different counts, main deck and sideboard apart; a card whose total is unchanged and only moved between main deck and sideboard is listed once, under Moved. Cards match by name and subtitle, so reprints and variant printings are one card. Use it to compare two tournament lists, or your deck (a SWUDB export) with a list.
 It diffs only: check_deck validates a deck, compare_deck holds one against its archetype's tournament decks.`,
-      inputSchema: toolInput({ a: deckSide("A"), b: deckSide("B") }),
+      inputSchema: toolInput({
+        a: deckSide(
+          'Deck A, as check_deck takes a deck: deck_json (a SWUDB JSON export, as text) or leader, base and deck (and sideboard), each card an id or a name. A "check_deck: {...}" object from search_decklists full: true goes here unchanged.',
+        ),
+        b: deckSide("Deck B, in the same form as a."),
+      }),
     },
     async (args) => {
       try {

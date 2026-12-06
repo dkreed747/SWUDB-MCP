@@ -39,16 +39,15 @@ import {
   type DecklistFilters,
   decklistPage,
   decklistRefs,
-  LEADER_DESC,
-  META_SOURCE,
+  LEADER_SHORT,
   type MetaToolOptions,
   metaWindow,
   parseAspects,
   plural,
   SEARCH_PLACEMENTS,
-  windowFields,
+  windowFieldsShort,
 } from "./metatools.ts";
-import { deckFields, deckInput, toolInput } from "./schema.ts";
+import { deckFieldsShort, deckInput, toolInput } from "./schema.ts";
 import { META_TTL, MetaInputError, memoPut, type Upstream } from "./swumetastats.ts";
 import { getCard, resolveDeck } from "./swudb.ts";
 
@@ -339,13 +338,8 @@ async function deckProfile(args: ProfileArgs, up: Upstream, opts: MetaToolOption
     return out.join("\n");
   }
   out.push("", ...profileLines(shapes, yours), "");
-  out.push(
-    `Key: each line is one number per list over the sample, as check_deck prints it for one deck: median${shapes.length >= QUARTILES_FROM ? ", middle half (the middle 50% of lists)" : ""} and range (lowest to highest)${yours ? '; "yours" is the deck given' : ""}. Play cost is printed cost plus the aspect penalty against each list's own leader and base, without a splash base's epic action. The numbers describe the lists' shape, not their card choices, and are not targets.`,
-  );
-  out.push(
-    "Next: check_deck for your own deck's numbers; compare_deck for card choices against one archetype; get_deckbuilding_guide for how to read them.",
-  );
-  out.push(META_SOURCE);
+  // Kept beside the numbers: a median read as a target turns a benchmark into a copy.
+  out.push("These numbers describe the lists' shape, not their card choices, and are not targets.");
   return out.join("\n");
 }
 
@@ -356,11 +350,10 @@ export function registerProfileTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "get_deck_profile",
     {
-      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of main deck and sideboard size, units (ground, space), events, upgrades, turn-1 units (play cost ${EARLY_COST} or less) and the chance of one in the opening hand, the play-cost curve by role, top end (play cost ${TOP_COST}+), units costing ${IMPACT_COST}+, average unit stats against cost x 2 + 2, different main-deck cards and how many run at 3+, 2 and 1 copies, splash targets (off-aspect copies and cards) and how many lists run a splash or Force base. Computed per list as check_deck computes them, so they compare directly; it shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
-Profiles the newest ${cap.lists} matching lists per call (lists: fewer; a field-wide sample stops earlier at ${cap.names} different cards) and says how many it rests on; lists with a card it cannot look up are left out and counted. For how to read the numbers: get_deckbuilding_guide.
-${META_SOURCE}`,
+      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of check_deck's numbers (deck size, unit, event and upgrade counts, turn-1 units, play-cost curve by role, top end, units costing ${IMPACT_COST}+, unit stats, copies, splash targets, splash and Force bases), computed per list as check_deck computes them (play cost against each list's own leader and base, without a splash base's epic action), so they compare directly. It shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
+Profiles the newest ${cap.lists} matching lists per call (lists: fewer; a field-wide sample stops earlier at ${cap.names} different cards) and says how many it rests on; lists with a card it cannot look up are left out and counted. For how to read the numbers: get_deckbuilding_guide.`,
       inputSchema: toolInput({
-        leader: z.string().optional().describe(LEADER_DESC),
+        leader: z.string().optional().describe(LEADER_SHORT),
         base: z.string().optional().describe('Base card id, base name, or group label ("Vigilance 30 HP")'),
         leader_aspect: z.string().optional().describe('Only leaders with this aspect, e.g. "Command". One aspect: for a pairing, give a leader.'),
         base_aspect: z.string().optional().describe('Only bases of this aspect, e.g. "Vigilance". Not together with base.'),
@@ -369,12 +362,12 @@ ${META_SOURCE}`,
           .optional()
           .describe('"top8" (default: made a top 8), "winners" (won the tournament) or "all".'),
         lists: z.number().int().min(1).max(cap.lists).optional().describe(`Lists to profile, newest first: default and max ${cap.lists}.`),
-        ...windowFields,
+        ...windowFieldsShort,
         deck_json: z.string().optional().describe("Your deck as a SWUDB JSON export (optional), to show it beside the sample; entries may use names."),
         your_leader: z.string().optional().describe("Your deck's leader (id or name), to show your deck beside the sample; with your_base and deck."),
         your_base: z.string().optional().describe("Your deck's base (id or name)."),
-        deck: deckFields.deck.describe("Your deck's main deck (optional), entries as check_deck takes them."),
-        sideboard: deckFields.sideboard,
+        deck: deckFieldsShort.deck.describe("Your deck's main deck (optional): {id or name, count} per card, as check_deck takes it."),
+        sideboard: deckFieldsShort.sideboard,
       }),
     },
     async (args) => {

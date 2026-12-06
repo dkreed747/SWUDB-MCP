@@ -9,7 +9,7 @@ import { registerMetaTools } from "../src/metatools.ts";
 import { API } from "../src/swudb.ts";
 import { clearMetaMemo, META_API } from "../src/swumetastats.ts";
 import type { Upstream } from "../src/upstream.ts";
-import { assertGolden, callTool, fakeUpstream, fixture, hang, json, listTools, type Reply, type ToolResult } from "./helpers.ts";
+import { assertGolden, callTool, fakeUpstream, fixture, hang, json, listTools, type Reply, serverInstructions, type ToolResult } from "./helpers.ts";
 
 const NOW = new Date("2026-12-01T12:00:00Z");
 const BOUNDS = `${META_API}/api/meta-boundaries?format=Premier`;
@@ -110,7 +110,7 @@ test("get_meta passes filters upstream with normalised format, aspects and windo
   assert.equal(res.isError, false, res.text);
   assert.deepEqual(fake.calls, [BOUNDS, url, `${META_API}/api/tierlist?mode=kyberscore&${PREV}`]);
   assert.match(res.text, /Filters: placement top8 \(deck counts and shares cover only those decks; WR and matches are SWU Meta Stats' figures for all of the archetype's decks\); leaders with Command \+ Heroism; Vigilance bases; name contains "Tarfful"\./);
-  assert.match(res.text, /\nNo archetypes match\.\n/);
+  assert.match(res.text, /\nNo archetypes match\.$/);
 });
 
 test("get_meta Eternal and custom dates reach upstream as given", async (t) => {
@@ -145,7 +145,8 @@ test("a single day (start_date == end_date) reaches upstream as that day to the 
   assert.equal(res.isError, false, res.text);
   assert.deepEqual(fake.calls.slice(0, 3), [BOUNDS, `${META_API}/api/archetypes?${q}`, `${META_API}/api/tierlist?mode=kyberscore&${q}`]);
   assert.match(res.text, /^Meta: Premier, custom dates 2026-11-22 to 2026-11-22 \(inside meta window "HMW \(Post Suspension\)", 2026-11-09 to 2026-11-26\)\n558 decks in the date range\./);
-  assert.match(res.text, /\nKey: deck % = share of all decks in the date range; .* tier = SWU Meta Stats' KyberScore tier computed over the same dates, before any filter here/);
+  // The fixed key (what each column means) is in get_meta's description, not repeated per call.
+  assert.doesNotMatch(res.text, /\nKey: /);
 });
 
 test("get_meta by win rate hides small samples and says how many", async (t) => {
@@ -251,7 +252,7 @@ test("get_archetype with only a leader id picks its most played base and lists t
   assert.match(res.text, /\n {2}Latts Razzi \| Deadly Whipmaster \(LAW_039\) \| 94% of decks \| 3x 72%, 2x 22%\n/);
   assert.match(res.text, /\nBase cards played: Kachirho \(HMW_021\) 6\n/);
   // A tournament can hold several lists of one leader: the hint goes through the standing, not "full".
-  assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579\} lists this leader's lists from that tournament \(often several\), each with its standing and player; the best finish above placed #7\. Then add "player"/);
+  assert.match(res.text, /\nNext: search_decklists \{"leader": "HMW_010", "tournament_id": 50579\} lists this leader's lists from that tournament \(often several; the best finish above placed #7\); add "player" from that list's line and "full": true/);
   assert.doesNotMatch(res.text, /Note: only/); // 1210 decks is not thin
   // SWU Meta Stats groups a card in exactly 50% of decks as flex (9 of 18 here); the headings say so.
   assert.match(res.text, /\nMain deck popular \(over 50%, under 90%\):\n/);
@@ -603,7 +604,7 @@ test("get_matchups min_matches, sort and opponent", async (t) => {
   const best = await call(fake.upstream, "get_matchups", { ...base, min_matches: 4, sort: "best", limit: 1 });
   assert.match(lines(best.text, /^vs /)[0], /^vs Wicket /);
   const opp = await call(fake.upstream, "get_matchups", { ...base, opponent: "doctor hemlock" });
-  assert.match(opp.text, /\n1 opponent archetype against Doctor Hemlock \| Emotion Has No Place Here \(HMW_003\); 0 with at least 5 matches \(min_matches\), most played first\. Hidden as too small to judge: 1 opponent with 2 matches between them\.\n/);
+  assert.match(opp.text, /\n1 opponent archetype against Doctor Hemlock \| Emotion Has No Place Here \(HMW_003\); 0 with at least 5 matches \(min_matches\), most played first\. Hidden as too small to judge: 1 opponent with 2 matches between them\.$/);
   const opp1 = await call(fake.upstream, "get_matchups", { ...base, opponent: "HMW_003", min_matches: 1 });
   assert.match(opp1.text, /\nvs Doctor Hemlock \| Emotion Has No Place Here \(HMW_003\) \/ Cunning 30 HP \| 2 matches \| 1-0-1 \| WR 50\.0%/);
 });
@@ -693,9 +694,12 @@ test("get_matchups in a thin window, with no decks, and on errors", async (t) =>
 test("the meta tools are registered by createServer", async (t) => {
   const names = (await listTools(fakeUpstream(t, {}).upstream)).map((x) => x.name);
   for (const n of ["get_meta", "get_archetype", "search_decklists", "get_matchups", "get_card_usage"]) assert.ok(names.includes(n), n);
-  for (const x of await listTools(fakeUpstream(t, {}).upstream))
-    if (["get_meta", "get_archetype", "search_decklists", "get_matchups", "get_card_usage"].includes(x.name))
-      assert.match(x.description, /\nData from SWU Meta Stats \(swumetastats\.com\), sourced from Melee\.gg tournament results\.$/);
+  // The data's source is named once, in the server instructions, not in every meta tool.
+  assert.match(
+    (await serverInstructions(fakeUpstream(t, {}).upstream)) ?? "",
+    /\(data from SWU Meta Stats, swumetastats\.com, sourced from Melee\.gg results\)/,
+  );
+  for (const x of await listTools(fakeUpstream(t, {}).upstream)) assert.doesNotMatch(x.description, /swumetastats\.com/, x.name);
   const res = await callTool(fakeUpstream(t, {}).upstream, "get_meta", { format: "standard" });
   assert.match(res.text, /^Error: Unknown format "standard"/);
 });
@@ -734,7 +738,10 @@ test("get_card_usage default: the most played cards of the current window, expli
   assert.match(res.text, /\nFilters: units, events and upgrades \(leaders and bases: card_type, or get_meta for archetypes\)\. Ranked by decks playing them\.\nRanks 1-6; next page: offset 6:\n/);
   // totalUsage and pct1-3 are percentages upstream; shown as % of the window's decks.
   assert.match(res.text, /\n1\. Hyperspace Disaster \(SEC_078\) \| Event, Vigilance, cost 7 \| 223 decks \(39\.8%\) \| 3x 5\.2%, 2x 25\.9%, 1x 20\.4%\n/);
-  assert.match(res.text, /\nKey: deck counts and % are of all decks in the window \(every placement\)\./);
+  // The fixed key is in the description, not repeated per call.
+  assert.doesNotMatch(res.text, /\nKey: /);
+  const desc = (await listTools(fake.upstream)).find((x) => x.name === "get_card_usage").description;
+  assert.match(desc, /a deck running different counts in the two is in both copy columns, so they can add up to more than the total/);
   assertGolden("get_card_usage.txt", res.text);
 });
 
@@ -753,7 +760,7 @@ test("get_card_usage cards: an id, a name in any case and a name without subtitl
   assert.match(body[1], /^Hyperspace Disaster \(SEC_078\) \| Event, Vigilance, cost 7 \| 357 decks \(29\.4%\) \| /);
   assert.equal(body[2], '"Han Solo" matches at least 10 cards; the 6 most played:');
   assert.match(res.text, /\n {2}Han Solo \| Never Tell Me the Odds \(JTL_017\) \| Leader, Cunning\/Heroism \| leader of 40 decks \(3\.3%\)\n/);
-  assert.match(res.text, /\n {2}Han Solo \| Gamblin' Man \(IC27_155\) \| Unit, Cunning\/Heroism, cost \d+ \| in no decks\n/);
+  assert.match(res.text, /\n {2}Han Solo \| Gamblin' Man \(IC27_155\) \| Unit, Cunning\/Heroism, cost \d+ \| in no decks$/);
   assertGolden("get_card_usage_cards.txt", res.text);
 });
 
@@ -816,7 +823,7 @@ test("get_card_usage listing pages across upstream pages and stops at unplayed c
   assert.match(res.text, /\nRanks 46-53; no card after rank 53 was played in this window:\n46\. Card 45 /);
   assert.equal(lines(res.text, /^\d+\. /).length, 8);
   const past = await call(fake.upstream, "get_card_usage", { offset: 60, limit: 5 });
-  assert.match(past.text, /\nNo card from rank 61 on was played in this window\.\n/);
+  assert.match(past.text, /\nNo card from rank 61 on was played in this window\.$/);
 });
 
 test("get_card_usage: 429, timeout and bad input are model-readable errors", async (t) => {
@@ -901,7 +908,8 @@ test("get_matchup_table default: top 8 of the current window, grouped bases, bot
     }
   }
   assert.match(res.text, /\nAgainst the other 7, best first: #\d+ /);
-  assert.match(res.text, /\nNext: get_matchups \{"leader": "[A-Z0-9]+_\d+", "base": "Vigilance 30 HP"\} for one archetype against every opponent/);
+  // The caveats a reader needs at the numbers stay in the output.
+  assert.match(res.text, /\n95% range: where the true win rate plausibly lies \(Wilson interval\); a wide range means too few matches to call the matchup\. A mirror has no win rate for its archetype .* left out of the overall WR\.$/);
   assertGolden("get_matchup_table.txt", res.text);
 });
 
@@ -1031,11 +1039,10 @@ test("free mode registers no get_matchup_table, and its tools never request /api
   await assert.rejects(call(fake.upstream, "get_matchup_table", {}), /Tool get_matchup_table not found/);
 });
 
-test("paid mode points get_meta's Next hint at get_matchup_table; free mode does not", async (t) => {
+test("get_meta's output is the same in paid and free mode: no generic Next hint", async (t) => {
   const fake = fakeUpstream(t, metaRoutes());
   const free = await call(fake.upstream, "get_meta", { limit: 1 });
   const p = await call(fake.upstream, "get_meta", { limit: 1 }, "paid");
-  assert.doesNotMatch(free.text, /get_matchup_table/);
-  assert.match(p.text, /; get_matchup_table for how the top archetypes do against each other; search_decklists for complete lists\.$/);
-  assert.equal(p.text.replace("get_matchup_table for how the top archetypes do against each other; ", ""), free.text);
+  assert.doesNotMatch(free.text, /\nNext: /);
+  assert.equal(p.text, free.text);
 });

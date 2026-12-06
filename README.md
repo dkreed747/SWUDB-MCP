@@ -36,7 +36,10 @@ The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `
 `get_deck_profile` its numbers against the shape of real lists, and `diff_decks` shows what
 changed between two lists. The server also sends a short overview of which tool to use when as its
 MCP `instructions`; each tool's own description stands on its own for clients that do not
-show those.
+show those (only the data's source is named there alone). What is the same on every call,
+such as what a column means, is in the tool's description; the output keeps what depends on
+the call: sample-size warnings, the 95% range caveat, and next-call hints that carry this
+call's ids or offsets.
 
 ## Deck-building skill
 
