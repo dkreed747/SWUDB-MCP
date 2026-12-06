@@ -16,7 +16,7 @@ All notable changes to this project are documented here. The format is based on
 - `check_deck` `include_text` (default false): each main deck and sideboard card's rules
   text under its row.
 - A deck-building skill, `skills/swu-deckbuilding/SKILL.md`: its mission, the player's
-  priorities, the owner's deck-building principles (stat efficiency, immediate impact from
+  priorities, the owner's deck-building principles (stat efficiency, impact on the board from
   cost 4, curve, resource efficiency) with draft reasoning, brief general guidance, and a workflow with the tools. Usable as an
   Agent Skill in Claude Code or claude.ai, and served by the server as the MCP resource
   `skill://swu-deckbuilding/SKILL.md` and the prompt `build_deck` (optional `idea` and

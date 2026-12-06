@@ -28,7 +28,7 @@ export function registerSkill(server: McpServer) {
     {
       title: "Star Wars: Unlimited deck-building guidance",
       description:
-        "How to build, tune or judge a deck with a player: priorities, the owner's principles (stat efficiency, immediate impact from cost 4, curve, resource efficiency), and how to use check_deck, compare_deck and the meta tools. Read before building or judging a deck.",
+        "How to build, tune or judge a deck with a player: priorities, the owner's principles (stat efficiency, impact on the board from cost 4, curve, resource efficiency), and how to use check_deck, compare_deck and the meta tools. Read before building or judging a deck.",
       mimeType: "text/markdown",
     },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: SKILL_MD }] }),

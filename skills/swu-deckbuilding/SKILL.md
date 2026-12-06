@@ -65,22 +65,24 @@ A `stats -3` unit that removes an enemy unit when played may be the best card in
 deck; a `stats -1` unit whose ability rarely matters is a candidate to cut. The number
 ignores abilities entirely, so it cannot answer the question for you.
 
-### Cost 4 and up: immediate impact
+### Cost 4 and up: impact on the board
 
-From cost 4 up, a unit should have an immediate impact on the board to be great. If its
-impact is not immediate, it should need as few other things as possible to "go right" to
-be worth it.
+Beyond cost 4, make sure cards are impacting the board in your favour. This is a loose
+rule that takes judgement, not a checklist. Impact when played is the most common and
+most reliable way a 4+ cost card earns its place, and the fewer other things that have
+to go right, the better. Equally valid ways: stats strong enough for the cost that the
+unit swings the board just by being there, or a powerful When Defeated (or other delayed
+but dependable) effect that helps ensure victory even though it does not happen on play.
 
-Why: in the turns when a 4+ cost unit is first castable, it takes much of the turn's
-resources. If it does nothing until a later turn, the opponent gets a turn to answer it,
-and the tempo is lost. Each extra condition (a
-trait on the board, a unit surviving, a card in hand) is another way for the play to fail.
+Why: in the turns when a 4+ cost card is first castable, it takes much of the turn's
+resources, so it should move the board in your favour, now or dependably later. Each
+extra condition (a trait on the board, a unit surviving, a card in hand) is another way
+for the play to fail.
 
-check_deck prints "Units costing 4+ (printed) with a When Played/When Deployed ability,
-Ambush or Shielded", naming those without. It is a text match to help find candidates to
-question: it misses other kinds of immediate value (a static ability that changes combat
-at once, for example) and counts conditional keywords as if they always worked. Ask
-`include_text: true` to read the abilities when you need to judge them.
+check_deck lists each unit costing 4+ with its stats difference and tags for the kinds of
+ability its text shows (When Played, When Defeated, On Attack, Action, keywords, other
+text, or none). It is a neutral text scan, material for the judgement: for each, ask how
+it swings the board in your favour. Use `include_text: true` to read the abilities.
 
 ### Curve
 
@@ -138,8 +140,8 @@ idea override them.
 3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
    numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
-   resources unspent), the top end, the stats summary and the 4+ cost line. Use `include_text: true` when roles need judging. Revise and
-   check again.
+   resources unspent), the top end, the stats summary and the 4+ cost units. Use
+   `include_text: true` when roles need judging. Revise and check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
    show what the field's lists do differently: core cards the draft lacks, copy counts,
    cards nobody plays. Treat differences as information, not corrections: a missing core
@@ -163,9 +165,9 @@ deck handles the most played archetypes' plans, as long as you say it is reasoni
 data.
 
 **Weighing two options.** Say what each buys in terms of the principles: which gives the
-turn-1 play, which has the immediate board impact, which needs fewer things to go right,
-which helps spend all the resources, which serves the idea, and what each costs. Then recommend one, and let the player
-decide when the answer turns on taste.
+turn-1 play, which impacts the board more in your favour, which needs fewer things to go
+right, which helps spend all the resources, which serves the idea, and what each costs.
+Then recommend one, and let the player decide when the answer turns on taste.
 
 ## How to extend this skill
 
