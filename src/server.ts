@@ -1,7 +1,7 @@
 // MCP tool registrations. Kept free of Worker-only imports so tests can build the server in Node.
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { toolInput } from "./schema.ts";
+import { deckFields, deckInput, toolInput } from "./schema.ts";
 import {
   analyzeDeck,
   baseName,
@@ -11,7 +11,6 @@ import {
   formatPrintings,
   groupPrintings,
   normId,
-  parseDeckJson,
   parseId,
   pickBySubtitle,
   normName,
@@ -19,9 +18,9 @@ import {
   tokensOf,
   useLegalReprints,
   type Card,
-  type DeckInput,
   type Printings,
 } from "./deck.ts";
+import { registerCompareTool } from "./compare.ts";
 import { mainSets, registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
@@ -64,7 +63,7 @@ export function instructions(plan: Plan): string {
   return [
     "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
     "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
-    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks (missing core cards, copy counts, rare picks). Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
   ].join("\n");
 }
 
@@ -318,27 +317,13 @@ ${SYNTAX}`,
     },
   );
 
-  const entry = toolInput({
-    id: z.string().optional().describe("Card id, e.g. 'SOR_095', or a name"),
-    name: z
-      .string()
-      .optional()
-      .describe("Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'"),
-    count: z.number().int().min(1),
-  });
-
   server.registerTool(
     "check_deck",
     {
       description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve, type/arena/keyword/trait breakdown, market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: toolInput({
-        deck_json: z.string().optional().describe("SWUDB deck JSON export, as text; entries may use names too"),
-        name: z.string().optional().describe("Deck name for the report and the export"),
-        leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010', or name"),
-        base: z.string().optional().describe("Base card id, e.g. 'HMW_024', or name"),
-        deck: z.array(entry).optional(),
-        sideboard: z.array(entry).optional(),
+        ...deckFields,
         format: z
           .enum(FORMATS)
           .optional()
@@ -349,22 +334,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
     },
     async (args) => {
       try {
-        let input: DeckInput;
-        if (args.deck_json) {
-          input = parseDeckJson(args.deck_json);
-          if (args.name) input.name = args.name;
-        } else {
-          if (!args.leader || !args.base || !args.deck?.length)
-            return fail(new Error("Provide deck_json, or leader, base and deck."));
-          const list = (es: { id?: string; name?: string; count: number }[] = []) =>
-            es.map((e) => {
-              const id = e.id?.trim() || e.name?.trim();
-              if (!id) throw new Error(`Each card entry needs an id or a name: ${JSON.stringify(e)}.`);
-              return { id, count: e.count };
-            });
-          input = { name: args.name, leader: args.leader, base: args.base, deck: list(args.deck), sideboard: list(args.sideboard) };
-        }
-        const deck = await resolveDeck(input, up);
+        const deck = await resolveDeck(deckInput(args), up);
         const legality = await checkLegality([...deck.cards.values()], args.format ?? "premier", up);
         useLegalReprints(deck.input, deck.named, deck.cards, legality);
         return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems));
@@ -374,6 +344,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
     },
   );
 
+  registerCompareTool(server, up, { plan });
   registerMetaTools(server, up, { plan });
   registerMechanicsTool(server, up);
 

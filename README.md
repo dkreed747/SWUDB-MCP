@@ -26,9 +26,10 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_matchups` | One archetype against each opponent archetype, with sample sizes | SWU Meta Stats | All modes |
 | `get_matchup_table` | The most played archetypes against each other, in one table | SWU Meta Stats | Paid mode only |
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
+| `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
 
 The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `full: true`)
-→ `check_deck`. The server also sends a short overview of which tool to use when as its
+→ `check_deck`; `compare_deck` then holds your own list against the archetype's decks. The server also sends a short overview of which tool to use when as its
 MCP `instructions`; each tool's own description stands on its own for clients that do not
 show those.
 
