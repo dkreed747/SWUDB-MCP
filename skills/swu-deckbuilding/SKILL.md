@@ -106,7 +106,8 @@ check_deck prints: turn-1 units (play cost 2 or less; an aspect penalty can push
 out) with the chance of at least one in the opening 6 and after one mulligan; the
 play-cost curve split into ground units, space units, events and upgrades; and the top
 end (play cost 7+), by name. Look at the play-cost curve, not only the printed one:
-aspect penalties move cards up the curve.
+aspect penalties move cards up the curve. The top end line is by play cost too, so a
+cheaper card paying an aspect penalty shows up in it ("cost 5 +2"); it is not a finisher.
 
 ### Resource efficiency
 
