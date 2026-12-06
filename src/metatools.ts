@@ -24,7 +24,7 @@ import {
   splitDisplayName,
   withId,
 } from "./metacards.ts";
-import { catalogNames, getCard, nearNames } from "./swudb.ts";
+import { catalogNames, getCard, nearNames, resolveDeckCards } from "./swudb.ts";
 import {
   ApiError,
   archetypePath,
@@ -1101,6 +1101,113 @@ export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResul
 
 const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
 
+// ---- search_decklists' card filter ---------------------------------------------------------
+//
+// /api/decklists has no card parameter, but each row holds the list's cards, so lists fetched
+// with the other filters are scanned here. Rows are large (about 12 KB each with card texts;
+// `take` stops at 100, 1.2 MB). Measured in Node: parsing a page of 100 takes 3 ms warm, 5.6 ms
+// cold; 50 rows 1.6 ms warm; matching cards adds under 1.5 ms per 100 lists. So one call scans
+// one page of 50 in free mode (10 ms CPU) and up to five pages of 100 in paid mode (500 lists,
+// about 6 MB and 15-30 ms of parsing against the 2000 ms cap, five subrequests).
+
+/** Where a requested card must be played. */
+export const CARDS_IN = ["either", "main", "sideboard"] as const;
+export type CardsIn = (typeof CARDS_IN)[number];
+
+/** Lists scanned per call: page size and pages, by deployment mode. */
+export const CARD_SCAN = { free: { page: 50, pages: 1 }, paid: { page: 100, pages: 5 } } as const;
+
+/** A card the filter asks for: its Meta Stats name, identity key (as compare_deck's deckCards) and id. */
+export interface WantedCard {
+  name: string;
+  key: string;
+  id: string;
+}
+
+export const wantedCard = (c: Card): WantedCard => ({ name: metaName(c), key: nameKey(metaName(c)), id: cardId(c) });
+
+/** A list's card name is the wanted card: same name and subtitle, or a name cut short ("…") that the card's starts with. */
+function isWanted(cardName: string, w: WantedCard): boolean {
+  const { name, subtitle, truncated } = splitDisplayName(cardName);
+  const k = nameKey(subtitle ? `${name} | ${subtitle}` : name);
+  return k === w.key || (truncated && k.length > 0 && w.key.startsWith(k));
+}
+
+export interface Copies {
+  main: number;
+  side: number;
+}
+
+/** Copies of each wanted card in a list, main deck and sideboard apart. Meta Stats names cards, not printings, so reprints and variants are one card. Pure. */
+export function listCopies(list: any, wanted: WantedCard[]): Copies[] {
+  const cards: any[] = Array.isArray(list?.cards) ? list.cards : [];
+  return wanted.map((w) => {
+    const out = { main: 0, side: 0 };
+    for (const c of cards) {
+      if (!c?.cardName || !isWanted(String(c.cardName), w)) continue;
+      if (c.section === "MainDeck") out.main += num(c.count);
+      else if (c.section === "Sideboard") out.side += num(c.count);
+    }
+    return out;
+  });
+}
+
+/** Whether every wanted card is played where asked. */
+export function playsAll(copies: Copies[], where: CardsIn): boolean {
+  return copies.every((c) => (where === "main" ? c.main : where === "sideboard" ? c.side : c.main + c.side) > 0);
+}
+
+/** "   runs: Trask Walker 2 main + 1 sideboard; Chewbacca | Resourceful Wookiee 1 sideboard". */
+export function copiesLine(copies: Copies[], wanted: WantedCard[]): string {
+  const one = (c: Copies, w: WantedCard) => {
+    const parts = [c.main ? `${c.main} main` : "", c.side ? `${c.side} sideboard` : ""].filter(Boolean);
+    return `${w.name} ${parts.join(" + ") || "none"}`;
+  };
+  return `   runs: ${copies.map((c, i) => one(c, wanted[i])).join("; ")}`;
+}
+
+/**
+ * What a card scan covered, honestly: the range scanned, how many play the cards, and whether the
+ * scan stopped before the end (so more lists may play them). `positions` are the matches' 1-based
+ * upstream positions; `end` is offset + lists scanned.
+ */
+export function scanSummary(s: {
+  offset: number;
+  end: number;
+  total: number;
+  positions: number[];
+  shown: number;
+  cap: number;
+  /** Cards asked for, for "it" or "them". */
+  cards: number;
+  group?: string;
+}): string {
+  const n = s.positions.length;
+  const it = s.cards === 1 ? "it" : "them";
+  const where = s.group ? ` in "${s.group}"` : "";
+  const out = [
+    `SWU Meta Stats cannot search by card, so lists ${s.offset + 1}-${s.end} of the ${s.total} matching the other filters (newest first) were scanned: ${n || "none"}${where} ${n > 1 ? "play" : "plays"} ${it}.`,
+  ];
+  if (n > s.shown) out.push(`Showing the first ${s.shown}; next page: offset ${s.positions[s.shown - 1]}.`);
+  else if (s.end < s.total)
+    out.push(`The scan stopped there (${s.cap} lists per call), so later lists may play ${it} too: offset ${s.end} scans the next ones.`);
+  else out.push(`That is every list ${s.offset ? `from ${s.offset + 1} on ` : ""}matching the other filters.`);
+  return out.join(" ");
+}
+
+/** What one scan found: the matching lists with their upstream positions (1-based). Pure. */
+export function scanLists(
+  lists: any[],
+  offset: number,
+  wanted: WantedCard[],
+  where: CardsIn,
+  keep: (l: any) => boolean = () => true,
+): { list: any; pos: number; copies: Copies[] }[] {
+  return lists
+    .map((list, i) => ({ list, pos: offset + i + 1, copies: listCopies(list, wanted) }))
+    .filter((m) => keep(m.list) && playsAll(m.copies, where));
+}
+
 // ---- get_card_usage --------------------------------------------------------------------------
 //
 // /api/cards?type=all&includeUsage=true, checked live against all 67 decklists of 2026-11-22..23
@@ -1495,6 +1602,7 @@ const PLACEMENT_DESC =
 export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToolOptions = {}): void {
   // Paid mode only: in free mode no description or output may mention get_matchup_table.
   const paid = opts.plan === "paid";
+  const scan = CARD_SCAN[paid ? "paid" : "free"];
   server.registerTool(
     "get_meta",
     {
@@ -1645,6 +1753,7 @@ ${META_SOURCE}`,
     {
       description: `Complete tournament decklists from Melee.gg events, newest first, by leader, base, aspect, placement, tournament, player and window. One line per list: date, standing, match and game record, player, leader and base with card ids, card counts, tournament and tournament_id. With full: true each list is followed by "check_deck: {...}", exactly check_deck's arguments (cards as {id, count}, or {name, count} where no id was found): pass it to check_deck unchanged to validate and analyse that list, or edit it into your own deck.
 Use it for real lists once get_meta or get_archetype show what is played; get_archetype's best finishes give a tournament_id and standing: leader + tournament_id lists that tournament's lists for the leader (often several), and player narrows to one. Scan summaries first (10 per page), then ask for the lists you want with full: true (3 per page; narrow with tournament_id, player or offset). A base card filters that exact base; a group label is filtered from the lists of its aspect, so pages can be short.
+cards finds lists that run a card (or several), e.g. to see how a pet card is really used: each list then shows its copies of them, main deck and sideboard apart. It scans the newest ${scan.page * scan.pages} lists of the other filters per call, so add a leader, aspect, placement or tournament_id, and continue with offset. To compare two lists use diff_decks.
 ${META_SOURCE}`,
       inputSchema: toolInput({
         leader: z.string().optional().describe(LEADER_DESC),
@@ -1660,6 +1769,18 @@ ${META_SOURCE}`,
           .describe('"all" (default), "top8" (made a top 8) or "winners" (won the tournament).'),
         tournament_id: z.number().int().optional().describe("Only this tournament (ids appear in results and in get_archetype)."),
         player: z.string().optional().describe("Part of a player's name."),
+        cards: z
+          .array(z.string())
+          .min(1)
+          .max(4)
+          .optional()
+          .describe(
+            `Only lists that play all of these cards (1 to 4; ids such as "LOF_093" or names such as "Overgrowth" or "Trask Walker"); reprints and variants count as one card. Scans the newest ${scan.page * scan.pages} lists matching the other filters per call and says how many it scanned: narrow with leader, base, aspect, placement or tournament_id.`,
+          ),
+        cards_in: z
+          .enum(CARDS_IN)
+          .optional()
+          .describe('With cards: where they must be played, "either" (default; main deck or sideboard), "main" or "sideboard".'),
         ...windowFields,
         full: z
           .boolean()
@@ -1674,43 +1795,59 @@ ${META_SOURCE}`,
         const leaderAspect = parseAspects(args.leader_aspect, "leader_aspect", 1);
         const baseAspect = parseAspects(args.base_aspect, "base_aspect", 1);
         if (args.base?.trim() && baseAspect.length) throw new MetaInputError("Give base or base_aspect, not both.");
-        const [w, leader, base] = await Promise.all([
+        const cards = (args.cards ?? []).map((c) => c.trim()).filter(Boolean);
+        if (args.cards_in && !cards.length) throw new MetaInputError("cards_in needs cards: the cards whose placement it sets.");
+        const [w, leader, base, found] = await Promise.all([
           metaWindow(args, up, opts),
           args.leader?.trim() ? resolveLeader(args.leader, up) : Promise.resolve(null),
           args.base?.trim() ? resolveBase(args.base, up) : Promise.resolve(null),
+          cards.length ? resolveDeckCards(cards, up) : Promise.resolve([]),
         ]);
+        const wanted = found.map(wantedCard);
+        const where: CardsIn = args.cards_in ?? "either";
         const full = args.full ?? false;
         const limit = args.limit ?? (full ? 3 : 10);
         const offset = args.offset ?? 0;
         // Upstream filters exact base cards by name but not base groups: a group is fetched as
         // its aspect and narrowed here by the lists' own base group.
         const group = base?.kind === "group" ? parseBaseGroup(base.group) : null;
+        const inGroup = (l: any) => !group || (l?.baseCard?.baseGroup === group.code && l?.baseCard?.aspect === group.aspect);
         const player = args.player?.trim() || undefined;
-        const json = await metaGet(
-          "/api/decklists",
-          {
-            format: w.format,
-            ...w.params,
-            leaderName: leader?.name,
-            baseName: base && !group ? base.name : undefined,
-            leaderAspects: leaderAspect[0],
-            baseAspects: group ? group.aspect : baseAspect[0],
-            placement: args.placement && args.placement !== "all" ? args.placement : undefined,
-            tournamentId: args.tournament_id,
-            search: player,
-            skip: offset || undefined,
-            take: limit,
-          },
-          up,
-          { timeoutMs: SLOW_MS },
-        );
-        if (!Array.isArray(json?.decklists))
-          throw new Error("SWU Meta Stats returned decklists in an unexpected shape. Try again later.");
-        const fetched: any[] = json.decklists;
-        const total = num(json.totalCount);
-        const lists = group
-          ? fetched.filter((l) => l?.baseCard?.baseGroup === group.code && l?.baseCard?.aspect === group.aspect)
-          : fetched;
+        const page = async (skip: number, take: number) => {
+          const json = await metaGet(
+            "/api/decklists",
+            {
+              format: w.format,
+              ...w.params,
+              leaderName: leader?.name,
+              baseName: base && !group ? base.name : undefined,
+              leaderAspects: leaderAspect[0],
+              baseAspects: group ? group.aspect : baseAspect[0],
+              placement: args.placement && args.placement !== "all" ? args.placement : undefined,
+              tournamentId: args.tournament_id,
+              search: player,
+              skip: skip || undefined,
+              take,
+            },
+            up,
+            { timeoutMs: SLOW_MS },
+          );
+          if (!Array.isArray(json?.decklists))
+            throw new Error("SWU Meta Stats returned decklists in an unexpected shape. Try again later.");
+          return { lists: json.decklists as any[], total: num(json.totalCount) };
+        };
+        // With cards: the first page gives the total, then the rest of the scan in parallel.
+        const first = await page(offset, wanted.length ? scan.page : limit);
+        const total = first.total;
+        const rest: Promise<{ lists: any[] }>[] = [];
+        if (wanted.length && first.lists.length === scan.page)
+          for (let k = 1; k < scan.pages && offset + k * scan.page < total; k++) rest.push(page(offset + k * scan.page, scan.page));
+        const fetched = [...first.lists, ...(await Promise.all(rest)).flatMap((p) => p.lists)];
+        const matches = wanted.length
+          ? scanLists(fetched, offset, wanted, where, inGroup)
+          : fetched.map((list, i) => ({ list, pos: offset + i + 1, copies: [] as Copies[] })).filter((m) => inGroup(m.list));
+        const shown = wanted.length ? matches.slice(0, limit) : matches;
+        const lists = shown.map((m) => m.list);
         const idMap = await ids(decklistRefs(lists, full), up);
 
         const filters = [
@@ -1721,6 +1858,9 @@ ${META_SOURCE}`,
           args.placement && args.placement !== "all" ? `placement ${args.placement}` : "",
           args.tournament_id !== undefined ? `tournament_id ${args.tournament_id}` : "",
           player ? `player name contains "${player}"` : "",
+          wanted.length
+            ? `${wanted.length > 1 ? "playing all of" : "playing"} ${wanted.map((x) => `${x.name} (${x.id})`).join(", ")}${where === "either" ? "" : ` in the ${where === "main" ? "main deck" : "sideboard"}`}`
+            : "",
         ].filter(Boolean);
         const out = [`Decklists: ${w.description}`];
         if (filters.length) out.push(`Filters: ${filters.join("; ")}.`);
@@ -1729,6 +1869,8 @@ ${META_SOURCE}`,
           out.push(total && offset >= total ? `${plural(total, "list")} match; offset ${offset} is past the end.` : "No lists match.");
           if (!total && w.current && w.previous)
             out.push(`The current window started ${w.startDate} (${plural(w.days, "day")} ago); try window "previous" ("${w.previous.label}").`);
+        } else if (wanted.length) {
+          out.push(scanSummary({ offset, end, total, positions: matches.map((m) => m.pos), shown: shown.length, cap: scan.page * scan.pages, cards: wanted.length, group: group?.label }));
         } else if (group) {
           out.push(
             `SWU Meta Stats cannot filter by base group, so lists ${offset + 1}-${end} of the ${total} with ${group.aspect} bases were fetched and ${lists.length} of them ${lists.length === 1 ? "is" : "are"} in "${group.label}"${end < total ? `; next page: offset ${end}` : ""}. Newest tournaments first.`,
@@ -1739,10 +1881,11 @@ ${META_SOURCE}`,
           );
         }
         let named = false;
-        for (const l of lists) {
-          out.push(formatListLine(l, offset + fetched.indexOf(l) + 1, idMap));
+        for (const m of shown) {
+          out.push(formatListLine(m.list, m.pos, idMap));
+          if (wanted.length) out.push(copiesLine(m.copies, wanted));
           if (!full) continue;
-          const a = checkDeckArgs(l, idMap, w.format);
+          const a = checkDeckArgs(m.list, idMap, w.format);
           named ||= [...a.deck, ...(a.sideboard ?? [])].some((e) => "name" in e) || !parseIdLike(a.leader) || !parseIdLike(a.base);
           out.push(`check_deck: ${JSON.stringify(a)}`);
         }

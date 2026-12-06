@@ -279,15 +279,26 @@ export interface ResolvedDeck {
  * "Name, Subtitle", "Name | Subtitle", any case; see pickByName). Ids come from whole-set
  * fetches as before; all names share one search (per 40 names) run alongside them. A string
  * shaped like an id whose set does not exist ("IG-88", "BB-8") is tried as a name afterwards.
+ * Ids already in `known` (another deck's cards, by normalized id) are not fetched again.
  */
-export async function resolveDeck(input: DeckInput, up: Upstream): Promise<ResolvedDeck> {
+export async function resolveDeck(input: DeckInput, up: Upstream, known?: Map<string, Card>): Promise<ResolvedDeck> {
   const side = input.sideboard ?? [];
   const raws = [input.leader, input.base, ...input.deck.map((e) => e.id), ...side.map((e) => e.id)];
   const ids = raws.filter((r) => parseId(r));
   const searchable = (rs: string[]) => [...new Set(rs.map(baseName).filter((n) => /[\p{L}\p{N}]/u.test(n)))];
   const emptySets = new Set<string>();
   const [cards, found] = await Promise.all([
-    resolveCards(ids, up, emptySets),
+    resolveCards(
+      ids.filter((r) => !known?.has(normId(r))),
+      up,
+      emptySets,
+    ).then((m) => {
+      for (const r of ids) {
+        const c = known?.get(normId(r));
+        if (c) m.set(normId(r), c);
+      }
+      return m;
+    }),
     (async () => {
       const names = searchable(raws.filter((r) => !parseId(r)));
       return names.length ? searchNames(names, up) : [];
@@ -344,6 +355,52 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
     problems,
     named,
   };
+}
+
+/**
+ * A few main-deck or sideboard cards by id or name, as check_deck takes deck entries, without
+ * resolveDeck's whole-set fetches (a set is 0.4-0.75 MB, too much CPU for the free plan when only
+ * a card or two is wanted): one request per id, one search for all names. Throws one Error naming
+ * every card that did not resolve, with the ids to use or a "Did you mean".
+ */
+export async function resolveDeckCards(raws: string[], up: Upstream): Promise<Card[]> {
+  const names = [...new Set(raws.filter((r) => !parseId(r)).map(baseName))];
+  const [byId, found] = await Promise.all([
+    Promise.all(
+      raws.map(async (raw) => {
+        const p = parseId(raw);
+        if (!p) return undefined;
+        try {
+          return (await getCard(p, up))[0];
+        } catch (e) {
+          if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return undefined;
+          throw e;
+        }
+      }),
+    ),
+    names.length ? searchNames(names, up) : Promise.resolve([] as Card[]),
+  ]);
+  const out: Card[] = [];
+  const problems = new Map<string, string>();
+  const unknown: { raw: string; role: Role }[] = [];
+  raws.forEach((raw, i) => {
+    if (parseId(raw)) {
+      const c = byId[i];
+      if (c) out.push(c);
+      else problems.set(normId(raw), `No card with id ${normId(raw)}.`);
+      return;
+    }
+    const r = pickByName(raw, "deck", found);
+    if ("card" in r) {
+      out.push(r.card);
+      return;
+    }
+    problems.set(normId(raw), r.problem);
+    if (r.unknown && !r.problem.includes("Similar names")) unknown.push({ raw, role: "deck" });
+  });
+  if (unknown.length) await suggest(unknown, problems, up);
+  if (problems.size) throw new Error([...problems.values()].join(" "));
+  return out;
 }
 
 /**

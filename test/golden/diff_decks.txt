@@ -1,0 +1,18 @@
+Deck diff: A "Tarfful" (50 main + 10 sideboard) / B untitled (50 main + 7 sideboard)
+Leader: both Tarfful, Fighting From the Shadowlands (HMW_010).
+Base: both Origin Tree, Kashyyyk (HMW_024).
+A and B share 46 of 50 main-deck cards and 7 of A's 10 (B: 7) sideboard cards.
+
+Main deck, only in A:
+  3x Assault Frigate (HMW_140)
+Main deck, only in B:
+  2x Lifetree Caravan (HMW_136) (sideboard: A 2, B 1)
+Main deck, in both, different counts:
+  Arena Reek | Fixture of Ceremony (HMW_135): A 3, B 2
+Sideboard, in both, different counts:
+  Lifetree Caravan (HMW_136): A 2, B 1 (main deck: A 0, B 2)
+Moved between main deck and sideboard (same total):
+  Log Trap (HMW_149): A 2 sideboard; B 2 main
+
+Key: cards match by name and subtitle, so reprints and variant printings are one card (their ids are listed together). Counts are copies; a card listed under one section shows its other section's copies in brackets. A card whose total is unchanged and only moved between main deck and sideboard is listed once, under Moved.
+Next: check_deck with either deck to validate and analyse it; compare_deck to hold one against its archetype's tournament decks.

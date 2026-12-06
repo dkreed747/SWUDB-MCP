@@ -51,15 +51,18 @@ test("paid mode: get_matchup_table after get_matchups, and siblings point to it"
   assert.doesNotMatch(matchups.description, /not offered/);
   assert.match(matchups.description, /get_matchup_table shows the most played archetypes against each other in one call\./);
   assert.match(tools.find((x) => x.name === "get_meta").description, /get_matchup_table \(the most played archetypes against each other\)/);
-  // Apart from the new tool, only those two descriptions differ from free mode.
+  // Apart from the new tool, only those two descriptions differ from free mode, and
+  // search_decklists' card scan, which covers more lists per call in paid mode.
   const changed = tools.filter((x) => {
     const f = free.find((y) => y.name === x.name);
     return f && JSON.stringify(f) !== JSON.stringify(x);
   });
   assert.deepEqual(
     changed.map((x) => x.name),
-    ["get_meta", "get_matchups"],
+    ["get_meta", "search_decklists", "get_matchups"],
   );
+  const scans = (ts: any[]) => ts.find((x) => x.name === "search_decklists").description.match(/scans the newest (\d+) lists/)[1];
+  assert.deepEqual([scans(free), scans(tools)], ["50", "500"]);
   assertGolden("tools-list-paid.json", JSON.stringify(tools, null, 2));
 });
 

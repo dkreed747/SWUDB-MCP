@@ -21,6 +21,7 @@ import {
   type Printings,
 } from "./deck.ts";
 import { registerCompareTool } from "./compare.ts";
+import { registerDiffTool } from "./diff.ts";
 import { mainSets, registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
@@ -63,8 +64,8 @@ or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or
 export function instructions(plan: Plan): string {
   return [
     "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
-    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
-    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks (missing core cards, copy counts, rare picks). Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates and analyses a deck (Premier rotation and suspensions included), diff_decks diffs two decks.",
+    `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists, also by card; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
     `Before building, tuning or judging a deck, call ${GUIDE_TOOL} once for the deck-building guidance.`,
   ].join("\n");
 }
@@ -353,6 +354,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
   );
 
   registerCompareTool(server, up, { plan });
+  registerDiffTool(server, up);
   registerMetaTools(server, up, { plan });
   registerMechanicsTool(server, up);
   registerSkill(server);
