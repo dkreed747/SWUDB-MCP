@@ -1,23 +1,42 @@
 ---
 name: swu-deckbuilding
-description: "How to build, tune or judge a Star Wars: Unlimited deck with a player: turning their idea (a leader, a trait, a combo, a favourite card) into a strong, legal deck, weighing card options against each other, and reading the numbers of the SWU deck and meta tools (check_deck, compare_deck, get_meta, get_archetype, get_matchups). Use it whenever asked to build, brew, fix, improve or evaluate a deck, or to choose between cards for one."
+description: "How to build, tune or judge a Star Wars: Unlimited deck with a player: turning their idea (a leader, a trait, a combo, a favourite card) into a strong, legal deck, or preparing the strongest deck for a competition; weighing card options against each other, and reading the numbers of the SWU deck and meta tools (check_deck, compare_deck, get_meta, get_archetype, get_matchups). Use it whenever asked to build, brew, fix, improve or evaluate a deck, or to choose between cards for one."
 ---
 
 # Building Star Wars: Unlimited decks
-
-The goal is to make deck building fun and to produce decks that are surprisingly good
-without playing direct meta decks. It is crushing to build a deck idea and have it
-dominated by the current meta; this guide and the tools should help level the playing
-field and find creative ways to make fun new decks work.
 
 This guide covers deck construction with a player: what to aim for, how to weigh options,
 and how to use the SWU tools to check the result. It holds principles, not card lists.
 Anything about specific cards or the current meta comes from the tools at the time of
 use, never from memory: card pools rotate, cards get suspended, and the field moves.
 
-## Priorities
+## Two uses: the player's goal sets the mode
 
-These decide every trade-off, in this order.
+Find out which one applies, and ask when it is unclear. The owner's principles and the
+workflow below serve both.
+
+**A deck of the player's own.** The goal is to make deck building fun and to produce
+decks that are surprisingly good without playing direct meta decks. It is crushing to
+build a deck idea and have it dominated by the current meta; this guide and the tools
+should help level the playing field and find creative ways to make fun new decks work.
+The priorities below apply.
+
+**Competition preparation.** Build the strongest deck possible for the event. Strength
+comes first; fun and price are secondary unless the player says otherwise. An established
+archetype is a legitimate, often right, starting point, and the tournament data is the
+main input, not just a reality check: what the field looks like and what the player is
+likely to face (get_meta, get_matchups, and get_matchup_table where available); what the
+winning lists of the chosen archetype run and where they differ (get_archetype and
+compare_deck with breakdown top8 or winners, search_decklists by placement); then where
+to depart from the stock list on purpose: card options and combinations others may not
+be playing that answer the expected field, in the main deck and the sideboard. Creativity
+still matters, aimed at an edge against known opponents rather than at self-expression.
+Plan sideboard and splash choices against the expected matchups. Be honest about sample
+sizes and about what is reasoning rather than data.
+
+## Priorities for a deck of the player's own
+
+These decide every trade-off in this mode, in this order.
 
 1. **Fun.** Build around what the player finds exciting: a leader, a trait, a combo, a
    favourite card. The deck should not be a copy of the current meta. An off-consensus
@@ -32,11 +51,9 @@ These decide every trade-off, in this order.
 4. **Budget matters least, but is always visible.** Do not trade power or fun for price
    unless asked, but always show what the deck costs.
 
-Not every fun deck will be strong, and that is accepted. What helps is suggestions that
-make it stronger, weighing the deck's synergies against what its opponents are expected
-to do. So be honest about where the deck stands, then offer concrete ways to strengthen
-it within the idea: think about what the most played decks will try to do to this deck,
-and how its synergies hold up against that or answer it.
+Not every fun deck will be strong, and that is accepted. Be honest about where it stands,
+then offer concrete ways to strengthen it within the idea: think about what the most played
+decks will try to do to it, and how its synergies hold up against that or answer it.
 
 ## The owner's principles
 
@@ -57,14 +74,13 @@ Why: a unit's stats are what it contributes in every game, whatever else happens
 ability that needs setup, or pays off later, may never pay off; an ability that changes
 the board as the unit lands has already earned its cost.
 
-check_deck prints this difference on each unit's row (`stats +1`, `stats 0`, `stats -3`)
-and one summary line with the average over all unit copies. The average describes the
-deck; it is not a target. A negative number is normal: tournament-winning lists
-run most of their units below the line, and their strongest cards often well below, the
-value being in the text. What to question is a clearly negative unit whose
-ability does not make up for it: ask "what does its ability buy?" A `stats -3` unit that
-removes an enemy unit when played may be the best card in the deck. The number ignores
-abilities entirely, so it cannot answer the question for you.
+check_deck prints this difference on each unit's row (`stats +1`, `stats -3`) and the
+average over all unit copies, which describes the deck and is not a target. A negative
+number is normal: tournament-winning lists run most units below the line, their strongest
+cards often well below, the value being in the text. Question a clearly negative unit
+whose ability does not make up for it: "what does its ability buy?" A `stats -3` unit that
+removes an enemy unit when played may be the best card in the deck; the number ignores
+abilities, so it cannot answer that for you.
 
 ### Cost 4 and up: impact on the board
 
@@ -81,13 +97,11 @@ extra condition (a trait on the board, a unit surviving, a card in hand) is anot
 for the play to fail.
 
 check_deck lists each unit costing 4+ with its stats difference and tags from a neutral
-scan of its text: standard triggers (When Played, When Deployed, When Defeated, On
-Attack, Action), other trigger labels as printed (such as "When you play a unit
-(including this one)"), the unit's own keywords, keywords marked granted or conditional
-(only given to another unit, or gained on a condition), "constant ability", or "no
-abilities". The deck-wide keyword count also keeps granted-or-conditional keywords apart.
-This is material for the judgement: for each unit, ask how it swings the board in your
-favour. Use `include_text: true` to read the abilities.
+text scan: standard triggers (When Played, When Deployed, When Defeated, On Attack,
+Action), other trigger labels as printed, its own keywords, keywords only granted or
+gained on a condition (also kept apart in the deck-wide count), "constant ability", or "no
+abilities". It is material for the judgement: for each unit, ask how it swings the board in
+your favour. Use `include_text: true` to read the abilities.
 
 ### Curve
 
@@ -139,13 +153,11 @@ Why: the epic action is used once per game, and only on a card in hand; with few
 is often not there when wanted. Two different targets also turn that one use into a choice
 fitted to the opponent.
 
-check_deck states when the base's epic action lets one card ignore an aspect penalty (it
-ignores one Vigilance, Command, Aggression or Cunning icon, so a card missing two icons
-still pays for one, and a Heroism or Villainy icon never is). Its splash targets line
-lists the off-aspect main-deck cards (different cards, copies, each penalty and what is left
-of it through the epic action) and the chance of having drawn at least one by round 3 and
-by round 5. The play-cost curve still adds every penalty: it is the cost without the epic
-action.
+check_deck states when the base's epic action lets one card ignore an aspect penalty (one
+Vigilance, Command, Aggression or Cunning icon; a card missing two still pays for one, and
+a Heroism or Villainy icon is never covered). Its splash targets line lists the off-aspect
+main-deck cards (copies, each penalty and what the epic action leaves of it) and the chance
+of having drawn one by round 3 and by round 5. The play-cost curve adds every penalty.
 
 ## General guidance (weaker than the owner's principles)
 
@@ -161,60 +173,67 @@ idea override them.
 ## Workflow with the tools
 
 1. **Start from the player's idea.** Ask what excites them if it is unclear: the leader,
-   a trait, a combo, a card. Ask the format (Premier unless they say otherwise).
+   a trait, a combo, a card. Ask the format (Premier unless they say otherwise). For
+   competition prep, start from the field and the winning lists of the archetype the
+   player is considering (above), and ask about the event.
 2. **Find candidate cards.** search_cards by aspect, trait, keyword, cost and rules text;
    get_mechanics for what a set's keywords do; get_card for a card's full text. Search
    for what the idea needs (enablers, payoffs, turn-1 units, answers, space units)
    rather than for "good cards".
-3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles.
+3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles. For
+   competition prep, a winning list (search_decklists, full: true) is a fine base to change.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
    numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
-   resources unspent), the top end, the splash targets, the stats summary and the 4+ cost units. Use
-   `include_text: true` when roles need judging. Sideboard cards brought in pay aspect
-   penalties too (the sideboard off-aspect line). Revise and check again.
+   resources unspent), the top end, the splash targets, the stats summary and the 4+
+   cost units; `include_text: true` when roles need judging. Sideboard cards brought in
+   pay aspect penalties too (the sideboard off-aspect line). Revise and check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
    show what the field's lists do differently: core cards the draft lacks, copy counts,
-   cards nobody plays. Treat differences as information, not corrections: a missing core
-   card may be worth adding, or may be exactly what this deck chose not to be. Say which,
-   and why.
+   cards nobody plays. Differences are information in both modes. For a deck of the
+   player's own, a missing core card may be worth adding, or may be exactly what this
+   deck chose not to be; in competition prep it needs a reason to stay out. Say why.
 6. **Reality check.** get_meta for the most played archetypes; get_matchups for how this
    leader + base does against them. Respect the tools' sample-size warnings: a thin
    sample or a wide 95% range is a hint, not a result. Think through what those decks
    will try to do to this one, and whether its synergies hold up against that or answer
-   it; where they do not, look for changes within the idea that would.
+   it; where they do not, look for changes that would (within the idea, for a deck of
+   the player's own).
 7. **Strategy review** (below): play the deck through in your head, turn by turn, against
-   the most played opponents. If it shows a plan that will rarely come together, go back
-   to step 3.
+   the most played opponents (in competition prep, each expected one). If it shows a plan
+   that will rarely come together, go back to step 3.
 8. **Present the deck:** the idea in a sentence or two; why the key choices were made;
    the game plan from the strategy review; the numbers from check_deck; an honest view of
    where it stands, with the likely hard matchups and why, and concrete suggestions to
-   strengthen it within the idea; where it may leave resources unused; the total price;
-   and the SWUDB import JSON from check_deck.
+   strengthen it (within the idea, for a deck of the player's own); where it may leave
+   resources unused; the total price; and the SWUDB import JSON from check_deck. For
+   competition prep, add a plan for each expected matchup and a sideboard guide (what
+   comes in and out against each).
 
 **A brew with no tournament data.** When compare_deck, get_archetype or get_matchups
-find nothing for the leader + base, lean on the principles, and say plainly that the
-meta check is thin. You can still check the field (get_meta) and reason about how the
-deck handles the most played archetypes' plans, as long as you say it is reasoning, not
-data.
+find nothing for the leader + base, lean on the principles and say the meta check is
+thin. You can still check the field (get_meta) and reason about how the deck handles the
+most played archetypes' plans, saying it is reasoning, not data.
 
 **Weighing two options.** Say what each buys in terms of the principles: which gives the
 turn-1 play, which impacts the board more in your favour, which needs fewer things to go
-right, which helps spend all the resources, which serves the idea, and what each costs.
-Then recommend one, and let the player decide when the answer turns on taste.
+right, which helps spend all the resources, which serves the idea (in competition prep,
+which does better against the expected field), and what each costs. Then recommend one,
+and let the player decide when the answer turns on taste.
 
 ## Strategy review
 
 The owner's stage after building: go over the strategy for each action phase and
-anticipate the opponent's moves. It is a good review because it forces the model and the
-human to think about how the deck will actually play, and it can catch decks whose cards
-work together on paper but, as they get played in a real game, do not work out.
+anticipate the opponent's moves. It forces the model and the human to think about how the
+deck will actually play, and can catch decks whose cards work together on paper but, as
+they get played in a real game, do not work out.
 
 Walk the early action phases in order, with the resources available at each (2 in the
 first round, normally one more each round after). For each: what the deck wants to play,
 what it does with leftover resources, when the leader deploys, and when the splash is used
 and on what. Alongside, what the most played opponents (get_meta) are likely to be doing
 at the same point, and how the deck answers it. Note where a synergy needs several pieces
-at once, and how often they will be in hand or on the board together. When the
+at once, and how often they will be in hand or on the board together. In competition
+prep, walk it against each expected opponent in turn; it sets the sideboard plan. When the
 walk-through shows a combination that will rarely come together in a real game, go back
 and change the list.
 

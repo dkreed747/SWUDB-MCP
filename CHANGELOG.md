@@ -24,6 +24,11 @@ All notable changes to this project are documented here. The format is based on
   "How to extend this guide" section, marked by an `<!-- owner-only: ... -->` line; the
   resource still serves the file whole. The guide calls itself "this guide", which reads
   the same as a skill file or a tool result.
+- The deck-building guide now serves two uses, set by the player's goal: a deck of the
+  player's own (fun first, built around their idea, as before) and competition preparation
+  (strength first, starting from the field and the archetype's winning lists, departing
+  from the stock list on purpose). Its anti-meta phrasing is scoped to the first; the
+  workflow, strategy review and weighing of options carry short notes for the second.
 
 - `compare_deck`: compares a deck (given as to `check_deck`) with the card choices of
   tournament decks of its own leader + base (all, top-8 or winning decks, by meta window):
