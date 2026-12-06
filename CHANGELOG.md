@@ -13,6 +13,20 @@ All notable changes to this project are documented here. The format is based on
   core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the
   usual, its flex cards and cards no deck in the sample plays, main deck and sideboard apart.
   Reprints and variant printings count as one card. It does not check legality.
+- `search_decklists` `cards` (1 to 4 ids or names) and `cards_in` (`either`, `main`,
+  `sideboard`): only lists that play all of the cards, each with its copies of them, main
+  deck and sideboard apart; reprints and variants count as one card. SWU Meta Stats has no
+  card filter, so the tool scans the newest lists matching the other filters: one page of 50
+  per call in free mode (parsing a page of 100 rows, 1.2 MB, measured 3 ms warm and 5.6 ms
+  cold, too close to the 10 ms CPU limit), up to five pages of 100 (500 lists) in paid mode.
+  The output says which lists were scanned, how many play the cards, and when the scan
+  stopped short, with the offset to continue. Without `cards` the tool is unchanged.
+- `diff_decks` (all modes): two decks, each given as to `check_deck` (a `check_deck`
+  object from `search_decklists full: true` pastes in unchanged), compared: leader and base
+  first, how many cards they share, cards only in A, only in B and at different counts (main
+  deck and sideboard apart), and cards that only moved between main deck and sideboard on one
+  line. Reprints and variants are one card. The second deck reuses the first's lookups, so it
+  costs about what `check_deck` costs for one deck. No legality check and no meta lookup.
 - `check_deck` `include_text` (default false): each main deck and sideboard card's rules
   text under its row.
 - A deck-building skill, `skills/swu-deckbuilding/SKILL.md`: its mission, the player's
@@ -82,6 +96,13 @@ All notable changes to this project are documented here. The format is based on
 - A misspelt name whose subtitle matches no card ("Mace Windoo, Wrong Subtitle") got no
   "Did you mean" in `check_deck`, `get_card` or `compare_deck`'s leader and base errors; it
   now offers the close name's cards.
+- `check_deck` and `compare_deck` offered a misspelt card as bare names from swu-db's name
+  list, ignoring where it was used: the leader "Mace Windoo" got "Mace Windu" (itself two
+  leaders) and "Mace Windu's Lightsaber" (an upgrade). The "Did you mean" now lists the close
+  names' cards with ids, those that can go where the name was used first
+  (`IC27_004 Mace Windu, Here With Backup (Leader, cost 6); TWI_013 Mace Windu, Vaapad Form
+  Master (Leader, cost 7)`), from one more swu-db search shared by every misspelt name; if
+  that search fails, the bare names as before. Suggestions only: nothing is substituted.
 
 ## [2.0.0] - 2026-12-01
 

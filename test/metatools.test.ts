@@ -454,6 +454,98 @@ test("search_decklists with nothing in a young current window suggests the previ
   assert.match(res.text, /\nNo lists match\.\nThe current window started 2026-11-27 \(5 days ago\); try window "previous" \("HMW \(Post Suspension\)"\)\.$/);
 });
 
+// The newest 8 of the 19 Tarfful lists of the previous window, live, card texts trimmed; its
+// totalCount is set to 8 to match, so the scan below covers every list.
+const TARF_CARDS = fixture("swumetastats/meta-decklists-tarfful-cards-prev.json");
+const cardRoutes = (take: number, extra: Record<string, Reply> = {}) =>
+  archRoutes({
+    [`${DL}&${TARF_Q}&take=${take}`]: TARF_CARDS,
+    [`${API}/cards/hmw/117`]: fixture("swumetastats/swudb-card-hmw-117.json"),
+    ...extra,
+  });
+
+test("search_decklists cards: lists that play every card asked for, with their copies, and what was scanned", async (t) => {
+  const fake = fakeUpstream(t, cardRoutes(50));
+  const res = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Trask Walker"] });
+  assert.equal(res.isError, false, res.text);
+  // Free mode: one page of 50, the scan's whole budget.
+  assert.ok(fake.calls.includes(`${DL}&${TARF_Q}&take=50`));
+  assert.match(res.text, /\nFilters: leader Tarfful \| Fighting From the Shadowlands \(HMW_010\); playing Trask Walker \(ASH_133\)\.\n/);
+  assert.match(
+    res.text,
+    /\nSWU Meta Stats cannot search by card, so lists 1-8 of the 8 matching the other filters \(newest first\) were scanned: 5 play it\. That is every list matching the other filters\.\n/,
+  );
+  // Upstream positions, so offset and the list numbers agree.
+  assert.deepEqual(
+    lines(res.text, /^\d+\. /).map((l) => Number(l.split(".")[0])),
+    [1, 3, 5, 6, 7],
+  );
+  assert.deepEqual(lines(res.text, /^ {3}runs: /), [
+    "   runs: Trask Walker 1 main",
+    "   runs: Trask Walker 3 main",
+    "   runs: Trask Walker 2 main",
+    "   runs: Trask Walker 2 sideboard",
+    "   runs: Trask Walker 2 main + 1 sideboard",
+  ]);
+  assertGolden("search_decklists_cards.txt", res.text);
+
+  // Several cards (an id and a name): all of them; cards_in narrows where.
+  const both = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Trask Walker", "HMW_117"] });
+  assert.match(both.text, /playing all of Trask Walker \(ASH_133\), Chewbacca \| Resourceful Wookiee \(HMW_117\)\.\n.*were scanned: 1 plays them\./);
+  assert.deepEqual(lines(both.text, /^ {3}runs: /), ["   runs: Trask Walker 1 main; Chewbacca | Resourceful Wookiee 1 sideboard"]);
+  const side = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Trask Walker"], cards_in: "sideboard", limit: 1 });
+  assert.match(side.text, /playing Trask Walker \(ASH_133\) in the sideboard\./);
+  assert.match(side.text, /were scanned: 2 play it\. Showing the first 1; next page: offset 6\.\n6\. /);
+});
+
+test("search_decklists cards: paid mode scans up to five pages and says when it stopped short", async (t) => {
+  // Hand-made from the live lists: 1200 lists upstream, so the scan stops after 500. Each page
+  // repeats the 8 lists from its start, so 13 per page play Chewbacca (the first of the 8).
+  const lists = JSON.parse((TARF_CARDS as { body: string }).body).decklists;
+  const page = (n: number) => json({ decklists: Array.from({ length: n }, (_, i) => lists[i % lists.length]), totalCount: 1200 });
+  const extra: Record<string, Reply> = { [`${DL}&${TARF_Q}&take=100`]: page(100) };
+  for (const skip of [100, 200, 300, 400]) extra[`${DL}&${TARF_Q}&skip=${skip}&take=100`] = page(100);
+  const fake = fakeUpstream(t, cardRoutes(100, extra));
+  const res = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["HMW_117"] }, "paid");
+  assert.equal(res.isError, false, res.text);
+  assert.equal(fake.calls.filter((u) => u.includes("/api/decklists")).length, 5);
+  assert.match(
+    res.text,
+    /were scanned: 65 play it\. Showing the first 10; next page: offset 73\.\n/,
+  );
+  const last = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["HMW_117"], cards_in: "main" }, "paid");
+  assert.match(
+    last.text,
+    /lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: none plays it\. The scan stopped there \(500 lists per call\), so later lists may play it too: offset 500 scans the next ones\.$/,
+  );
+});
+
+test("search_decklists cards: unknown cards and cards_in without cards are errors", async (t) => {
+  const fake = fakeUpstream(t, cardRoutes(50, { [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json") }));
+  const bad = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Chewbaca"] });
+  assert.equal(bad.isError, true);
+  assert.match(bad.text, /^Error: No card named "Chewbaca"\. Did you mean: IC27_162 Chewbacca, Cool Backpack \(Unit\); [^?]+; and 2 more\? Check the spelling/);
+  const lone = await call(fake.upstream, "search_decklists", { cards_in: "main" });
+  assert.equal(lone.text, "Error: cards_in needs cards: the cards whose placement it sets.");
+});
+
+test("listCopies and scanSummary: card identity across names cut short, and honest coverage", async () => {
+  const { listCopies, scanSummary } = await import("../src/metatools.ts");
+  const w = { name: "Jar Jar Binks | Mesa Propose Big Gift", key: "jarjarbinksmesaproposebiggift", id: "X_001" };
+  const list = {
+    cards: [
+      { section: "MainDeck", cardName: "Jar Jar Binks | Mesa Propose…", count: 2 },
+      { section: "Sideboard", cardName: "Jar Jar Binks | Mesa Propose…", count: 1 },
+      { section: "MainDeck", cardName: "Jar Jar Binks | Something Else", count: 3 },
+    ],
+  };
+  assert.deepEqual(listCopies(list, [w]), [{ main: 2, side: 1 }]);
+  assert.equal(
+    scanSummary({ offset: 100, end: 150, total: 150, positions: [], shown: 0, cap: 50, cards: 2, group: "Vigilance 30 HP" }),
+    'SWU Meta Stats cannot search by card, so lists 101-150 of the 150 matching the other filters (newest first) were scanned: none in "Vigilance 30 HP" plays them. That is every list from 101 on matching the other filters.',
+  );
+});
+
 test("search_decklists errors: aspects, base twice, unknown leader, 429, timeout", async (t) => {
   const none = fakeUpstream(t, {});
   const two = await call(none.upstream, "search_decklists", { leader_aspect: "Command,Heroism" });

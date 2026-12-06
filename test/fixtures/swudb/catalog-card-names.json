@@ -1,7 +1,7 @@
 {
  "object": "catalog",
  "uri": "https://api.swu-db.com/catalog/card-names",
- "total_values": 62,
+ "total_values": 69,
  "data": [
   "Battlefield Marine",
   "Chewbacca - Cool Backpack",
@@ -58,6 +58,13 @@
   "IG-88 - Ruthless Bounty Hunter",
   "Kachirho - Kashyyyk",
   "Kachirho Militia",
+  "Mace Windu - Austere Centrist",
+  "Mace Windu - Dropping By",
+  "Mace Windu - Here With Backup",
+  "Mace Windu - Leaping into Action",
+  "Mace Windu - Party Crasher",
+  "Mace Windu - Vaapad Form Master",
+  "Mace Windu's Lightsaber",
   "Shadowlands - Kashyyyk",
   "Sundari - Mandalore",
   "Sundari Gauntlet",

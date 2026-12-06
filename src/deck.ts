@@ -299,6 +299,25 @@ export function pickByName(
 }
 
 /**
+ * The cards a "did you mean" offers, from close names (nearNames: "Name, Subtitle" or a bare
+ * "Name") and swu-db search results for them, as candidate() lines with ids. A bare name stands
+ * for each of its cards, so "Mace Windoo" as a leader offers both Mace Windu leaders rather than
+ * the name "Mace Windu", which is itself ambiguous. Cards that fit the role come first, and only
+ * they when any do; at most `n` in the order of `near`, then how many more. [] when the search
+ * found none of them.
+ */
+export function nearCards(near: string[], role: Role, found: Card[], n = 6): string[] {
+  const cards = near.flatMap((x) => {
+    const q = normName(x);
+    return found.filter((c) => normName(x.includes(", ") ? fullName(c) : c.Name) === q);
+  });
+  const fitting = cards.filter((c) => fits(c, role));
+  const groups = groupPrintings(fitting.length ? fitting : cards);
+  const out = groups.slice(0, n).map((g) => candidate(g.card));
+  return groups.length > n ? [...out, `and ${groups.length - n} more`] : out;
+}
+
+/**
  * get_card's lookup of "Name, Subtitle" or "Name | Subtitle" (any case), from swu-db search
  * results for its baseName (substring matches included). The cards whose name and subtitle are
  * the text; else, for a name that itself holds a comma ("Every Day, More Lies", a base given

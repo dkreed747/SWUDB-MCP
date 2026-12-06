@@ -13,6 +13,7 @@ import {
   type Legality,
   type NotLegal,
   namesToken,
+  nearCards,
   normId,
   parseId,
   pickByName,
@@ -278,15 +279,26 @@ export interface ResolvedDeck {
  * "Name, Subtitle", "Name | Subtitle", any case; see pickByName). Ids come from whole-set
  * fetches as before; all names share one search (per 40 names) run alongside them. A string
  * shaped like an id whose set does not exist ("IG-88", "BB-8") is tried as a name afterwards.
+ * Ids already in `known` (another deck's cards, by normalized id) are not fetched again.
  */
-export async function resolveDeck(input: DeckInput, up: Upstream): Promise<ResolvedDeck> {
+export async function resolveDeck(input: DeckInput, up: Upstream, known?: Map<string, Card>): Promise<ResolvedDeck> {
   const side = input.sideboard ?? [];
   const raws = [input.leader, input.base, ...input.deck.map((e) => e.id), ...side.map((e) => e.id)];
   const ids = raws.filter((r) => parseId(r));
   const searchable = (rs: string[]) => [...new Set(rs.map(baseName).filter((n) => /[\p{L}\p{N}]/u.test(n)))];
   const emptySets = new Set<string>();
   const [cards, found] = await Promise.all([
-    resolveCards(ids, up, emptySets),
+    resolveCards(
+      ids.filter((r) => !known?.has(normId(r))),
+      up,
+      emptySets,
+    ).then((m) => {
+      for (const r of ids) {
+        const c = known?.get(normId(r));
+        if (c) m.set(normId(r), c);
+      }
+      return m;
+    }),
     (async () => {
       const names = searchable(raws.filter((r) => !parseId(r)));
       return names.length ? searchNames(names, up) : [];
@@ -311,10 +323,10 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
     // An id-shaped string that is not a name either stays an id that was not found.
     if (!(isLate && r.unknown)) problems.set(normId(raw), r.problem);
     // Offered from swu-db's name list below, unless the search already found similar names.
-    if (r.unknown && !isLate && !r.problem.includes("Similar names")) unknown.push(raw);
+    if (r.unknown && !isLate && !r.problem.includes("Similar names")) unknown.push({ raw, role });
     return undefined;
   };
-  const unknown: string[] = [];
+  const unknown: { raw: string; role: Role }[] = [];
   const entries = (list: Entry[]) =>
     list.map((e) => {
       const id = resolve(e.id, "deck");
@@ -329,16 +341,8 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
   if (base) named.add("base");
   const deck = entries(input.deck);
   const sideboard = entries(side);
-  // Names no card has: one more (cached) request for swu-db's name list, shared by all of them.
-  if (unknown.length) {
-    const names = await catalogNames(up);
-    for (const raw of unknown) {
-      const near = didYouMean(raw, names);
-      const key = normId(raw);
-      const p = problems.get(key);
-      if (near && p) problems.set(key, p.replace(" Check the spelling", `${near} Check the spelling`));
-    }
-  }
+  // Names no card has: close names from swu-db's name list, then cards with ids for them.
+  if (unknown.length) await suggest(unknown, problems, up);
   return {
     input: {
       ...input,
@@ -351,4 +355,78 @@ export async function resolveDeck(input: DeckInput, up: Upstream): Promise<Resol
     problems,
     named,
   };
+}
+
+/**
+ * A few main-deck or sideboard cards by id or name, as check_deck takes deck entries, without
+ * resolveDeck's whole-set fetches (a set is 0.4-0.75 MB, too much CPU for the free plan when only
+ * a card or two is wanted): one request per id, one search for all names. Throws one Error naming
+ * every card that did not resolve, with the ids to use or a "Did you mean".
+ */
+export async function resolveDeckCards(raws: string[], up: Upstream): Promise<Card[]> {
+  const names = [...new Set(raws.filter((r) => !parseId(r)).map(baseName))];
+  const [byId, found] = await Promise.all([
+    Promise.all(
+      raws.map(async (raw) => {
+        const p = parseId(raw);
+        if (!p) return undefined;
+        try {
+          return (await getCard(p, up))[0];
+        } catch (e) {
+          if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return undefined;
+          throw e;
+        }
+      }),
+    ),
+    names.length ? searchNames(names, up) : Promise.resolve([] as Card[]),
+  ]);
+  const out: Card[] = [];
+  const problems = new Map<string, string>();
+  const unknown: { raw: string; role: Role }[] = [];
+  raws.forEach((raw, i) => {
+    if (parseId(raw)) {
+      const c = byId[i];
+      if (c) out.push(c);
+      else problems.set(normId(raw), `No card with id ${normId(raw)}.`);
+      return;
+    }
+    const r = pickByName(raw, "deck", found);
+    if ("card" in r) {
+      out.push(r.card);
+      return;
+    }
+    problems.set(normId(raw), r.problem);
+    if (r.unknown && !r.problem.includes("Similar names")) unknown.push({ raw, role: "deck" });
+  });
+  if (unknown.length) await suggest(unknown, problems, up);
+  if (problems.size) throw new Error([...problems.values()].join(" "));
+  return out;
+}
+
+/**
+ * Add a "Did you mean" to the problem of each name no card has: the close names in swu-db's name
+ * list (one cached request), offered as cards with ids, those that fit the role first
+ * (nearCards), found with one search shared by all of them; as bare names if that search fails.
+ * Suggestions only: nothing is substituted.
+ */
+async function suggest(unknown: { raw: string; role: Role }[], problems: Map<string, string>, up: Upstream): Promise<void> {
+  const names = await catalogNames(up);
+  const near = unknown.map((u) => ({ ...u, near: nearNames(u.raw, names) }));
+  // name: matches substrings, so searching "Mace Windu" also finds "Mace Windu's Lightsaber".
+  const heads = [...new Set(near.flatMap((u) => u.near.map(headName)))];
+  const searched = heads.filter((h) => !heads.some((o) => o !== h && h.toLowerCase().includes(o.toLowerCase())));
+  let found: Card[] = [];
+  if (searched.length)
+    try {
+      found = await searchNames(searched, up);
+    } catch {
+      /* bare names below */
+    }
+  for (const u of near) {
+    if (!u.near.length) continue;
+    const cards = nearCards(u.near, u.role, found);
+    const key = normId(u.raw);
+    const p = problems.get(key);
+    if (p) problems.set(key, p.replace(" Check the spelling", ` Did you mean: ${(cards.length ? cards : u.near).join("; ")}? Check the spelling`));
+  }
 }

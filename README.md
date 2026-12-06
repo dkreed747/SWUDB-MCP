@@ -22,15 +22,17 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `check_deck` | Validate a deck (Premier or Eternal, rotation and suspensions included) and analyse it: curve by role, turn-1 odds, stats against cost, aspect penalties, breakdowns, price, SWUDB import JSON; rules text on request | swu-db.com | All modes |
 | `get_meta` | The top archetypes (leader + base) of a meta window: share, win rate, top 8s, tier | SWU Meta Stats | All modes |
 | `get_archetype` | What one archetype's tournament decks play (core, popular and flex cards), its matchups and best finishes | SWU Meta Stats | All modes |
-| `search_decklists` | Real tournament lists by leader, base, placement, player or event; optionally as ready `check_deck` arguments | SWU Meta Stats | All modes |
+| `search_decklists` | Real tournament lists by leader, base, placement, player or event, or by the cards they play (`cards`; scans 50 lists per call in free mode, 500 in paid mode); optionally as ready `check_deck` arguments | SWU Meta Stats | All modes |
 | `get_matchups` | One archetype against each opponent archetype, with sample sizes | SWU Meta Stats | All modes |
 | `get_matchup_table` | The most played archetypes against each other, in one table | SWU Meta Stats | Paid mode only |
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
 | `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
 | `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md)) | All modes |
+| `diff_decks` | Two decks side by side: leader and base, cards only in one, different counts, cards moved between main deck and sideboard (reprints are one card) | swu-db.com | All modes |
 
 The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `full: true`)
-→ `check_deck`; `compare_deck` then holds your own list against the archetype's decks. The server also sends a short overview of which tool to use when as its
+→ `check_deck`; `compare_deck` then holds your own list against the archetype's decks, and
+`diff_decks` shows what changed between two lists. The server also sends a short overview of which tool to use when as its
 MCP `instructions`; each tool's own description stands on its own for clients that do not
 show those.
 

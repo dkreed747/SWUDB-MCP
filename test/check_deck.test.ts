@@ -253,6 +253,8 @@ test("check_deck: ambiguous and unknown names list what to use instead; id-shape
     [SUSPENDED]: none,
     [REPRINTS]: fixture("swudb/search-reprints-problems.json"),
     [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json"),
+    // The close names' cards: swu-db's search for "Chewbacca" also finds Chewbacca's Bowcaster.
+    [`${API}/cards/search?q=name%3A%22Chewbacca%22&order=setnumber`]: fixture("swudb/search-names-problems.json"),
   });
   const res = await callTool(fake.upstream, "check_deck", {
     name: "Problems",
@@ -279,12 +281,50 @@ test("check_deck: ambiguous and unknown names list what to use instead; id-shape
     '  ERROR: No card named "Ewok". Similar names: ASH_166 Ewok Warrior (Unit, cost 2); HMW_116 Ewok Brigade (Unit, cost 2); HMW_177 Adamant Ewoks (Unit, cost 2); HMW_257 Ewok Archers (Unit, cost 3). Check the spelling, or give the card\'s id.',
   );
   // A name no search found gets close names from swu-db's name list: offered, not substituted.
-  has('  ERROR: No card named "Chewbaca". Did you mean: Chewbacca; Chewbacca\'s Bowcaster? Check the spelling, or give the card\'s id.');
+  // A bare close name stands for its cards, with ids: the ones that can go in the main deck.
+  has(
+    '  ERROR: No card named "Chewbaca". Did you mean: HMW_117 Chewbacca, Resourceful Wookiee (Unit, cost 3); IBH_003 Chewbacca, Rrruuuurrr (Unit, cost 5); IC27_162 Chewbacca, Cool Backpack (Unit, cost 6); JTL_103 Chewbacca, Faithful First Mate (Unit, cost 5); LAW_034 Chewbacca, Mighty Rescuer (Unit, cost 4); SHD_050 Chewbacca, Pykesbane (Unit, cost 8); and 2 more? Check the spelling, or give the card\'s id.',
+  );
   assert.equal(fake.calls.filter((u) => u.endsWith("/catalog/card-names")).length, 1);
   // Unresolved names stay out of the import JSON, which takes ids only.
   assert.match(
     importJson(res.text),
     /"leader":\{"id":"SOR_012","count":1\},"base":\{"id":"TWI_020","count":1\},"deck":\[\{"id":"HMW_135","count":3\}\],/,
+  );
+});
+
+test("check_deck and compare_deck: a misspelt leader is offered as leader cards with ids (live Mace Windu data)", async (t) => {
+  // Live: "Mace Windoo" was offered "Mace Windu" (itself ambiguous: two leaders) and "Mace Windu's
+  // Lightsaber" (not a leader). The catalog and search fixtures are swu-db's live answers, trimmed.
+  const fake = fakeUpstream(t, {
+    ...tarffulRoutes(),
+    [`${API}/cards/search?q=name%3A%22Mace+Windoo%22&order=setnumber`]: none,
+    [`${API}/cards/search?q=name%3A%22Mace+Windu%22&order=setnumber`]: fixture("swudb/search-mace-windu.json"),
+    [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json"),
+  });
+  const leaderProblem = async (leader: string) => {
+    const res = await callTool(fake.upstream, "check_deck", { ...tarfful, leader });
+    return res.text.split("\n").find((l) => l.startsWith("  ERROR: Leader:"));
+  };
+  const BACKUP = "IC27_004 Mace Windu, Here With Backup (Leader, cost 6)";
+  const VAAPAD = "TWI_013 Mace Windu, Vaapad Form Master (Leader, cost 7)";
+  assert.equal(
+    await leaderProblem("Mace Windoo, Here with Bakup"),
+    `  ERROR: Leader: No card named "Mace Windoo, Here with Bakup". Did you mean: ${BACKUP}? Check the spelling, or give the card's id.`,
+  );
+  assert.equal(
+    await leaderProblem("Mace Windoo"),
+    `  ERROR: Leader: No card named "Mace Windoo". Did you mean: ${BACKUP}; ${VAAPAD}? Check the spelling, or give the card's id.`,
+  );
+  // The name is right, so the first search finds the cards: listed as similar names.
+  assert.equal(
+    await leaderProblem("Mace Windu, Here with Bakup"),
+    `  ERROR: Leader: No card named "Mace Windu, Here with Bakup". Similar names: ${BACKUP}; ${VAAPAD}. Check the spelling, or give the card's id.`,
+  );
+  const compare = await callTool(fake.upstream, "compare_deck", { ...tarfful, leader: "Mace Windoo" });
+  assert.equal(
+    compare.text,
+    `Error: Leader: No card named "Mace Windoo". Did you mean: ${BACKUP}; ${VAAPAD}? Check the spelling, or give the card's id.`,
   );
 });
 
