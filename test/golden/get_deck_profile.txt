@@ -33,6 +33,4 @@ Splash targets (off-aspect main-deck cards), copies: median 3, middle half 0 to 
 Lists with no off-aspect main-deck card: 3 of 8 lists
 Splash base (epic action ignores one aspect penalty): 0 of 8 lists; Force base: 0 of 8 lists
 
-Key: each line is one number per list over the sample, as check_deck prints it for one deck: median, middle half (the middle 50% of lists) and range (lowest to highest). Play cost is printed cost plus the aspect penalty against each list's own leader and base, without a splash base's epic action. The numbers describe the lists' shape, not their card choices, and are not targets.
-Next: check_deck for your own deck's numbers; compare_deck for card choices against one archetype; get_deckbuilding_guide for how to read them.
-Data from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.
+These numbers describe the lists' shape, not their card choices, and are not targets.

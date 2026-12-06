@@ -18,16 +18,15 @@ import {
   ids,
   type LoadedArchetype,
   loadArchetype,
-  META_SOURCE,
   type MetaToolOptions,
   num,
   playedBy,
   plural,
   SECTION_KEYS,
   sampleNotes,
-  windowFields,
+  windowFieldsShort,
 } from "./metatools.ts";
-import { deckFields, deckInput, toolInput } from "./schema.ts";
+import { deckFieldsShort, deckInput, toolInput } from "./schema.ts";
 import { isBaseGroupLabel, type Upstream } from "./swumetastats.ts";
 import { resolveDeck } from "./swudb.ts";
 
@@ -293,18 +292,16 @@ export function formatComparison(v: CompareView): string {
   out.push("", ...sectionText(m, decks, idMap), "", ...sectionText(s, decks, idMap));
   if (v.unknown.length)
     out.push(`Not compared (no such card on swu-db; check_deck says why): ${v.unknown.join(", ")}.`);
-  out.push(
-    "",
-    "Key: core = in 90%+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one, and counts tied for most common are all usual. Cards match by name and subtitle, so reprints and variant printings count as one card. A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown.",
-  );
-  // The first missing card the deck has in neither section, when its id is known.
+  // Call-specific arguments only: the first missing card the deck has in neither section (when
+  // its id is known), and get_archetype's arguments, window included, for this archetype.
   const id = [...m.missing, ...s.missing]
     .filter((r) => !r.card)
     .map((r) => idMap.get(r.field.use.cardName)?.id)
     .find(Boolean);
   const archArgs = { leader: a.leader.id ?? a.leader.name, base: a.baseName, ...v.windowArgs, ...(v.breakdown === "all" ? {} : { breakdown: v.breakdown }) };
   out.push(
-    `Next: ${id ? `get_card {"id": "${id}"} for a missing card's text; ` : ""}get_archetype ${JSON.stringify(archArgs)} for the full card list, matchups and best finishes; check_deck with the same deck to validate it.`,
+    "",
+    `Next: ${id ? `get_card {"id": "${id}"} for a missing card's text; ` : ""}get_archetype ${JSON.stringify(archArgs)} for the full card list, matchups and best finishes.`,
   );
   return out.join("\n");
 }
@@ -353,12 +350,11 @@ export function registerCompareTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "compare_deck",
     {
-      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart, with card ids. Reprints and variant printings count as the same card. A plain base counts as its aspect and HP group, as in get_meta.
-Give the deck as check_deck takes it: deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard), each card an id or a name. It compares only and does not check legality: use check_deck for that. For the archetype's full card list, matchups and best finishes use get_archetype. For how to read these numbers and build with them: get_deckbuilding_guide.
-${META_SOURCE}`,
+      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50% and under 90%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart. Each line: your copies (and any in your other section), the % of decks playing the card there, then the % running 3, 2 or 1 copies; the usual count is the most common one (ties are all usual). Cards match by name and subtitle, so reprints and variant printings count as one card. A plain base counts as its aspect and HP group, as in get_meta. A tournament list from the window is itself one of the compared decks, which weighs most in a small sample.
+Give the deck as check_deck takes it. It compares only and does not check legality: use check_deck for that. For how to read these numbers and build with them: get_deckbuilding_guide.`,
       inputSchema: toolInput({
-        ...deckFields,
-        ...windowFields,
+        ...deckFieldsShort,
+        ...windowFieldsShort,
         breakdown: z
           .enum(BREAKDOWNS)
           .optional()

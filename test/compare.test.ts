@@ -9,7 +9,7 @@ import type { Card } from "../src/deck.ts";
 import { API, asCards } from "../src/swudb.ts";
 import { clearMetaMemo, META_API } from "../src/swumetastats.ts";
 import type { Upstream } from "../src/upstream.ts";
-import { assertGolden, fakeUpstream, fixture, json, type Reply, type ToolResult } from "./helpers.ts";
+import { assertGolden, fakeUpstream, fixture, json, listTools, type Reply, type ToolResult } from "./helpers.ts";
 
 beforeEach(() => clearMetaMemo());
 
@@ -269,11 +269,13 @@ test("compare_deck against all decks of its archetype (golden)", async (t) => {
   assert.match(res.text, /\n {2}Hyperspace Disaster \(SEC_078\) \| yours none \(2x in your sideboard\) \| 56% of decks/);
   assert.match(res.text, /\n {2}Eager Escort Fighter \(JTL_112\) \| yours 2x \| sideboard: 28% of decks \| 3x 6%, 2x 22%\n/);
   assert.match(res.text, /\n {2}Chewbacca \| Resourceful Wookiee \(HMW_117\) \| yours 1x\n/);
-  // Exactly 50% is SWU Meta Stats' flex: heading and Key say so.
+  // Exactly 50% is SWU Meta Stats' flex: the heading says so.
   assert.match(res.text, /\nMain deck, your flex cards \(in 50% of decks or less\):\n {2}Rey \| Skywalker \(LAW_149\) \| yours 2x \| 50% of decks/);
-  assert.match(res.text, /\nKey: core = in 90%\+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less /);
-  // The deck may itself be a tournament list in the sample.
-  assert.match(res.text, / A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown\.\n/);
+  // The fixed key lives in the description, with the caveat that the deck may itself be in the sample.
+  assert.doesNotMatch(res.text, /\nKey: /);
+  const desc = (await listTools(fake.upstream)).find((x) => x.name === "compare_deck").description;
+  assert.match(desc, /core cards \(in 90%\+ of decks\).* flex cards \(50% or less\)/);
+  assert.match(desc, / A tournament list from the window is itself one of the compared decks, which weighs most in a small sample\./);
   assertGolden("compare_deck.txt", res.text);
 });
 

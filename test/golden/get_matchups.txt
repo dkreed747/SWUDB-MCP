@@ -5,4 +5,4 @@ Overall: 18 decks, 89 matches 28-54-7, WR 31.5% (mirror matches not included).
 14 opponent archetypes; 2 with at least 5 matches (min_matches), most played first. Hidden as too small to judge: 12 opponents with 29 matches between them.
 vs Wicket | Few Greater Battles to Fight (HMW_014) / Command 30 HP | 5 matches | 3-2-0 | WR 60.0% (95% range 23-88%)
 vs Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 5 matches | 0-5-0 | WR 0.0% (95% range 0-43%)
-Key: one row per opponent leader + base, with plain bases grouped by aspect and HP as in get_meta (SWU Meta Stats records the actual base; these are its group totals). Matches are best-of-three rounds, W-L-D from this archetype's side; WR = matches won / matches played. 95% range: where the true win rate plausibly lies given the sample (Wilson interval); a wide range means too few matches to call the matchup. A mirror shows only its match count.
+95% range: where the true win rate plausibly lies (Wilson interval); a wide range means too few matches to call the matchup.

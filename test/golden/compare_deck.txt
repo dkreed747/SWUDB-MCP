@@ -25,5 +25,4 @@ Sideboard, your flex cards (in 50% of decks or less):
 Sideboard, your cards no deck in the sample sideboards:
   Latts Razzi | Deadly Whipmaster (LAW_039) | yours 1x | main deck: 94% of decks | 3x 72%, 2x 22%
 
-Key: core = in 90%+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one, and counts tied for most common are all usual. Cards match by name and subtitle, so reprints and variant printings count as one card. A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown.
-Next: get_card {"id": "LOF_096"} for a missing card's text; get_archetype {"leader":"HMW_010","base":"Vigilance 30 HP","window":"previous"} for the full card list, matchups and best finishes; check_deck with the same deck to validate it.
+Next: get_card {"id": "LOF_096"} for a missing card's text; get_archetype {"leader":"HMW_010","base":"Vigilance 30 HP","window":"previous"} for the full card list, matchups and best finishes.
