@@ -47,6 +47,13 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Deck prices (estimates from swu-db market data, USD): `check_deck`'s price line gives the
+  whole deck with leader and base, split into main deck, sideboard and leader + base, how
+  many cards have no price, and the priciest cards (up to 4, each a tenth or more of the
+  total); `prices: true` puts each row's price back. `diff_decks` gives both decks' price
+  and the difference, `get_deck_profile` the sample's deck price beside yours. swu-db's
+  low price is left out (it is missing on about a third of cards), and its search has no
+  price filter (`search_cards` sorts by price).
 - `check_deck` output is about a fifth shorter, and can be much shorter on re-checks. The
   SWUDB import JSON comes only with `export: true` (one line says so otherwise).
   `detail: "summary"` gives the verdict, problems and numbers without the card rows, the

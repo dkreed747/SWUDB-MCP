@@ -138,6 +138,20 @@ test("profileLines: one line per metric with yours beside it; the curve as a tab
   assert.ok(lines.includes("Splash base (epic action ignores one aspect penalty): yours yes; 2 of 2 lists; Force base: yours no; 0 of 2 lists"));
   assert.ok(lines.includes("  cost      ground       space     events  upgrades       total  yours"), lines.join("\n"));
   assert.ok(lines.includes("    7+   1.5 (0-3)           0          0         0   1.5 (0-3)      3"), lines.join("\n"));
+  // No card has a price here: no price line.
+  assert.ok(!lines.some((l) => l.startsWith("Price")));
+});
+
+test("profileLines: deck price over the fully priced lists, yours beside it, as deckPrice counts it", () => {
+  const priced = new Map([...CARDS].map(([id, c]) => [id, { ...c, MarketPrice: "0.50" }]));
+  const s = deckShape(DECK, priced); // 54 cards with sideboard, leader and base, at $0.50
+  assert.equal(s.price, 27);
+  const dear = deckShape(DECK, new Map([...priced, ["TST_005", { ...(priced.get("TST_005") as Card), MarketPrice: "20" }]]));
+  // A list with a card that has no price is left out of the line, and the line says so.
+  const unpriced = deckShape(DECK, new Map([...priced, ["TST_007", CARDS.get("TST_007") as Card]]));
+  assert.equal(unpriced.price, undefined);
+  const lines = profileLines([s, dear, unpriced], s);
+  assert.equal(lines.at(-1), "Price (estimate, swu-db market, USD; whole deck with leader and base): yours $27; median $56, range $27 to $86 (2 of 3 lists fully priced)");
 });
 
 test("fitNames keeps the newest lists whose different cards fit, and always one", () => {

@@ -15,11 +15,11 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 
 | Tool | What it is for | Data source | Availability |
 | --- | --- | --- | --- |
-| `search_cards` | Find cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality (full swu-db query syntax) | swu-db.com | All modes |
+| `search_cards` | Find cards by name, rules text, type, aspects, stats, traits, keywords, set or format legality (full swu-db query syntax; sort by price, no price filter) | swu-db.com | All modes |
 | `get_card` | One card in full: both sides, other printings, prices, art, and the tokens it creates | swu-db.com | All modes |
 | `list_sets` | Every set code with release date; main sets marked Premier legal or not | swu-db.com | All modes |
 | `get_mechanics` | A main set's new and returning keywords and its tokens, or what one keyword means | swu-db.com (derived from card data) | All modes |
-| `check_deck` | Validate a deck (Premier or Eternal, rotation and suspensions included) and analyse it: curve by role, turn-1 odds, stats against cost, aspect penalties, splash targets and what a splash or Force base does, breakdowns, price; rules text, SWUDB import JSON (`export`) and a short re-check report (`detail: "summary"`) on request | swu-db.com | All modes |
+| `check_deck` | Validate a deck (Premier or Eternal, rotation and suspensions included) and analyse it: curve by role, turn-1 odds, stats against cost, aspect penalties, splash targets and what a splash or Force base does, breakdowns, price (whole deck with leader and base, and its priciest cards); rules text, per-card prices (`prices`), SWUDB import JSON (`export`) and a short re-check report (`detail: "summary"`) on request | swu-db.com | All modes |
 | `get_meta` | The top archetypes (leader + base) of a meta window: share, win rate, top 8s, tier | SWU Meta Stats | All modes |
 | `get_archetype` | What one archetype's tournament decks play (core, popular and flex cards), its matchups and best finishes | SWU Meta Stats | All modes |
 | `search_decklists` | Real tournament lists by leader, base, placement, player or event, or by the cards they play (`cards`; scans 50 lists per call in free mode, 500 in paid mode); optionally as ready `check_deck` arguments | SWU Meta Stats | All modes |
@@ -27,9 +27,9 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_matchup_table` | The most played archetypes against each other, in one table | SWU Meta Stats | Paid mode only |
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
 | `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
-| `get_deck_profile` | The shape of real tournament lists (one leader, an aspect or the field; top 8 by default, up to 50 per call): median and range of turn-1 units, play-cost curve by role, top end, unit stats against cost, splash targets and more, computed as `check_deck` does, optionally beside your own deck's | SWU Meta Stats and swu-db.com | Paid mode only |
+| `get_deck_profile` | The shape of real tournament lists (one leader, an aspect or the field; top 8 by default, up to 50 per call): median and range of turn-1 units, play-cost curve by role, top end, unit stats against cost, splash targets, deck price and more, computed as `check_deck` does, optionally beside your own deck's | SWU Meta Stats and swu-db.com | Paid mode only |
 | `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck; optional `topic` for more detail on one subject | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md) and its `references/`) | All modes |
-| `diff_decks` | Two decks side by side: leader and base, cards only in one, different counts, cards moved between main deck and sideboard (reprints are one card) | swu-db.com | All modes |
+| `diff_decks` | Two decks side by side: leader and base, price difference, cards only in one, different counts, cards moved between main deck and sideboard (reprints are one card) | swu-db.com | All modes |
 
 The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `full: true`)
 → `check_deck`; `compare_deck` then holds your own list against the archetype's decks,

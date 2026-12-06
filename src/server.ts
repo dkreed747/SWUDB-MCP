@@ -177,7 +177,8 @@ ${SYNTAX}`,
         query: z.string().describe("swu-db search query, e.g. 'a:rk type:unit c<=3 k:raid'"),
         order: z
           .enum(["name", "setnumber", "power", "cost", "hp", "type", "rarity", "traits", "aspects", "artist", "arenas", "price"])
-          .optional(),
+          .optional()
+          .describe("No price filter exists; price + dir asc lists cheapest first."),
         dir: z.enum(["asc", "desc"]).optional(),
         limit: z.number().int().min(1).max(60).optional().describe("Rows per page, default 20"),
         offset: z.number().int().min(0).optional().describe("Rows to skip, for the next page"),
@@ -325,7 +326,7 @@ ${SYNTAX}`,
   server.registerTool(
     "check_deck",
     {
-      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then the numbers: play-cost curve by role, splash targets (every off-aspect card, its penalty), turn-1 units, top end, copies, unit stats against cost, price, units costing 4+ with their kinds of ability, card rows; "by round N" odds count the opening 6 plus 2 per regroup phase before it. Check a list in full first; re-check after a few swaps with detail: "summary". Reading the numbers: get_deckbuilding_guide.
+      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then the numbers: play-cost curve by role, splash targets (every off-aspect card, its penalty), turn-1 units, top end, copies, unit stats against cost, price (whole deck and its priciest cards), units costing 4+ with their kinds of ability, card rows; "by round N" odds count the opening 6 plus 2 per regroup phase before it. Check a list in full first; re-check after a few swaps with detail: "summary". Reading the numbers: get_deckbuilding_guide.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: toolInput({
         ...deckFields,
@@ -346,6 +347,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
           .optional()
           .describe('"summary": verdict, problems and numbers only (no card rows, leader/base text or 4+ listing). Default "full".'),
         export: z.boolean().optional().describe("Add the SWUDB import JSON (default false): when the player wants to import the deck."),
+        prices: z.boolean().optional().describe("Market price on each card row (default false)."),
       }),
     },
     async (args) => {
@@ -353,7 +355,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
         const deck = await resolveDeck(deckInput(args), up);
         const legality = await checkLegality([...deck.cards.values()], args.format ?? "premier", up);
         useLegalReprints(deck.input, deck.named, deck.cards, legality);
-        return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems, { includeText: args.include_text, detail: args.detail, export: args.export }),
+        return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems, { includeText: args.include_text, detail: args.detail, export: args.export, prices: args.prices }),
         );
       } catch (e) {
         return fail(e);

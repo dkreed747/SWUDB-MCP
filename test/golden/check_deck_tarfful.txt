@@ -27,7 +27,7 @@ Top end (play cost 7 or more): none
 Copies: 17 different cards: 16 at 3x (48 cards), 1 at 2x (2). A given 3x / 2x / 1x card drawn by round 3 (10 cards): 49.6% / 36.3% / 20.0%; by round 5 (14): 63.6% / 48.6% / 28.0%
 Run at 1x or 2x, by play cost, cheapest first: 2x Leia Organa, These are My Friends (1)
 Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average -1.4 over 47 unit copies
-Est. market price, excl. leader/base: main deck $25.55 (50 cards), sideboard $2.06 (10 cards), total $27.61
+Price (estimate, swu-db market, USD): $27.74 for the whole deck with leader and base (main $25.55, sideboard $2.06, leader + base $0.13). Priciest: 3x Hijacked AT-ST $6.81 (25%); 3x C-3P0, Captivating Storyteller $6.12 (22%).
 Units costing 4+ (printed): stats and the kinds of ability their text shows (a text scan, not a verdict):
   3x Commander Gree, Of the 41st Elite Corps | cost 4 | stats -1 | Raid (granted or conditional), constant ability
   3x Flock of Mynocks | cost 4 | stats -2 | Overwhelm

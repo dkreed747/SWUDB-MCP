@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyzeDeck, aspectPenalty, baseName, cardId, abilityTags, chanceOfAny, splitKeywords, flagNotLegal, playCost, statDiff, withMulligan, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
-  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy, copiesLines,
+  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy, copiesLines, deckPrice, priceLine,
 } from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
@@ -295,18 +295,36 @@ test("a card given by name switches to its legal reprint; one given by id keeps 
   assert.equal(legality.viaReprint.size, 0);
 });
 
-test("prices are split between main deck and sideboard", () => {
+test("price: the whole deck with leader and base, its parts, unpriced cards and the priciest cards", () => {
   const cards = new Map<string, Card>([
     ["SOR_010", card("SOR", "010", "L", "Leader", ["Aggression"], { MarketPrice: "9.00" })],
     ["SOR_021", card("SOR", "021", "B", "Base", ["Aggression"])],
     ["SOR_100", card("SOR", "100", "A", "Unit", ["Aggression"], { MarketPrice: "1.50" })],
     ["SOR_101", card("SOR", "101", "B", "Unit", ["Aggression"])],
     ["SOR_102", card("SOR", "102", "C", "Unit", ["Aggression"], { MarketPrice: "0.25" })],
+    ["SOR_103", card("SOR", "103", "D", "Unit", ["Aggression"], { MarketPrice: "0.10" })],
   ]);
-  const report = (sideboard: { id: string; count: number }[]) =>
-    analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: [{ id: "SOR_100", count: 2 }, { id: "SOR_101", count: 1 }], sideboard }, cards);
-  assert.match(report([{ id: "SOR_102", count: 4 }]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\), sideboard \$1\.00 \(4 cards\), total \$4\.00\n/);
-  assert.match(report([]), /\nEst\. market price, excl\. leader\/base: main deck \$3\.00 \(2 of 3 cards priced\)\n/);
+  const input = (sideboard: { id: string; count: number }[]) => ({
+    leader: "SOR_010",
+    base: "SOR_021",
+    deck: [{ id: "SOR_100", count: 2 }, { id: "SOR_101", count: 1 }, { id: "SOR_103", count: 3 }],
+    sideboard,
+  });
+  // 9 + 3 + 0.30 + 1 = 13.30; the base and B have no price. D's $0.30 is under a tenth of it, so not named.
+  assert.match(
+    analyzeDeck(input([{ id: "SOR_102", count: 4 }]), cards),
+    /\nPrice \(estimate, swu-db market, USD\): \$13\.30 for the whole deck with leader and base \(main \$3\.30, sideboard \$1\.00, leader \+ base \$9\.00\); 2 of 12 cards have no price\. Priciest: 1x L \$9\.00 \(68%\); 2x A \$3\.00 \(23%\)\.\n/,
+  );
+  // No sideboard: no sideboard part.
+  assert.match(analyzeDeck(input([]), cards), /\nPrice \(.*\): \$12\.30 for the whole deck with leader and base \(main \$3\.30, leader \+ base \$9\.00\); /);
+  const p = deckPrice(input([{ id: "SOR_102", count: 4 }, { id: "SOR_100", count: 1 }]), cards);
+  // Main deck and sideboard copies of one card count together.
+  assert.deepEqual(p.costly[1], { name: "A", copies: 3, cost: 4.5 });
+  // Nothing priced: no line.
+  assert.equal(priceLine(deckPrice({ leader: "SOR_021", base: "SOR_021", deck: [{ id: "SOR_101", count: 3 }] }, cards)), "");
+  // prices: each row carries its market price, before its stats; without it, none does.
+  assert.match(analyzeDeck(input([]), cards, undefined, undefined, { prices: true }), /\n2x SOR_100 \| A \| Unit \| Aggression \| cost 2 \| \$1\.50\n/);
+  assert.doesNotMatch(analyzeDeck(input([]), cards), /\n2x SOR_100 .*\$/);
 });
 
 // ---- Deck maths ------------------------------------------------------------------------------

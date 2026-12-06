@@ -685,14 +685,14 @@ export const IMPACT_COST = 4;
  * `includeText` prints each deck and sideboard card's rules text under its row. `detail`
  * "summary" (for re-checks) keeps the verdict and the numbers and leaves out the leader and base
  * text, keywords, traits, the units-4+ listing and the card rows. `export` adds the SWUDB import
- * JSON.
+ * JSON; `prices` puts each card's market price on its row.
  */
 export function analyzeDeck(
   input: DeckInput,
   cards: Map<string, Card>,
   legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
   problems: Map<string, string> = new Map(),
-  opts: { includeText?: boolean; detail?: Detail; export?: boolean } = {},
+  opts: { includeText?: boolean; detail?: Detail; export?: boolean; prices?: boolean } = {},
 ): string {
   const full = opts.detail !== "summary";
   const errors: string[] = [];
@@ -768,9 +768,6 @@ export function analyzeDeck(
   const sideOffAspect: string[] = [];
   const lines: string[] = [];
   const sideLines: string[] = [];
-  // Market price per section: [main deck, sideboard].
-  const price = [0, 0];
-  const priced = [0, 0];
   let penaltyCards = 0;
   // Play-cost curve by role, main deck: play cost (printed + aspect penalty) -> copies.
   const roles = new Map<string, RoleCounts>();
@@ -783,9 +780,11 @@ export function analyzeDeck(
   const big: { cost: number; name: string; line: string }[] = [];
   // A card's row; the suffix goes on its first line, before any rules text.
   const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText, true).replace(/\n|$/, (m) => suffix + m);
+  // With `prices`, each row's market price goes before its stats (a budget pass).
   const stats = (c: Card) => {
     const d = statDiff(c);
-    return d === undefined ? "" : ` | stats ${signed(d)}`;
+    const p = opts.prices && marketPrice(c) !== undefined ? ` | $${c.MarketPrice}` : "";
+    return d === undefined ? p : `${p} | stats ${signed(d)}`;
   };
 
   const walk = (m: Map<string, number>, isMain: boolean) => {
@@ -801,10 +800,6 @@ export function analyzeDeck(
       const key = fullName(c);
       const prev = copies.get(key);
       copies.set(key, { n: (prev?.n ?? 0) + n, card: c });
-      if (c.MarketPrice && !Number.isNaN(Number(c.MarketPrice))) {
-        price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
-        priced[isMain ? 0 : 1] += n;
-      }
       const pen = unknownAspects ? 0 : aspectPenalty(c, provided);
       const off = pen > 0 ? `${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}` : "";
       const penMark = pen ? ` | OFF-ASPECT +${pen}` : "";
@@ -946,13 +941,8 @@ export function analyzeDeck(
       ? `Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
       : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
   );
-  if (priced[0] + priced[1]) {
-    const part = (label: string, i: number, total: number) =>
-      `${label} $${price[i].toFixed(2)} (${priced[i] === total ? `${total} card${total === 1 ? "" : "s"}` : `${priced[i]} of ${total} cards priced`})`;
-    const parts = [part("main deck", 0, mainTotal)];
-    if (sideTotal) parts.push(part("sideboard", 1, sideTotal), `total $${(price[0] + price[1]).toFixed(2)}`);
-    out.push(`Est. market price, excl. leader/base: ${parts.join(", ")}`);
-  }
+  const priceText = priceLine(deckPrice(input, cards));
+  if (priceText) out.push(priceText);
   if (full && big.length) {
     out.push(`Units costing ${IMPACT_COST}+ (printed): stats and the kinds of ability their text shows (a text scan, not a verdict):`);
     big.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
@@ -975,6 +965,80 @@ export function analyzeDeck(
     );
   } else if (!unknownAspects) out.push("", "SWUDB import JSON: call again with export: true.");
   return out.join("\n");
+}
+
+// ---- Price -----------------------------------------------------------------------------------
+
+/** A card's swu-db market price in USD, or undefined when swu-db has none (tokens have none that means anything). */
+export function marketPrice(c: Card): number | undefined {
+  if (isToken(c) || !c.MarketPrice?.trim()) return undefined;
+  const p = Number(c.MarketPrice);
+  return Number.isFinite(p) ? p : undefined;
+}
+
+/**
+ * A deck's estimated market price: the whole deck (leader and base, main deck, sideboard), each
+ * part, how many of its resolved cards have no price, and the cards by what their copies cost
+ * (copies x price, main deck and sideboard together, priciest first). Cards that did not resolve
+ * are left out. LowPrice is not used: swu-db gives it for only about two cards in three. Pure.
+ */
+export interface DeckPrice {
+  total: number;
+  main: number;
+  side: number;
+  leaderBase: number;
+  /** Copies of resolved cards (leader and base count one each) and how many have no price. */
+  copies: number;
+  unpriced: number;
+  /** How many of the leader and base resolved (0 to 2). */
+  leaderBaseFound: number;
+  costly: { name: string; copies: number; cost: number }[];
+}
+
+export function deckPrice(input: DeckInput, cards: Map<string, Card>): DeckPrice {
+  const p: DeckPrice = { total: 0, main: 0, side: 0, leaderBase: 0, copies: 0, unpriced: 0, leaderBaseFound: 0, costly: [] };
+  const byName = new Map<string, { name: string; copies: number; cost: number }>();
+  const add = (id: string, n: number, part: "main" | "side" | "leaderBase") => {
+    const c = cards.get(normId(id));
+    if (!c) return;
+    if (part === "leaderBase") p.leaderBaseFound++;
+    p.copies += n;
+    const each = marketPrice(c);
+    if (each === undefined) {
+      p.unpriced += n;
+      return;
+    }
+    p[part] += each * n;
+    p.total += each * n;
+    const e = byName.get(fullName(c)) ?? { name: fullName(c), copies: 0, cost: 0 };
+    e.copies += n;
+    e.cost += each * n;
+    byName.set(e.name, e);
+  };
+  add(input.leader, 1, "leaderBase");
+  add(input.base, 1, "leaderBase");
+  for (const [id, n] of mergeEntries(input.deck)) add(id, n, "main");
+  for (const [id, n] of mergeEntries(input.sideboard ?? [])) add(id, n, "side");
+  p.costly = [...byName.values()].sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name));
+  return p;
+}
+
+/** The priciest cards named in the price line: at most this many, each at least COSTLY_SHARE of the total. */
+const COSTLY_MAX = 4;
+const COSTLY_SHARE = 0.1;
+
+/** check_deck's price line, or "" when no card has a price. */
+export function priceLine(p: DeckPrice): string {
+  if (p.copies === p.unpriced) return "";
+  const $ = (x: number) => `$${x.toFixed(2)}`;
+  const parts = [`main ${$(p.main)}`, ...(p.side ? [`sideboard ${$(p.side)}`] : []), `leader + base ${$(p.leaderBase)}`];
+  const unpriced = p.unpriced ? `; ${p.unpriced} of ${p.copies} cards have no price` : "";
+  const costly = p.costly.filter((c) => c.cost >= p.total * COSTLY_SHARE).slice(0, COSTLY_MAX);
+  const most = costly.length
+    ? ` Priciest: ${costly.map((c) => `${c.copies}x ${c.name} ${$(c.cost)} (${Math.round((c.cost / p.total) * 100)}%)`).join("; ")}.`
+    : "";
+  const whole = p.leaderBaseFound === 2 ? "the whole deck with leader and base" : "the deck, less the leader or base not found";
+  return `Price (estimate, swu-db market, USD): ${$(p.total)} for ${whole} (${parts.join(", ")})${unpriced}.${most}`;
 }
 
 /** A deck's shape: the numbers analyzeDeck prints, as numbers, for get_deck_profile. Main deck only unless named. */
@@ -1008,6 +1072,8 @@ export interface DeckShape {
   at1: number;
   splashBase: boolean;
   forceBase: boolean;
+  /** Market price of the whole deck (deckPrice); undefined when any card has no price. */
+  price?: number;
 }
 
 /**
@@ -1083,6 +1149,8 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
   s.distinct = byName.size;
   for (const n of byName.values()) s[n >= 3 ? "at3" : n === 2 ? "at2" : "at1"]++;
   if (statCopies) s.stats = Number((statSum / statCopies).toFixed(1));
+  const p = deckPrice(input, cards);
+  if (p.copies && !p.unpriced) s.price = p.total;
   return s;
 }
 

@@ -4,11 +4,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DeckCard } from "../src/compare.ts";
 import type { Card } from "../src/deck.ts";
-import { type DiffSide, diffDecks, formatDiff } from "../src/diff.ts";
+import { type DiffSide, diffDecks, formatDiff, priceDiffLine } from "../src/diff.ts";
 import { API } from "../src/swudb.ts";
 import { assertGolden, callTool, fakeUpstream, fixture, json } from "./helpers.ts";
 
 const card = (key: string, main: number, side = 0, ids = [key.toUpperCase()]): DeckCard => ({ key, name: key, ids, main, side });
+
+test("priceDiffLine: what B costs against A; nothing when the totals match, a side is unpriced or a leader or base is missing", () => {
+  const p = (total: number, extra = {}) => ({ total, main: total, side: 0, leaderBase: 0, copies: 52, unpriced: 0, leaderBaseFound: 2, costly: [], ...extra });
+  assert.equal(
+    priceDiffLine(p(30), p(42.5, { unpriced: 3 })),
+    "Price (estimate, swu-db market, USD; whole deck with leader and base): A $30.00, B $42.50 (B +$12.50); cards with no price: B 3.",
+  );
+  assert.match(priceDiffLine(p(42.5), p(30)), /\(B -\$12\.50\)\.$/);
+  assert.equal(priceDiffLine(p(30), p(30)), "");
+  assert.equal(priceDiffLine(p(30), p(0, { unpriced: 52 })), "");
+  assert.equal(priceDiffLine(p(30), p(20, { leaderBaseFound: 1 })), "");
+  assert.equal(priceDiffLine(p(30), undefined), "");
+});
 
 test("diffDecks: identical decks have no differences and share every card", () => {
   const a = [card("x", 3), card("y", 2, 1)];
