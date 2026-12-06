@@ -1084,13 +1084,13 @@ export function decklistRefs(lists: any[], full: boolean): NameRef[] {
 }
 
 /** One summary line for a list. */
-export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResult>): string {
+export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResult>, listPos?: number): string {
   const date = String(l?.tournament?.startDate ?? "").slice(0, 10) || "date unknown";
   const group = l?.baseCard?.baseGroup ? baseGroupLabel(String(l.baseCard.baseGroup), l.baseCard.aspect) : null;
   const base = `${withId(String(l?.baseCard?.name ?? l?.baseName), idMap)}${group ? ` [${group}]` : ""}`;
   const side = cardCount(l, "Sideboard");
   return [
-    `${i}. ${date} #${l?.standing ?? "?"}`,
+    `${i}. ${listPos ? `list ${listPos}, ` : ""}${date} #${l?.standing ?? "?"}`,
     `${l?.matchRecord ?? "?"} matches (games ${l?.gameRecord ?? "?"})`,
     String(l?.player?.name ?? "unknown player").trim(),
     `${withId(String(l?.leaderCard?.name ?? l?.leaderName), idMap)} / ${base}`,
@@ -1231,10 +1231,14 @@ export function scanSummary(s: {
   const out = [
     `SWU Meta Stats cannot search by card, so lists ${s.offset + 1}-${s.end} of the ${s.total} matching the other filters (newest first) were scanned: ${n || "none"}${where} ${n > 1 ? "play" : "plays"} ${it}.`,
   ];
-  if (n > s.shown) out.push(`Showing the first ${s.shown}; next page: offset ${s.positions[s.shown - 1]}.`);
-  else if (s.end < s.total)
-    out.push(`The scan stopped there (${s.cap} lists per call), so later lists may play ${it} too: offset ${s.end} scans the next ones.`);
+  if (s.end < s.total)
+    out.push(
+      `The scan stopped short at list ${s.end} of ${s.total} (${s.cap} lists per call): lists ${s.end + 1}-${s.total} were not scanned and may play ${it} too; offset ${s.end} scans on from list ${s.end + 1}.`,
+    );
   else out.push(`That is every list ${s.offset ? `from ${s.offset + 1} on ` : ""}matching the other filters.`);
+  // Offset is always a scan position: the next matches start after the last list shown.
+  if (n > s.shown)
+    out.push(`Showing matches 1-${s.shown}; offset ${s.positions[s.shown - 1]} shows the next matches (scanning from list ${s.positions[s.shown - 1] + 1}).`);
   return out.join(" ");
 }
 
@@ -1830,7 +1834,14 @@ ${META_SOURCE}`,
           .optional()
           .describe("Add each list's cards as check_deck arguments. Default false (one summary line per list)."),
         limit: z.number().int().min(1).max(20).optional().describe("Lists per page: default 10, or 3 with full; max 20."),
-        offset: z.number().int().min(0).optional().describe("Lists to skip, for the next page."),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe(
+            "Lists (matching the filters other than cards) to skip, for the next page. With cards it is where the scan starts: the output gives the offset for the next matches and, when the scan stopped short, the offset that scans on.",
+          ),
       }),
     },
     async (args) => {
@@ -1910,8 +1921,9 @@ ${META_SOURCE}`,
           );
         }
         let named = false;
-        for (const m of shown) {
-          out.push(formatListLine(m.list, m.pos, idMap));
+        for (const [i, m] of shown.entries()) {
+          // With cards, matches are numbered 1, 2, 3... and each names its list's scan position.
+          out.push(wanted.length ? formatListLine(m.list, i + 1, idMap, m.pos) : formatListLine(m.list, m.pos, idMap));
           if (wanted.length) out.push(copiesLine(m.copies, wanted));
           if (!full) continue;
           const a = checkDeckArgs(m.list, idMap, w.format);

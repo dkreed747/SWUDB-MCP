@@ -475,10 +475,10 @@ test("search_decklists cards: lists that play every card asked for, with their c
     res.text,
     /\nSWU Meta Stats cannot search by card, so lists 1-8 of the 8 matching the other filters \(newest first\) were scanned: 5 play it\. That is every list matching the other filters\.\n/,
   );
-  // Upstream positions, so offset and the list numbers agree.
+  // Matches numbered 1, 2, 3...; each names its list's scan position, which offset counts.
   assert.deepEqual(
-    lines(res.text, /^\d+\. /).map((l) => Number(l.split(".")[0])),
-    [1, 3, 5, 6, 7],
+    lines(res.text, /^\d+\. /).map((l) => l.split(",")[0]),
+    ["1. list 1", "2. list 3", "3. list 5", "4. list 6", "5. list 7"],
   );
   assert.deepEqual(lines(res.text, /^ {3}runs: /), [
     "   runs: Trask Walker 1 main",
@@ -495,7 +495,7 @@ test("search_decklists cards: lists that play every card asked for, with their c
   assert.deepEqual(lines(both.text, /^ {3}runs: /), ["   runs: Trask Walker 1 main; Chewbacca | Resourceful Wookiee 1 sideboard"]);
   const side = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Trask Walker"], cards_in: "sideboard", limit: 1 });
   assert.match(side.text, /playing Trask Walker \(ASH_133\) in the sideboard\./);
-  assert.match(side.text, /were scanned: 2 play it\. Showing the first 1; next page: offset 6\.\n6\. /);
+  assert.match(side.text, /were scanned: 2 play it\. That is every list matching the other filters\. Showing matches 1-1; offset 6 shows the next matches \(scanning from list 7\)\.\n1\. list 6, /);
 });
 
 test("search_decklists cards: paid mode scans up to five pages and says when it stopped short", async (t) => {
@@ -511,12 +511,12 @@ test("search_decklists cards: paid mode scans up to five pages and says when it 
   assert.equal(fake.calls.filter((u) => u.includes("/api/decklists")).length, 5);
   assert.match(
     res.text,
-    /were scanned: 65 play it\. Showing the first 10; next page: offset 73\.\n/,
+    /\nSWU Meta Stats cannot search by card, so lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: 65 play it\. The scan stopped short at list 500 of 1200 \(500 lists per call\): lists 501-1200 were not scanned and may play it too; offset 500 scans on from list 501\. Showing matches 1-10; offset 73 shows the next matches \(scanning from list 74\)\.\n1\. list 1, [^\n]*\n {3}runs: [^\n]*\n2\. list 9, /,
   );
   const last = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["HMW_117"], cards_in: "main" }, "paid");
   assert.match(
     last.text,
-    /lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: none plays it\. The scan stopped there \(500 lists per call\), so later lists may play it too: offset 500 scans the next ones\.$/,
+    /lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: none plays it\. The scan stopped short at list 500 of 1200 \(500 lists per call\): lists 501-1200 were not scanned and may play it too; offset 500 scans on from list 501\.$/,
   );
 });
 

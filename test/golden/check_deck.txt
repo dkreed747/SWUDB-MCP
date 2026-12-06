@@ -49,4 +49,4 @@ Est. market price, excl. leader/base: main deck $0.93 (12 of 13 cards priced), s
 Card pool checked against swu-db's Premier legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.
 
 ## SWUDB import JSON
-{"metadata":{"name":"Vader aggro","author":""},"leader":{"id":"SOR_010","count":1},"base":{"id":"SOR_026","count":1},"deck":[{"id":"SOR_128","count":3},{"id":"SOR_129","count":3},{"id":"SOR_130","count":4},{"id":"SOR_095","count":2},{"id":"SOR_999","count":1}],"sideboard":[{"id":"SOR_129","count":1}]}
+{"metadata":{"name":"Vader aggro","author":""},"leader":{"id":"SOR_010","count":1},"base":{"id":"SOR_026","count":1},"deck":[{"id":"SOR_128","count":3},{"id":"SOR_129","count":3},{"id":"SOR_130","count":4},{"id":"SOR_095","count":2}],"sideboard":[{"id":"SOR_129","count":1}]}

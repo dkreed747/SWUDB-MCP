@@ -688,7 +688,7 @@
           "maximum": 20
         },
         "offset": {
-          "description": "Lists to skip, for the next page.",
+          "description": "Lists (matching the filters other than cards) to skip, for the next page. With cards it is where the scan starts: the output gives the offset for the next matches and, when the scan stopped short, the offset that scans on.",
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991

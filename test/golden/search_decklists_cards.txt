@@ -1,14 +1,14 @@
 Decklists: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26
 Filters: leader Tarfful | Fighting From the Shadowlands (HMW_010); playing Trask Walker (ASH_133).
 SWU Meta Stats cannot search by card, so lists 1-8 of the 8 matching the other filters (newest first) were scanned: 5 play it. That is every list matching the other filters.
-1. 2026-11-22 #14 | 0-4-0 matches (games 1-8-0) | Havers78 | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | Beskar Forge Gaming Homeworlds Planetary Qualifier (tournament_id 50710)
+1. list 1, 2026-11-22 #14 | 0-4-0 matches (games 1-8-0) | Havers78 | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | Beskar Forge Gaming Homeworlds Planetary Qualifier (tournament_id 50710)
    runs: Trask Walker 1 main
-3. 2026-11-21 #12 | 3-2-1 matches (games 9-5-0) | Bloozur | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 52 main + 10 sideboard | Planetary Qualifier - Homeworlds (tournament_id 50665)
+2. list 3, 2026-11-21 #12 | 3-2-1 matches (games 9-5-0) | Bloozur | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 52 main + 10 sideboard | Planetary Qualifier - Homeworlds (tournament_id 50665)
    runs: Trask Walker 3 main
-5. 2026-11-20 #7 | 4-2-1 matches (games 8-6-3) | SteC49 | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 53 main + 10 sideboard | SWU - Homeworlds Planetary Qualifier - Chirnside park (tournament_id 50579)
+3. list 5, 2026-11-20 #7 | 4-2-1 matches (games 8-6-3) | SteC49 | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 53 main + 10 sideboard | SWU - Homeworlds Planetary Qualifier - Chirnside park (tournament_id 50579)
    runs: Trask Walker 2 main
-6. 2026-11-20 #24 | 2-3-1 matches (games 6-7-1) | l4bgremlin | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | SWU - Homeworlds Planetary Qualifier - Chirnside park (tournament_id 50579)
+4. list 6, 2026-11-20 #24 | 2-3-1 matches (games 6-7-1) | l4bgremlin | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 50 main + 10 sideboard | SWU - Homeworlds Planetary Qualifier - Chirnside park (tournament_id 50579)
    runs: Trask Walker 2 sideboard
-7. 2026-11-15 #54 | 1-2-0 matches (games 3-4-0) | zephilix | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 51 main + 10 sideboard | PLANETARY QUALIFIER @ Tabletop Village (tournament_id 50331)
+5. list 7, 2026-11-15 #54 | 1-2-0 matches (games 3-4-0) | zephilix | Tarfful | Fighting From the Shadowlands (HMW_010) / Kachirho (HMW_021) [Vigilance 30 HP] | 51 main + 10 sideboard | PLANETARY QUALIFIER @ Tabletop Village (tournament_id 50331)
    runs: Trask Walker 2 main + 1 sideboard
 full: true (with tournament_id, player or offset/limit to pick lists) adds each list's cards as check_deck arguments.

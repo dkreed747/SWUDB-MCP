@@ -678,6 +678,9 @@ export function analyzeDeck(
 
   const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
   const splash = splashAspects(base);
+  // Penalties need both the leader's and the base's aspects: without one, every card would look
+  // off-aspect or on-aspect by chance, so the lines built on them are left out (missingAspects).
+  const unknownAspects = [leader ? "" : "leader", base ? "" : "base"].filter(Boolean).join(" and ");
 
   const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
   const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
@@ -740,7 +743,7 @@ export function analyzeDeck(
         price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
         priced[isMain ? 0 : 1] += n;
       }
-      const pen = aspectPenalty(c, provided);
+      const pen = unknownAspects ? 0 : aspectPenalty(c, provided);
       const off = pen > 0 ? `${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}` : "";
       const penMark = pen ? ` | OFF-ASPECT +${pen}` : "";
       if (!isMain) {
@@ -824,6 +827,10 @@ export function analyzeDeck(
   // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
   const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
   out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
+  if (unknownAspects)
+    out.push(
+      `Aspects unknown: the ${unknownAspects} was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out.`,
+    );
   if (splash)
     out.push(
       `Splash base: its epic action plays a card from your hand ignoring 1 of its ${splash.slice(0, -1).join(", ")}${splash.length > 1 ? " or " : ""}${splash.at(-1)} aspect penalties, once per game.`,
@@ -834,29 +841,33 @@ export function analyzeDeck(
     );
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve (printed cost): ${table(curve, true)}`);
-  out.push(
-    `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
-  );
-  out.push(...roleTable(roles));
+  if (!unknownAspects) {
+    out.push(
+      `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
+    );
+    out.push(...roleTable(roles));
+  }
   out.push(`Types: ${table(types)}`);
   out.push(`Arenas: ${table(arenas)}`);
   out.push(
     `Keywords: ${table(keywords)}${keywordsInText.size ? ` | granted or conditional (in text only): ${table(keywordsInText)}` : ""}`,
   );
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
-  out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
-  if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
-  if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
-  // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
-  const first = chanceOfAny(mainTotal, early);
-  out.push(
-    `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
-  );
-  topEnd.sort((a, b) => a.pc - b.pc || a.name.localeCompare(b.name));
-  const topCopies = topEnd.reduce((a, t) => a + t.n, 0);
-  out.push(
-    `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
-  );
+  if (!unknownAspects) {
+    out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+    if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
+    if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
+    // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
+    const first = chanceOfAny(mainTotal, early);
+    out.push(
+      `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
+    );
+    topEnd.sort((a, b) => a.pc - b.pc || a.name.localeCompare(b.name));
+    const topCopies = topEnd.reduce((a, t) => a + t.n, 0);
+    out.push(
+      `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
+    );
+  }
   out.push(
     statCopies
       ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
@@ -893,7 +904,12 @@ export function analyzeDeck(
   );
   out.push("");
   out.push("## SWUDB import JSON");
-  out.push(JSON.stringify(exportJson(input)));
+  // SWUDB imports ids only, and a leader or base that did not resolve has none.
+  out.push(
+    unknownAspects
+      ? `Left out: the ${unknownAspects} was not found, and an import needs real ids. Fix it and run check_deck again.`
+      : JSON.stringify(exportJson(input, (id) => cards.has(id))),
+  );
   return out.join("\n");
 }
 
@@ -993,9 +1009,10 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
   return s;
 }
 
-export function exportJson(input: DeckInput) {
-  // A name that did not resolve to a card is left out: SWUDB imports ids only.
-  const list = (m: Map<string, number>) => [...m.entries()].filter(([id]) => parseId(id)).map(([id, count]) => ({ id, count }));
+export function exportJson(input: DeckInput, found: (id: string) => boolean = () => true) {
+  // A name, or an id, that did not resolve to a card is left out: SWUDB imports real ids only.
+  const list = (m: Map<string, number>) =>
+    [...m.entries()].filter(([id]) => parseId(id) && found(id)).map(([id, count]) => ({ id, count }));
   return {
     metadata: { name: input.name ?? "Untitled deck", author: "" },
     leader: { id: normId(input.leader), count: 1 },
