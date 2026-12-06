@@ -19,36 +19,30 @@ Base: SOR_026 | Catacombs of Cadera, Jedha | Base | Aggression | -/30 | Common |
     (no rules text)
 Aspects provided: Aggression, Villainy (leader) + Aggression (base)
 Main deck: 13 cards | Sideboard: 1
-Cost curve (printed cost): 1: 3, 2: 9
 Play-cost curve (printed cost + aspect penalty), copies by role:
   cost  ground  space  events  upgrades  total
      1       3      0       0         0      3
      2       7      0       0         0      7
      6       2      0       0         0      2
-Types: Unit: 12
-Arenas: Ground: 12
+Types: Unit: 12 | Arenas: Ground: 12
 Keywords: none | granted or conditional (in text only): Overwhelm: 4
 Top traits: IMPERIAL: 10, TROOPER: 9, OFFICIAL: 3, REBEL: 2
-Off-aspect: 2x Battlefield Marine (Command/Heroism) +4
-Splash targets (off-aspect main-deck cards): 1 different card, 2 copies: 2x Battlefield Marine +4. At least one in the first 10 cards drawn (opening 6 + 2 per regroup phase: by round 3's action phase): 96.2%; in the first 13 (by round 5's action phase): 100.0%. Each copy pays its penalty: the base has no epic action that ignores one.
+Splash targets (off-aspect main-deck cards): 1 different card, 2 copies: 2x Battlefield Marine +4. At least one drawn by round 3 (10 cards): 96.2%; by round 5 (13): 100.0%. No splash base: each copy pays its penalty.
 Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 10 of 13 cards; at least one in the opening 6: 100.0%, with one mulligan: 100.0%
 Top end (play cost 7 or more): none
-Copies: 4 different cards: 1 at 4x (4 cards), 2 at 3x (6), 1 at 2x (2). Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the first 10 cards (round 3's action phase): 99.7% / 96.2% / 76.9%; in the first 13 cards (round 5's action phase): 100.0% / 100.0% / 100.0%
+Copies: 4 different cards: 1 at 4x (4 cards), 2 at 3x (6), 1 at 2x (2). A given 3x / 2x / 1x card drawn by round 3 (10 cards): 99.7% / 96.2% / 76.9%; by round 5 (13): 100.0% / 100.0% / 100.0%
 Run at 1x or 2x, by play cost, cheapest first: 2x Battlefield Marine (6)
-Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average -0.6 over 12 unit copies
+Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average -0.6 over 12 unit copies
 Est. market price, excl. leader/base: main deck $0.93 (12 of 13 cards priced), sideboard $0.07 (1 card), total $1.00
 
 ## Main deck
-3x SOR_128 | Death Star Stormtrooper | Unit | Aggression/Villainy | cost 1 | 3/1 | Ground | IMPERIAL, TROOPER | Common | $0.10 | stats 0
-3x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07 | stats -1 | NOT IN PREMIER POOL
-4x SOR_130 | First Legion Snowtrooper | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, TROOPER | Common | $0.06 | stats -1 | NOT IN PREMIER POOL
-2x SOR_095 | Battlefield Marine | Unit | Command/Heroism | cost 2 | 3/3 | Ground | REBEL, TROOPER | Common | $0.09 | stats 0 | OFF-ASPECT +4 | NOT IN PREMIER POOL
+3x SOR_128 | Death Star Stormtrooper | Unit | Aggression/Villainy | cost 1 | 3/1 | Ground | IMPERIAL, TROOPER | stats 0
+3x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | unique | stats -1 | NOT IN PREMIER POOL
+4x SOR_130 | First Legion Snowtrooper | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, TROOPER | stats -1 | NOT IN PREMIER POOL
+2x SOR_095 | Battlefield Marine | Unit | Command/Heroism | cost 2 | 3/3 | Ground | REBEL, TROOPER | stats 0 | OFF-ASPECT +4 | NOT IN PREMIER POOL
 
 ## Sideboard
-1x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | Uncommon | unique | $0.07 | stats -1 | NOT IN PREMIER POOL
+1x SOR_129 | Admiral Ozzel, Overconfident | Unit | Aggression/Villainy | cost 2 | 2/3 | Ground | IMPERIAL, OFFICIAL | unique | stats -1 | NOT IN PREMIER POOL
 
-Card pool checked against swu-db's Premier legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.
-
-## SWUDB import JSON
-{"metadata":{"name":"Vader aggro","author":""},"leader":{"id":"SOR_010","count":1},"base":{"id":"SOR_026","count":1},"deck":[{"id":"SOR_128","count":3},{"id":"SOR_129","count":3},{"id":"SOR_130","count":4},{"id":"SOR_095","count":2}],"sideboard":[{"id":"SOR_129","count":1}]}
+SWUDB import JSON: call again with export: true.

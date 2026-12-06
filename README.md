@@ -19,7 +19,7 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_card` | One card in full: both sides, other printings, prices, art, and the tokens it creates | swu-db.com | All modes |
 | `list_sets` | Every set code with release date; main sets marked Premier legal or not | swu-db.com | All modes |
 | `get_mechanics` | A main set's new and returning keywords and its tokens, or what one keyword means | swu-db.com (derived from card data) | All modes |
-| `check_deck` | Validate a deck (Premier or Eternal, rotation and suspensions included) and analyse it: curve by role, turn-1 odds, stats against cost, aspect penalties, splash targets and what a splash or Force base does, breakdowns, price, SWUDB import JSON; rules text on request | swu-db.com | All modes |
+| `check_deck` | Validate a deck (Premier or Eternal, rotation and suspensions included) and analyse it: curve by role, turn-1 odds, stats against cost, aspect penalties, splash targets and what a splash or Force base does, breakdowns, price; rules text, SWUDB import JSON (`export`) and a short re-check report (`detail: "summary"`) on request | swu-db.com | All modes |
 | `get_meta` | The top archetypes (leader + base) of a meta window: share, win rate, top 8s, tier | SWU Meta Stats | All modes |
 | `get_archetype` | What one archetype's tournament decks play (core, popular and flex cards), its matchups and best finishes | SWU Meta Stats | All modes |
 | `search_decklists` | Real tournament lists by leader, base, placement, player or event, or by the cards they play (`cards`; scans 50 lists per call in free mode, 500 in paid mode); optionally as ready `check_deck` arguments | SWU Meta Stats | All modes |

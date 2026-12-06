@@ -47,6 +47,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- `check_deck` output is about a fifth shorter, and can be much shorter on re-checks. The
+  SWUDB import JSON comes only with `export: true` (one line says so otherwise).
+  `detail: "summary"` gives the verdict, problems and numbers without the card rows, the
+  leader and base text and the units-4+ listing (about a quarter of the full report). The
+  full report drops the printed-cost curve when the play-cost curve is given, the
+  off-aspect line (the splash targets line lists the same cards), the legality footer (its
+  "not checked" note is in the LEGAL verdict), and rarity and price from card rows; the
+  explanations in the splash, copies, stats and 4+ lines are shorter.
 - Meta card-name lookups build their batched searches in linear time (the query length was
   re-encoded for every name added, several ms of CPU for a few hundred names).
 - The server's MCP instructions are a little shorter, to make room for `get_deck_profile` in paid mode.

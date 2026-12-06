@@ -159,7 +159,8 @@ export function printingLabel(c: Card): string {
   return c.VariantType && c.VariantType !== "Normal" ? `${cardId(c)} (${c.VariantType})` : cardId(c);
 }
 
-export function formatCard(c: Card, withText = true): string {
+/** `lean` leaves out rarity and price: a deck's card rows, where get_card has both. */
+export function formatCard(c: Card, withText = true, lean = false): string {
   // swu-db gives tokens cost "0", rarity "Common" and price "0.00"; none of it means anything.
   const token = isToken(c);
   const traits = c.Traits?.filter((t) => t.trim()) ?? []; // The Force token has [""]
@@ -169,11 +170,11 @@ export function formatCard(c: Card, withText = true): string {
   if (c.Power || c.HP) bits.push(`${c.Power ?? "-"}/${c.HP ?? "-"}`);
   if (c.Arenas?.length) bits.push(c.Arenas.join("/"));
   if (traits.length) bits.push(traits.join(", "));
-  if (c.Rarity && !token) bits.push(c.Rarity);
+  if (c.Rarity && !token && !lean) bits.push(c.Rarity);
   if (c.Unique) bits.push("unique");
   // Otherwise a Hyperspace or Foil printing looks exactly like the normal one.
   if (c.VariantType && c.VariantType !== "Normal") bits.push(`${c.VariantType} printing`);
-  if (c.MarketPrice && !token) bits.push(`$${c.MarketPrice}`);
+  if (c.MarketPrice && !token && !lean) bits.push(`$${c.MarketPrice}`);
   let out = bits.join(" | ");
   if (withText) {
     if (c.FrontText) out += `\n    ${c.FrontText.replace(/\s*\n\s*/g, " / ")}`;
@@ -460,6 +461,17 @@ export function cardsDrawnBy(round: number): number {
  */
 const SPLASH_ROUNDS = [3, 5];
 
+/**
+ * "by round 3 (10 cards): x; by round 5 (14): y": a value for the cards drawn by the action phase
+ * of each of SPLASH_ROUNDS (the tool description says what "by round N" counts).
+ */
+function byRounds(deckSize: number, value: (cards: number) => string): string {
+  return SPLASH_ROUNDS.map((r, i) => {
+    const n = Math.min(cardsDrawnBy(r), deckSize);
+    return `by round ${r} (${n}${i ? "" : " cards"}): ${value(n)}`;
+  }).join("; ");
+}
+
 /** An off-aspect main-deck card, for the splash targets line. */
 export interface SplashTarget {
   name: string;
@@ -492,15 +504,8 @@ export function splashTargetsLine(targets: SplashTarget[], deckSize: number, spl
   if (!covered.length) return `${label}: none${splash && !targets.length ? "; the base's epic action has nothing to cover" : "."}${apart}`;
   const { copies, text } = count(covered);
   const each = covered.map((t) => `${t.copies}x ${t.name} +${t.penalty}${splash ? ` (+${t.viaBase} through the epic action)` : ""}`);
-  const odds = SPLASH_ROUNDS.map((r, i) => {
-    const n = Math.min(cardsDrawnBy(r), deckSize);
-    const what = i ? `first ${n} (by round ${r}'s action phase)` : `first ${n} cards drawn (opening ${OPENING_HAND} + ${REGROUP_DRAW} per regroup phase: by round ${r}'s action phase)`;
-    return `${what}: ${pct(chanceOfAny(deckSize, copies, n))}`;
-  });
-  const cover = splash
-    ? "The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty."
-    : "Each copy pays its penalty: the base has no epic action that ignores one.";
-  return `${label}: ${text}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}${apart}`;
+  const cover = splash ? "The epic action covers one play per game; other copies pay in full." : "No splash base: each copy pays its penalty.";
+  return `${label}: ${text}: ${each.join("; ")}. At least one drawn ${byRounds(deckSize, (n) => pct(chanceOfAny(deckSize, copies, n)))}. ${cover}${apart}`;
 }
 
 /** A main-deck card for the copies lines: its name, copies, and the cost to show (play cost, or printed without one). */
@@ -526,12 +531,9 @@ export function copiesLines(entries: CopyEntry[], deckSize: number, costLabel = 
   const buckets = [...byCount.entries()]
     .sort((a, b) => b[0] - a[0])
     .map(([k, cards], i) => `${cards} at ${k}x (${i ? cards * k : `${cards * k} cards`})`);
-  const odds = SPLASH_ROUNDS.map((r) => {
-    const n = Math.min(cardsDrawnBy(r), deckSize);
-    return `first ${n} cards (round ${r}'s action phase): ${[3, 2, 1].map((k) => pct(chanceOfAny(deckSize, k, n))).join(" / ")}`;
-  });
+  const odds = byRounds(deckSize, (n) => [3, 2, 1].map((k) => pct(chanceOfAny(deckSize, k, n))).join(" / "));
   const out = [
-    `Copies: ${entries.length} different card${entries.length === 1 ? "" : "s"}: ${buckets.join(", ")}. Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the ${odds.join("; in the ")}`,
+    `Copies: ${entries.length} different card${entries.length === 1 ? "" : "s"}: ${buckets.join(", ")}. A given 3x / 2x / 1x card drawn ${odds}`,
   ];
   const short = entries
     .filter((e) => e.copies < 3)
@@ -665,6 +667,10 @@ function roleTable(m: Map<string, RoleCounts>): string[] {
   return rows.map((r) => `  ${r.map((x, i) => x.padStart(Math.max(i ? ROLES[i - 1].length : 4, 4))).join("  ")}`);
 }
 
+/** How much check_deck prints: everything, or the verdict and the numbers (re-checks). */
+export const DETAILS = ["full", "summary"] as const;
+export type Detail = (typeof DETAILS)[number];
+
 /** Units playable on the first turn: each player starts with 2 resources. */
 export const EARLY_COST = 2;
 /** Play cost from which a card counts as the deck's top end. */
@@ -676,15 +682,19 @@ export const IMPACT_COST = 4;
  * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
  * Without `legality` the card pool counts as not checked. `problems` explains, by normalized
  * id (normId of what was given), why a card did not resolve, e.g. an ambiguous name.
- * `includeText` prints each deck and sideboard card's rules text under its row.
+ * `includeText` prints each deck and sideboard card's rules text under its row. `detail`
+ * "summary" (for re-checks) keeps the verdict and the numbers and leaves out the leader and base
+ * text, keywords, traits, the units-4+ listing and the card rows. `export` adds the SWUDB import
+ * JSON.
  */
 export function analyzeDeck(
   input: DeckInput,
   cards: Map<string, Card>,
   legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
   problems: Map<string, string> = new Map(),
-  opts: { includeText?: boolean } = {},
+  opts: { includeText?: boolean; detail?: Detail; export?: boolean } = {},
 ): string {
+  const full = opts.detail !== "summary";
   const errors: string[] = [];
   const warnings: string[] = [];
   const out: string[] = [];
@@ -751,7 +761,6 @@ export function analyzeDeck(
   // Keywords swu-db lists that the card's text only grants or gains on a condition (splitKeywords).
   const keywordsInText = new Map<string, number>();
   const traits = new Map<string, number>();
-  const offAspect: string[] = [];
   const targets: SplashTarget[] = [];
   // Main-deck units with the Force trait, for a Force base: [different cards, copies].
   const forceUnits = [0, 0];
@@ -773,7 +782,7 @@ export function analyzeDeck(
   // Main-deck units of printed cost IMPACT_COST+, for the listing of what each brings.
   const big: { cost: number; name: string; line: string }[] = [];
   // A card's row; the suffix goes on its first line, before any rules text.
-  const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText).replace(/\n|$/, (m) => suffix + m);
+  const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText, true).replace(/\n|$/, (m) => suffix + m);
   const stats = (c: Card) => {
     const d = statDiff(c);
     return d === undefined ? "" : ` | stats ${signed(d)}`;
@@ -840,7 +849,6 @@ export function analyzeDeck(
       for (const t of c.Traits ?? []) bump(traits, t, n);
       if (off) {
         penaltyCards += n;
-        offAspect.push(off);
         targets.push({ name: fullName(c), copies: n, penalty: pen, viaBase: splash && splashPenalty(c, provided, splash) });
       }
       if (unit && c.Traits?.includes("FORCE")) {
@@ -865,27 +873,32 @@ export function analyzeDeck(
   if (legality.unchecked)
     warnings.unshift(`${F} rotation and suspensions were NOT checked: the lookup failed (${legality.unchecked}). Run check_deck again before relying on legality.`);
 
-  out.push(`# ${input.name ?? "Deck"} (${F} check)`);
+  out.push(`# ${input.name ?? "Deck"} (${F} check${full ? "" : ", summary"})`);
   out.push(
     errors.length
       ? `ILLEGAL: ${errors.length} problem(s)`
       : legality.unchecked
         ? `NOT FULLY CHECKED: no problems found, but ${F} rotation and suspensions were not checked`
-        : "LEGAL by the checks below",
+        : "LEGAL (not checked: leader or base text that changes deck-building rules)",
   );
   for (const e of errors) out.push(`  ERROR: ${e}`);
   for (const w of warnings) out.push(`  WARN: ${w}`);
   out.push("");
-  // The mark goes on the card's first line, before its rules text.
-  const marked = (c: Card, mark: string) => formatCard(c).replace(/\n|$/, `${mark}$&`);
-  if (leader) out.push(`Leader: ${marked(leader, leaderMark)}`);
-  if (base) out.push(`Base: ${marked(base, baseMark)}`);
+  if (full) {
+    // The mark goes on the card's first line, before its rules text.
+    const marked = (c: Card, mark: string) => formatCard(c).replace(/\n|$/, `${mark}$&`);
+    if (leader) out.push(`Leader: ${marked(leader, leaderMark)}`);
+    if (base) out.push(`Base: ${marked(base, baseMark)}`);
+  } else if (leader || base) {
+    const named = [leader && `Leader: ${cardId(leader)} ${fullName(leader)}${leaderMark}`, base && `Base: ${cardId(base)} ${fullName(base)}${baseMark}`];
+    out.push(named.filter(Boolean).join(" | "));
+  }
   // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
   const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
   out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
   if (unknownAspects)
     out.push(
-      `Aspects unknown: the ${unknownAspects} was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out.`,
+      `Aspects unknown: the ${unknownAspects} was not found, so aspect penalties, the play-cost curve, splash targets (off-aspect cards), turn-1 units and the top end are left out.`,
     );
   if (splash)
     out.push(
@@ -896,22 +909,25 @@ export function analyzeDeck(
       `Force base: when a friendly Force unit attacks, the Force is with you (you create your Force token). Main-deck units with the FORCE trait: ${forceUnits[1]} cop${forceUnits[1] === 1 ? "y" : "ies"} of ${forceUnits[0]} card${forceUnits[0] === 1 ? "" : "s"} (the leader not counted).`,
     );
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
-  out.push(`Cost curve (printed cost): ${table(curve, true)}`);
-  if (!unknownAspects) {
+  // With known aspects the printed curve is left out: it differs from the play-cost curve only by
+  // the penalties, which every off-aspect card shows ("+2") in its row, the splash targets and the top end.
+  if (unknownAspects) out.push(`Cost curve (printed cost): ${table(curve, true)}`);
+  else {
     out.push(
-      `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
+      `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? "; without the base's epic action" : "") : "; no penalties here"}), copies by role:`,
     );
     out.push(...roleTable(roles));
   }
-  out.push(`Types: ${table(types)}`);
-  out.push(`Arenas: ${table(arenas)}`);
-  out.push(
-    `Keywords: ${table(keywords)}${keywordsInText.size ? ` | granted or conditional (in text only): ${table(keywordsInText)}` : ""}`,
-  );
-  out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
+  out.push(`Types: ${table(types)} | Arenas: ${table(arenas)}`);
+  if (full) {
+    out.push(
+      `Keywords: ${table(keywords)}${keywordsInText.size ? ` | granted or conditional (in text only): ${table(keywordsInText)}` : ""}`,
+    );
+    out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
+  }
   if (!unknownAspects) {
-    out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
-    if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
+    // Every off-aspect main-deck card, with its penalty: the one off-aspect line.
+    out.push(splashTargetsLine(targets, mainTotal, splash));
     if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
     // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
     const first = chanceOfAny(mainTotal, early);
@@ -927,7 +943,7 @@ export function analyzeDeck(
   out.push(...copiesLines([...mainCopies.values()], mainTotal, unknownAspects ? "printed cost" : "play cost"));
   out.push(
     statCopies
-      ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
+      ? `Unit stats (power + HP against printed cost x 2 + 2; ignores abilities): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
       : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
   );
   if (priced[0] + priced[1]) {
@@ -937,36 +953,27 @@ export function analyzeDeck(
     if (sideTotal) parts.push(part("sideboard", 1, sideTotal), `total $${(price[0] + price[1]).toFixed(2)}`);
     out.push(`Est. market price, excl. leader/base: ${parts.join(", ")}`);
   }
-  if (big.length) {
-    out.push(
-      `Units costing ${IMPACT_COST}+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (a keyword marked "granted or conditional" is in swu-db's list but only inside other text); a text scan, not a verdict:`,
-    );
+  if (full && big.length) {
+    out.push(`Units costing ${IMPACT_COST}+ (printed): stats and the kinds of ability their text shows (a text scan, not a verdict):`);
     big.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
     out.push(...big.map((b) => b.line));
   }
-  out.push("");
-  out.push("## Main deck");
-  out.push(...lines);
-  if (side.size) {
-    out.push("");
-    out.push("## Sideboard");
-    out.push(...sideLines);
-    for (const [id, n] of side) if (!cards.has(id)) out.push(`${n}x ${id} (not found)`);
+  if (full) {
+    out.push("", "## Main deck", ...lines);
+    if (side.size) {
+      out.push("", "## Sideboard", ...sideLines);
+      for (const [id, n] of side) if (!cards.has(id)) out.push(`${n}x ${id} (not found)`);
+    }
   }
-  out.push("");
-  out.push(
-    legality.unchecked
-      ? `Not checked: ${F} rotation/suspensions (lookup failed), and base or leader text that changes deck-building rules.`
-      : `Card pool checked against swu-db's ${F} legality (rotation and suspensions). Not checked: base or leader text that changes deck-building rules.`,
-  );
-  out.push("");
-  out.push("## SWUDB import JSON");
-  // SWUDB imports ids only, and a leader or base that did not resolve has none.
-  out.push(
-    unknownAspects
-      ? `Left out: the ${unknownAspects} was not found, and an import needs real ids. Fix it and run check_deck again.`
-      : JSON.stringify(exportJson(input, (id) => cards.has(id))),
-  );
+  if (opts.export) {
+    out.push("", "## SWUDB import JSON");
+    // SWUDB imports ids only, and a leader or base that did not resolve has none.
+    out.push(
+      unknownAspects
+        ? `Left out: the ${unknownAspects} was not found, and an import needs real ids. Fix it and run check_deck again.`
+        : JSON.stringify(exportJson(input, (id) => cards.has(id))),
+    );
+  } else if (!unknownAspects) out.push("", "SWUDB import JSON: call again with export: true.");
   return out.join("\n");
 }
 

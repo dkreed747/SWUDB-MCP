@@ -4,7 +4,7 @@ No base given, so this is the leader's most played base. Its bases in this windo
 Record: 18 decks (1.5% of 1210 in the window) | top 8: 1 (5.6%), 0 tournament wins | WR 31.5% over 89 matches (28-54-7, mirrors not included)
 Base cards played: Kachirho (HMW_021) 6
 
-Card choices of all 18 decks (breakdown "all"; also "top8" 1 deck, "winners" 0 decks). Each card: % of decks playing it, then % of decks running 3, 2 or 1 copies.
+Card choices of all 18 decks (breakdown "all"; also "top8" 1 deck, "winners" 0 decks). Each card: % of these decks playing it, then % of all these decks running 3, 2 or 1 copies.
 Main deck core (in 90%+ of decks):
   Bestial Bond (HMW_038) | 94% of decks | 3x 94%
   Overgrowth (HMW_151) | 94% of decks | 3x 94%

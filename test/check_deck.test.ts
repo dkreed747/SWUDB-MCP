@@ -35,9 +35,8 @@ test("check_deck: a legal deck passes the card pool check in three requests", as
   const fake = fakeUpstream(t, tarffulRoutes());
   const res = await callTool(fake.upstream, "check_deck", tarfful);
   assert.equal(res.isError, false);
-  assert.match(res.text, /^# Tarfful \(Premier check\)\nLEGAL by the checks below\n\nLeader: HMW_010 /);
+  assert.match(res.text, /^# Tarfful \(Premier check\)\nLEGAL \(not checked: leader or base text that changes deck-building rules\)\n\nLeader: HMW_010 /);
   assert.doesNotMatch(res.text, /ERROR|WARN|SUSPENDED|NOT IN/);
-  assert.match(res.text, /\nCard pool checked against swu-db's Premier legality \(rotation and suspensions\)\. /);
   // One set dump, then one search each for the deck's names that are out of the pool / suspended.
   assert.equal(fake.calls.length, 3);
   assert.equal(fake.calls[0], `${API}/cards/hmw`);
@@ -100,7 +99,9 @@ test("check_deck names rotated and suspended cards with the reason, in leader, d
   assert.match(res.text, /\n3x ASH_052 \| Chimaera, .* \| OFF-ASPECT \+2 \| SUSPENDED\n/);
   assert.match(res.text, /\n## Sideboard\n1x SOR_059 \| 2-1B Surgical Droid \| .* \| NOT IN PREMIER POOL\n/);
   // An old printing of a card reprinted in a legal set (Homestead Militia, also JTL_113) is legal.
-  assert.match(res.text, /\n3x SOR_113 \| Homestead Militia \| .* \| \$0\.04 \| stats -1\n/);
+  // Deck rows carry no rarity or price (get_card has both); the leader's row above keeps them.
+  assert.match(res.text, /\n3x SOR_113 \| Homestead Militia \| [^\n$]* \| stats -1\n/);
+  assert.doesNotMatch(res.text, /\n3x SOR_113 .*\| Common \|/);
   assert.doesNotMatch(res.text, /SOR_113,|SOR_113\)/);
   // The reprint search asks only about the printings flagged as out of the pool.
   const reprintQ = fake.calls.map((u) => new URL(u).searchParams.get("q")).find((q) => q?.startsWith("format:"));
@@ -124,8 +125,8 @@ for (const [what, reply, reason] of [
     assert.doesNotMatch(res.text, /LEGAL by the checks/);
     assert.match(res.text, /\nMain deck: 50 cards \| Sideboard: 10\n/);
     assert.match(res.text, /\n## Main deck\n3x HMW_135 /);
-    assert.match(res.text, /\nNot checked: Premier rotation\/suspensions \(lookup failed\), /);
-    assert.match(res.text, /\n## SWUDB import JSON\n\{"metadata"/);
+    const exported = await callTool(fakeUpstream(t, tarffulRoutes(reply), { timeoutMs: 50 }).upstream, "check_deck", { ...tarfful, export: true });
+    assert.match(exported.text, /\n## SWUDB import JSON\n\{"metadata"/);
   });
 }
 
@@ -142,8 +143,8 @@ test("check_deck checks an Eternal list against the Eternal pool", async (t) => 
     [`${API}/cards/search?q=suspended%3Aeternal*`]: none,
   });
   const res = await callTool(fake.upstream, "check_deck", { ...tarfful, format: "eternal" });
-  assert.match(res.text, /^# Tarfful \(Eternal check\)\nLEGAL by the checks below\n/);
-  assert.match(res.text, /\nCard pool checked against swu-db's Eternal legality/);
+  assert.match(res.text, /^# Tarfful \(Eternal check\)\nLEGAL \(/);
+  assert.doesNotMatch(res.text, /Premier/);
 });
 
 // The Tarfful deck again, partly by name in every accepted form, mixed with ids.
@@ -182,9 +183,9 @@ const NAMES = `${API}/cards/search?q=%28name*`;
 const importJson = (text: string) => text.slice(text.indexOf("## SWUDB import JSON"));
 
 test("check_deck accepts names in every form, mixed with ids, and shows the ids they became", async (t) => {
-  const byId = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  const byId = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, export: true });
   const fake = fakeUpstream(t, { ...tarffulRoutes(), [NAMES]: fixture("swudb/search-names-tarfful.json") });
-  const res = await callTool(fake.upstream, "check_deck", tarffulByName);
+  const res = await callTool(fake.upstream, "check_deck", { ...tarffulByName, export: true });
   assert.equal(res.isError, false);
   // Same cards as the deck given by id: same report, same import JSON.
   assert.equal(res.text, byId.text);
@@ -200,8 +201,8 @@ test("check_deck accepts names in every form, mixed with ids, and shows the ids 
 test("check_deck accepts names in deck_json too", async (t) => {
   const fake = fakeUpstream(t, { ...tarffulRoutes(), [NAMES]: fixture("swudb/search-names-tarfful.json") });
   const { name, ...deck } = tarffulByName;
-  const res = await callTool(fake.upstream, "check_deck", { deck_json: JSON.stringify({ metadata: { name }, ...deck }) });
-  assert.match(res.text, /^# Tarfful \(Premier check\)\nLEGAL by the checks below\n/);
+  const res = await callTool(fake.upstream, "check_deck", { deck_json: JSON.stringify({ metadata: { name }, ...deck }), export: true });
+  assert.match(res.text, /^# Tarfful \(Premier check\)\nLEGAL \(/);
   assert.match(importJson(res.text), /"leader":\{"id":"HMW_010","count":1\},"base":\{"id":"HMW_024","count":1\}/);
 });
 
@@ -266,6 +267,7 @@ test("check_deck: ambiguous and unknown names list what to use instead; id-shape
       { id: "Chewbaca", count: 1 },
       { id: "HMW_135", count: 3 },
     ],
+    export: true,
   });
   assert.equal(res.isError, false);
   const lines = res.text.split("\n");
@@ -341,13 +343,47 @@ test("check_deck with a leader that did not resolve: no aspect-dependent lines, 
   assert.doesNotMatch(res.text, /OFF-ASPECT|aspect penalty\.|Play-cost curve|Off-aspect:|Splash targets|Turn-1 units|Top end|MACE WINDOO/);
   assert.match(
     res.text,
-    /\nAspects unknown: the leader was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out\.\n/,
+    /\nAspects unknown: the leader was not found, so aspect penalties, the play-cost curve, splash targets \(off-aspect cards\), turn-1 units and the top end are left out\.\n/,
   );
-  // Aspect-independent lines stay.
+  // Aspect-independent lines stay; the printed curve is the only curve here.
   assert.match(res.text, /\nCost curve \(printed cost\): /);
   assert.match(res.text, /\nTypes: Unit: /);
-  assert.match(res.text, /\n## SWUDB import JSON\nLeft out: the leader was not found, and an import needs real ids\. Fix it and run check_deck again\.$/);
+  // No pointer to an export that could not be made.
+  assert.doesNotMatch(res.text, /SWUDB import JSON/);
   assertGolden("check_deck_unknown_leader.txt", res.text);
+  const exported = await callTool(fake.upstream, "check_deck", { ...tarfful, leader: "Mace Windoo, Here with Bakup", export: true });
+  assert.match(exported.text, /\n## SWUDB import JSON\nLeft out: the leader was not found, and an import needs real ids\. Fix it and run check_deck again\.$/);
+});
+
+test("check_deck export: the SWUDB import JSON only when asked, a one-line pointer otherwise", async (t) => {
+  const plain = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  assert.match(plain.text, /\n\nSWUDB import JSON: call again with export: true\.$/);
+  assert.doesNotMatch(plain.text, /"metadata"/);
+  const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, export: true });
+  const json = JSON.parse(res.text.split("\n## SWUDB import JSON\n")[1]);
+  assert.deepEqual(json.leader, { id: "HMW_010", count: 1 });
+  assert.equal(json.deck.reduce((a: number, e: { count: number }) => a + e.count, 0), 50);
+  assert.equal(json.sideboard.length, 5);
+  // Everything before the export is the same report.
+  assert.equal(res.text.split("\n\n## SWUDB import JSON\n")[0], plain.text.replace(/\n\nSWUDB import JSON: .*$/, ""));
+});
+
+test("check_deck detail: summary keeps the verdict and the numbers, without rows, leader text and the 4+ listing", async (t) => {
+  const full = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", tarfful);
+  const res = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, detail: "summary" });
+  assert.equal(res.isError, false);
+  assert.match(res.text, /^# Tarfful \(Premier check, summary\)\nLEGAL \(.*\)\n\nLeader: HMW_010 Tarfful, Fighting From the Shadowlands \| Base: HMW_024 Origin Tree, Kashyyyk\n/);
+  assert.doesNotMatch(res.text, /## Main deck|## Sideboard|Units costing 4\+|Keywords:|Top traits:|\n {4}[A-Z(]/);
+  // Every numeric line of the full report is in the summary, unchanged.
+  for (const prefix of ["Aspects provided:", "Main deck:", "Play-cost curve", "  cost ", "Types:", "Splash targets", "Sideboard off-aspect:", "Turn-1 units", "Top end", "Copies:", "Run at 1x", "Unit stats", "Est. market price"]) {
+    const line = full.text.split("\n").find((l) => l.startsWith(prefix));
+    assert.ok(line, prefix);
+    assert.ok(res.text.split("\n").includes(line), prefix);
+  }
+  assert.ok(res.text.length < full.text.length / 2, `${res.text.length} of ${full.text.length}`);
+  // Problems stay in a summary.
+  const bad = await callTool(fakeUpstream(t, tarffulRoutes()).upstream, "check_deck", { ...tarfful, deck: tarfful.deck.slice(1), detail: "summary" });
+  assert.match(bad.text, /\nILLEGAL: 1 problem\(s\)\n {2}ERROR: Main deck has 47 cards; /);
 });
 
 test("check_deck rejects a card entry with neither id nor name", async (t) => {

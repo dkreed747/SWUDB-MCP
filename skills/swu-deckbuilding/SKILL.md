@@ -99,8 +99,8 @@ game's early trades decide what the later turns can do. Expensive cards are slow
 cluster in hands that cannot be played; the few that make the cut should end games, and
 end them because of what the cheaper cards already built.
 
-Read check_deck's play-cost curve, not the printed one: a card at 7+ play cost only
-through an aspect penalty ("cost 5 +2") is not a finisher.
+check_deck's curve is by play cost: a card at 7+ play cost only through an aspect
+penalty ("cost 5 +2") is not a finisher.
 
 ### Resource efficiency
 
@@ -161,7 +161,7 @@ Rules of thumb from the game designers; the principles and the idea override the
 3. **Draft** a 50-card main deck, and a sideboard if wanted: start from 3 copies of the
    best cards, and have a reason for each 1-of and 2-of.
 4. **check_deck** it: legality first, then the numbers against the principles. Revise and
-   check again.
+   check again (`detail: "summary"` for re-checks after a few swaps).
 5. **Hold it against real lists and the field** where they exist: compare_deck,
    get_archetype, get_deck_profile, get_meta, get_matchups; a thin sample is a hint, not a
    result.
@@ -172,7 +172,8 @@ Rules of thumb from the game designers; the principles and the idea override the
    go back to step 3.
 7. **Present the deck:** the idea and key choices; the game plan; check_deck's numbers;
    an honest view of where it stands, with the likely hard matchups and concrete
-   suggestions; where it may leave resources unused; the price; the SWUDB import JSON.
+   suggestions; where it may leave resources unused; the price; the SWUDB import JSON
+   (check_deck `export: true`).
 
 ## Topics
 

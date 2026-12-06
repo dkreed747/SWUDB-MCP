@@ -88,7 +88,7 @@
   },
   {
     "name": "check_deck",
-    "description": "Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then the deck's numbers: aspect penalties and splash targets, cost curves, types, keywords, turn-1 units, top end, copies with draw odds, unit stats against cost (a heuristic that ignores abilities), units costing 4+ with the kinds of ability their text shows, price, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules. For how to read these numbers and build with them: get_deckbuilding_guide.\nGive deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: \"Name\", \"Name, Subtitle\" or \"Name | Subtitle\"; a base by its name alone (\"Sundari\"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.",
+    "description": "Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then the numbers: play-cost curve by role, splash targets (every off-aspect card, its penalty), turn-1 units, top end, copies, unit stats against cost, price, units costing 4+ with their kinds of ability, card rows; \"by round N\" odds count the opening 6 plus 2 per regroup phase before it. Check a list in full first; re-check after a few swaps with detail: \"summary\". Reading the numbers: get_deckbuilding_guide.\nGive deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: \"Name\", \"Name, Subtitle\" or \"Name | Subtitle\"; a base by its name alone (\"Sundari\"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -166,6 +166,18 @@
         "include_text": {
           "description": "Print each main deck and sideboard card's rules text under its row (default false), to judge cards' roles without a get_card call each. Makes the output about a third longer.",
           "type": "boolean"
+        },
+        "detail": {
+          "description": "\"summary\": verdict, problems and numbers only (no card rows, leader/base text or 4+ listing). Default \"full\".",
+          "type": "string",
+          "enum": [
+            "full",
+            "summary"
+          ]
+        },
+        "export": {
+          "description": "Add the SWUDB import JSON (default false): when the player wants to import the deck.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -173,7 +185,7 @@
   },
   {
     "name": "compare_deck",
-    "description": "Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50% and under 90%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart. Each line: your copies (and any in your other section), the % of decks playing the card there, then the % running 3, 2 or 1 copies; the usual count is the most common one (ties are all usual). Cards match by name and subtitle, so reprints and variant printings count as one card. A plain base counts as its aspect and HP group, as in get_meta. A tournament list from the window is itself one of the compared decks, which weighs most in a small sample.\nGive the deck as check_deck takes it. It compares only and does not check legality: use check_deck for that. For how to read these numbers and build with them: get_deckbuilding_guide.",
+    "description": "Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50% and under 90%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart. Each line: your copies (and any in your other section), the % of decks playing the card there, then the % of all compared decks running 3, 2 or 1 copies; the usual count is the most common one (ties are all usual). Reprints and variants count as one card. A plain base counts as its aspect and HP group, as in get_meta. A tournament list from the window is itself one of the compared decks, which weighs most in a small sample.\nGive the deck as check_deck takes it. It compares only and does not check legality: use check_deck for that. For how to read these numbers and build with them: get_deckbuilding_guide.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -553,7 +565,7 @@
   },
   {
     "name": "get_meta",
-    "description": "What is played and winning in competitive Star Wars: Unlimited: the top archetypes (leader + base) of a meta window, each with decks and % of all decks, match win rate (W-L-D; draws count as not won, mirrors left out), top-8 count and % of the archetype's decks, tournament wins, and SWU Meta Stats' KyberScore tier (lower is better; over the whole window, before filters) and trend. Start here for tournament play, to see the field or how a leader does.\nBases: plain bases are grouped by aspect and HP (\"Vigilance 30 HP\", \"Command 27 HP - Splash\", \"Cunning 28 HP - Force\"), and the meta tools take these labels as base; bases with their own text are named (\"Data Vault\"). Give get_archetype a row's leader id and base exactly as shown.\nRankings by a rate hide archetypes under min_decks decks, so one lucky deck does not top the list, and say how many they hid. A new window can be days old: the output says when the sample is thin and which window to ask for instead.",
+    "description": "What is played and winning in competitive Star Wars: Unlimited: the top archetypes (leader + base) of a meta window, each with decks and % of all decks, match win rate (W-L-D; draws count as not won, mirrors left out), top-8 count and % of the archetype's decks, tournament wins, and SWU Meta Stats' KyberScore tier (lower is better; over the whole window, before filters) and trend (rising or falling when its recent win rate is 3+ points off its window win rate, else stable). Start here for tournament play.\nBases: plain bases are grouped by aspect and HP (\"Vigilance 30 HP\", \"Command 27 HP - Splash\", \"Cunning 28 HP - Force\"), and the meta tools take these labels as base; bases with their own text are named (\"Data Vault\"). Give get_archetype a row's leader id and base exactly as shown.\nRankings by a rate hide archetypes under min_decks decks, so one lucky deck does not top the list, and say how many they hid. A new window can be days old: the output says when the sample is thin and which window to ask for instead.",
     "inputSchema": {
       "type": "object",
       "properties": {

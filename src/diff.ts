@@ -133,7 +133,7 @@ export function formatDiff(a: DiffSide, b: DiffSide, d: DeckDiff): string {
   const title = (s: DiffSide, c: Copies) => `${s.name ? `"${s.name}"` : "untitled"} (${c.main} main + ${c.side} sideboard)`;
   const out = [`Deck diff: A ${title(a, t.a)} / B ${title(b, t.b)}`, roleLine("Leader", a.leader, b.leader), roleLine("Base", a.base, b.base)];
   const of = (shared: number, na: number, nb: number, what: string) =>
-    `${shared} of ${na === nb ? na : `A's ${na} (B: ${nb})`} ${what}`;
+    `${shared} of ${na === nb ? na : `A's ${na} and B's ${nb}`} ${what}`;
   out.push(`A and B share ${of(d.shared.main, t.a.main, t.b.main, "main-deck cards")} and ${of(d.shared.side, t.a.side, t.b.side, "sideboard cards")}.`);
   const changes = [...sectionLines(d.main, "main"), ...sectionLines(d.side, "side")];
   if (d.moved.length)

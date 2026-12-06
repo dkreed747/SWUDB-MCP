@@ -50,7 +50,7 @@ test("formatDiff: different leaders and bases first; a partial move shows in bot
       'Deck diff: A "One" (3 main + 0 sideboard) / B untitled (0 main + 1 sideboard)',
       "Leader: A Tarfful, Fighting From the Shadowlands (HMW_010); B Chewbacca, Relentless Rebel (HMW_009).",
       "Base: both Origin Tree (HMW_024).",
-      "A and B share 0 of A's 3 (B: 0) main-deck cards and 0 of A's 0 (B: 1) sideboard cards.",
+      "A and B share 0 of A's 3 and B's 0 main-deck cards and 0 of A's 0 and B's 1 sideboard cards.",
       "",
       "Main deck, only in A:",
       "  3x x (X) (sideboard: A 0, B 1)",
@@ -101,7 +101,7 @@ test("diff_decks: two decks given as check_deck takes them, the second reusing t
   assert.equal(res.isError, false, res.text);
   // One whole-set fetch: B's cards all come from A's.
   assert.deepEqual(fake.calls, [`${API}/cards/hmw`]);
-  assert.match(res.text, /\nA and B share 46 of 50 main-deck cards and 7 of A's 10 \(B: 7\) sideboard cards\.\n/);
+  assert.match(res.text, /\nA and B share 46 of 50 main-deck cards and 7 of A's 10 and B's 7 sideboard cards\.\n/);
   assert.match(res.text, /\nMoved between main deck and sideboard \(same total\):\n {2}Log Trap \(HMW_149\): A 2 sideboard; B 2 main$/);
   assert.doesNotMatch(res.text, /Overgrowth/);
   assertGolden("diff_decks.txt", res.text);
