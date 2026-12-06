@@ -124,6 +124,29 @@ is likely to have no way to spend exactly what it has: few plays at a cost, or n
 pair with an odd resource left over. Count the leader's action cost and other repeatable
 resource sinks as ways to use leftovers.
 
+### Splashing
+
+Playing some cards off-aspect ("splashing") is very common. A card such as Cunning Ploy
+(two Cunning icons) is good enough that it is frequently played with a splash base, paying
+its printed cost once through the base's epic action, or some decks simply pay the higher
+cost with one aspect penalty. A pro heuristic: usually run **two splash targets for a total
+of about 6 cards**, so the odds of having one to splash are good. The two targets are also
+an opportunity to complement each other across matchups, since you can only splash once per
+game: if one splash option deals with space and the opponent is playing space, that is the
+one to splash in that game.
+
+Why: the epic action is used once per game, and only on a card in hand; with few copies it
+is often not there when wanted. Two different targets also turn that one use into a choice
+fitted to the opponent.
+
+check_deck states when the base's epic action lets one card ignore an aspect penalty (it
+ignores one Vigilance, Command, Aggression or Cunning icon, so a card missing two icons
+still pays for one, and a Heroism or Villainy icon never is). Its splash targets line
+lists the off-aspect main-deck cards (different cards, copies, each penalty and what is left
+of it through the epic action) and the chance of having drawn at least one by round 3 and
+by round 5. The play-cost curve still adds every penalty: it is the cost without the epic
+action.
+
 ## General guidance (weaker than the owner's principles)
 
 Rules of thumb from the game designers' published deck-building articles, not the
@@ -146,7 +169,7 @@ idea override them.
 3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
    numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
-   resources unspent), the top end, the stats summary and the 4+ cost units. Use
+   resources unspent), the top end, the splash targets, the stats summary and the 4+ cost units. Use
    `include_text: true` when roles need judging. Sideboard cards brought in pay aspect
    penalties too (the sideboard off-aspect line). Revise and check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
@@ -159,11 +182,14 @@ idea override them.
    sample or a wide 95% range is a hint, not a result. Think through what those decks
    will try to do to this one, and whether its synergies hold up against that or answer
    it; where they do not, look for changes within the idea that would.
-7. **Present the deck:** the idea in a sentence or two; why the key choices were made;
-   the numbers from check_deck; an honest view of where it stands, with the likely hard
-   matchups and why, and concrete suggestions to strengthen it within the idea; where it
-   may leave resources unused; the total price; and the SWUDB import JSON from
-   check_deck.
+7. **Strategy review** (below): play the deck through in your head, turn by turn, against
+   the most played opponents. If it shows a plan that will rarely come together, go back
+   to step 3.
+8. **Present the deck:** the idea in a sentence or two; why the key choices were made;
+   the game plan from the strategy review; the numbers from check_deck; an honest view of
+   where it stands, with the likely hard matchups and why, and concrete suggestions to
+   strengthen it within the idea; where it may leave resources unused; the total price;
+   and the SWUDB import JSON from check_deck.
 
 **A brew with no tournament data.** When compare_deck, get_archetype or get_matchups
 find nothing for the leader + base, lean on the principles, and say plainly that the
@@ -175,6 +201,25 @@ data.
 turn-1 play, which impacts the board more in your favour, which needs fewer things to go
 right, which helps spend all the resources, which serves the idea, and what each costs.
 Then recommend one, and let the player decide when the answer turns on taste.
+
+## Strategy review
+
+The owner's stage after building: go over the strategy for each action phase and
+anticipate the opponent's moves. It is a good review because it forces the model and the
+human to think about how the deck will actually play, and it can catch decks whose cards
+work together on paper but, as they get played in a real game, do not work out.
+
+Walk the early action phases in order, with the resources available at each (2 in the
+first round, normally one more each round after). For each: what the deck wants to play,
+what it does with leftover resources, when the leader deploys, and when the splash is used
+and on what. Alongside, what the most played opponents (get_meta) are likely to be doing
+at the same point, and how the deck answers it. Note where a synergy needs several pieces
+at once, and how often they will be in hand or on the board together. When the
+walk-through shows a combination that will rarely come together in a real game, go back
+and change the list.
+
+This is judgement, not a form to fill in: spend the time where the deck's plan is most at
+risk, and keep the result short enough to present as the game plan.
 
 ## How to extend this skill
 

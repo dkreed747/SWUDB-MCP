@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `check_deck` reads splash and Force bases: a splash base (whose epic action plays a card
+  ignoring one Vigilance, Command, Aggression or Cunning aspect penalty) gets a line of its
+  own, and a Force base a line with the deck's FORCE units. A splash targets line lists the
+  off-aspect main-deck cards (different cards, copies, each penalty and what the epic action
+  leaves of it) with the chance of having drawn at least one by round 3 and by round 5. With
+  a splash base, the play-cost curve's label says it is the cost without the epic action.
+- The deck-building skill: a principle on splashing (two splash targets, about six copies,
+  chosen to complement each other across matchups), and a strategy review stage before the
+  deck is presented, which then comes with its game plan.
+
 - `compare_deck`: compares a deck (given as to `check_deck`) with the card choices of
   tournament decks of its own leader + base (all, top-8 or winning decks, by meta window):
   core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the

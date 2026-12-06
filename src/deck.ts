@@ -374,16 +374,46 @@ export function parseDeckJson(text: string): DeckInput {
   };
 }
 
-/** Aspect icons on a card not covered by leader+base icons (multiset). 2 extra cost per icon. */
-export function aspectPenalty(card: Card, provided: string[]): number {
+/** Aspect icons on a card not covered by leader+base icons (multiset), one entry per icon. */
+export function missingAspects(card: Card, provided: string[]): string[] {
   const pool = [...provided];
-  let missing = 0;
+  const missing: string[] = [];
   for (const a of card.Aspects ?? []) {
     const i = pool.indexOf(a);
     if (i >= 0) pool.splice(i, 1);
-    else missing++;
+    else missing.push(a);
   }
-  return missing * 2;
+  return missing;
+}
+
+/** Aspect icons on a card not covered by leader+base icons (multiset). 2 extra cost per icon. */
+export function aspectPenalty(card: Card, provided: string[]): number {
+  return missingAspects(card, provided).length * 2;
+}
+
+/**
+ * The aspects whose penalty a base's epic action lets one card ignore, from its text as swu-db
+ * prints it on the splash bases ("Epic Action: Play a card from your hand, ignoring 1 of its
+ * Vigilance, Command, Aggression, or Cunning aspect penalties."); undefined for any other base.
+ * Matched strictly, so a reworded text is missed rather than misread.
+ */
+export function splashAspects(base: Card | undefined): string[] | undefined {
+  const text = [base?.FrontText, base?.EpicAction].filter(Boolean).join("\n");
+  const m = /Epic Action:\s*Play a card from your hand, ignoring 1 of its ([A-Za-z, ]+?) aspect penalties\./.exec(text);
+  if (!m) return undefined;
+  const aspects = m[1].split(/,\s*(?:or\s+)?|\s+or\s+/).map((a) => a.trim()).filter(Boolean);
+  return aspects.length ? aspects : undefined;
+}
+
+/** The penalty left when a splash base's epic action ignores one of the card's missing icons it covers. */
+export function splashPenalty(card: Card, provided: string[], aspects: string[]): number {
+  const missing = missingAspects(card, provided);
+  return (missing.length - (missing.some((a) => aspects.includes(a)) ? 1 : 0)) * 2;
+}
+
+/** Whether a base's text makes the Force with you when a friendly Force unit attacks (the LOF 28 HP bases). */
+export function isForceBase(base: Card | undefined): boolean {
+  return /When a friendly Force unit attacks: The Force is with you\b/.test(base?.FrontText ?? "");
 }
 
 // ---- Deck maths ------------------------------------------------------------------------------
@@ -412,6 +442,55 @@ export function chanceOfAny(deck: number, hits: number, hand = OPENING_HAND): nu
   let miss = 1;
   for (let i = 0; i < h; i++) miss *= Math.max(0, deck - hits - i) / (deck - i);
   return 1 - miss;
+}
+
+/** Cards each player draws in each regroup phase. */
+export const REGROUP_DRAW = 2;
+
+/** Cards drawn by the action phase of `round`: the opening hand plus a regroup draw after each earlier round. */
+export function cardsDrawnBy(round: number): number {
+  return OPENING_HAND + REGROUP_DRAW * (round - 1);
+}
+
+/**
+ * Rounds at whose action phase the splash targets line gives the chance of having drawn one. A
+ * player starts with 2 resources and adds 1 each regroup phase, so round 3 has 4 resources and
+ * round 5 has 6: the rounds where a 4-cost card is first playable at its printed cost, and with
+ * one aspect penalty.
+ */
+const SPLASH_ROUNDS = [3, 5];
+
+/** An off-aspect main-deck card, for the splash targets line. */
+export interface SplashTarget {
+  name: string;
+  copies: number;
+  /** Its aspect penalty. */
+  penalty: number;
+  /** Its penalty when played through a splash base's epic action; undefined without one. */
+  viaBase?: number;
+}
+
+/**
+ * The splash targets line: the off-aspect main-deck cards, how many there are, the chance of
+ * having drawn at least one by the action phase of each of SPLASH_ROUNDS, and what a splash
+ * base's epic action does for them (`splash`: the aspects it covers). Facts, no verdict.
+ */
+export function splashTargetsLine(targets: SplashTarget[], deckSize: number, splash?: string[]): string {
+  if (!targets.length) return `Splash targets (off-aspect main-deck cards): none${splash ? "; the base's epic action has nothing to cover" : ""}`;
+  const copies = targets.reduce((a, t) => a + t.copies, 0);
+  const each = targets.map((t) => {
+    const via = t.viaBase === undefined ? "" : t.viaBase < t.penalty ? ` (+${t.viaBase} through the epic action)` : " (not reduced by the epic action: no icon it covers)";
+    return `${t.copies}x ${t.name} +${t.penalty}${via}`;
+  });
+  const odds = SPLASH_ROUNDS.map((r, i) => {
+    const n = Math.min(cardsDrawnBy(r), deckSize);
+    const what = i ? `first ${n} (by round ${r}'s action phase)` : `first ${n} cards drawn (opening ${OPENING_HAND} + ${REGROUP_DRAW} per regroup phase: by round ${r}'s action phase)`;
+    return `${what}: ${pct(chanceOfAny(deckSize, copies, n))}`;
+  });
+  const cover = splash
+    ? "The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty."
+    : "Each copy pays its penalty: the base has no epic action that ignores one.";
+  return `Splash targets (off-aspect main-deck cards): ${targets.length} different card${targets.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}`;
 }
 
 /** The same chance when a hand without one is mulliganed once into a fresh, independent hand. */
@@ -598,6 +677,7 @@ export function analyzeDeck(
   const baseMark = base ? pool(base, "base") : "";
 
   const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
+  const splash = splashAspects(base);
 
   const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
   const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
@@ -616,6 +696,9 @@ export function analyzeDeck(
   const keywordsInText = new Map<string, number>();
   const traits = new Map<string, number>();
   const offAspect: string[] = [];
+  const targets: SplashTarget[] = [];
+  // Main-deck units with the Force trait, for a Force base: [different cards, copies].
+  const forceUnits = [0, 0];
   // Sideboard cards that would pay a penalty when brought in; not counted in the main deck's warning.
   const sideOffAspect: string[] = [];
   const lines: string[] = [];
@@ -699,6 +782,11 @@ export function analyzeDeck(
       if (off) {
         penaltyCards += n;
         offAspect.push(off);
+        targets.push({ name: fullName(c), copies: n, penalty: pen, viaBase: splash && splashPenalty(c, provided, splash) });
+      }
+      if (unit && c.Traits?.includes("FORCE")) {
+        forceUnits[0]++;
+        forceUnits[1] += n;
       }
       lines.push(`${n}x ${row(c, `${stats(c)}${penMark}${mark}`)}`);
     }
@@ -736,10 +824,18 @@ export function analyzeDeck(
   // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
   const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
   out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
+  if (splash)
+    out.push(
+      `Splash base: its epic action plays a card from your hand ignoring 1 of its ${splash.slice(0, -1).join(", ")}${splash.length > 1 ? " or " : ""}${splash.at(-1)} aspect penalties, once per game.`,
+    );
+  if (isForceBase(base))
+    out.push(
+      `Force base: when a friendly Force unit attacks, the Force is with you (you create your Force token). Main-deck units with the FORCE trait: ${forceUnits[1]} cop${forceUnits[1] === 1 ? "y" : "ies"} of ${forceUnits[0]} card${forceUnits[0] === 1 ? "" : "s"} (the leader not counted).`,
+    );
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve (printed cost): ${table(curve, true)}`);
   out.push(
-    `Play-cost curve (printed cost + aspect penalty${penaltyCards ? "" : "; no penalties here"}), copies by role:`,
+    `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
   );
   out.push(...roleTable(roles));
   out.push(`Types: ${table(types)}`);
@@ -749,6 +845,7 @@ export function analyzeDeck(
   );
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+  if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
   if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
   // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
   const first = chanceOfAny(mainTotal, early);
