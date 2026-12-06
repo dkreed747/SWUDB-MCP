@@ -82,6 +82,13 @@ All notable changes to this project are documented here. The format is based on
 - A misspelt name whose subtitle matches no card ("Mace Windoo, Wrong Subtitle") got no
   "Did you mean" in `check_deck`, `get_card` or `compare_deck`'s leader and base errors; it
   now offers the close name's cards.
+- `check_deck` and `compare_deck` offered a misspelt card as bare names from swu-db's name
+  list, ignoring where it was used: the leader "Mace Windoo" got "Mace Windu" (itself two
+  leaders) and "Mace Windu's Lightsaber" (an upgrade). The "Did you mean" now lists the close
+  names' cards with ids, those that can go where the name was used first
+  (`IC27_004 Mace Windu, Here With Backup (Leader, cost 6); TWI_013 Mace Windu, Vaapad Form
+  Master (Leader, cost 7)`), from one more swu-db search shared by every misspelt name; if
+  that search fails, the bare names as before. Suggestions only: nothing is substituted.
 
 ## [2.0.0] - 2026-12-01
 

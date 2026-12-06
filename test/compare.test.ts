@@ -340,11 +340,11 @@ test("compare_deck needs a deck, and says which leader or base did not resolve",
   const leader = await call(fake.upstream, { ...DECK, leader: "Tarful, Fighting From the Shadowlands", window: "previous" });
   assert.equal(
     leader.text,
-    'Error: Leader: No card named "Tarful, Fighting From the Shadowlands". Did you mean: Tarfful, Fighting From the Shadowlands? Check the spelling, or give the card\'s id.',
+    'Error: Leader: No card named "Tarful, Fighting From the Shadowlands". Did you mean: HMW_010 Tarfful, Fighting From the Shadowlands (Leader)? Check the spelling, or give the card\'s id.',
   );
   // Name and subtitle both off: the close name's cards, not nothing.
   const both = await call(fake.upstream, { ...DECK, leader: "Tarful, Here with Backup", window: "previous" });
-  assert.match(both.text, /^Error: Leader: No card named "Tarful, Here with Backup"\. Did you mean: Tarfful, [^?]+\? Check the spelling/);
+  assert.match(both.text, /^Error: Leader: No card named "Tarful, Here with Backup"\. Did you mean: HMW_010 Tarfful, Fighting From the Shadowlands \(Leader\)\? Check the spelling/);
   const base = await call(fake.upstream, { ...DECK, base: "Kachiro, Kashyyyk", window: "previous" });
-  assert.match(base.text, /^Error: Base: No card named "Kachiro, Kashyyyk"\. Did you mean: Kachirho, Kashyyyk\? Check the spelling/);
+  assert.match(base.text, /^Error: Base: No card named "Kachiro, Kashyyyk"\. Did you mean: HMW_021 Kachirho, Kashyyyk \(Base\)\? Check the spelling/);
 });

@@ -1,0 +1,127 @@
+{
+ "total_cards": 7,
+ "data": [
+  {
+   "Set": "HMW",
+   "Number": "128",
+   "Name": "Mace Windu",
+   "Subtitle": "Austere Centrist",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Command"
+   ],
+   "Cost": "3",
+   "Power": "4",
+   "HP": "5",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "IC27",
+   "Number": "004",
+   "Name": "Mace Windu",
+   "Subtitle": "Here With Backup",
+   "Type": "Leader",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Cost": "6",
+   "Power": "4",
+   "HP": "7",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "IC27",
+   "Number": "081",
+   "Name": "Mace Windu",
+   "Subtitle": "Dropping By",
+   "Type": "Unit",
+   "Aspects": [
+    "Command",
+    "Heroism"
+   ],
+   "Cost": "6",
+   "Power": "5",
+   "HP": "5",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "LOF",
+   "Number": "149",
+   "Name": "Mace Windu",
+   "Subtitle": "Leaping into Action",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Heroism"
+   ],
+   "Cost": "6",
+   "Power": "6",
+   "HP": "6",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "SOR",
+   "Number": "149",
+   "Name": "Mace Windu",
+   "Subtitle": "Party Crasher",
+   "Type": "Unit",
+   "Aspects": [
+    "Aggression",
+    "Heroism"
+   ],
+   "Cost": "7",
+   "Power": "5",
+   "HP": "7",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "TWI",
+   "Number": "013",
+   "Name": "Mace Windu",
+   "Subtitle": "Vaapad Form Master",
+   "Type": "Leader",
+   "Aspects": [
+    "Aggression",
+    "Heroism"
+   ],
+   "Cost": "7",
+   "Power": "5",
+   "HP": "8",
+   "Arenas": [
+    "Ground"
+   ],
+   "VariantType": "Normal"
+  },
+  {
+   "Set": "TWI",
+   "Number": "152",
+   "Name": "Mace Windu's Lightsaber",
+   "Type": "Upgrade",
+   "Aspects": [
+    "Aggression",
+    "Heroism"
+   ],
+   "Cost": "2",
+   "Power": "2",
+   "HP": "2",
+   "VariantType": "Normal"
+  }
+ ]
+}
