@@ -609,8 +609,7 @@ export function analyzeDeck(
   const roles = new Map<string, RoleCounts>();
   let early = 0;
   const topEnd: { pc: number; name: string; n: number; line: string }[] = [];
-  // Stat line differences of main-deck units: [above, at, below] by card, and the copies' sum.
-  const statCards = [0, 0, 0];
+  // Stat line differences of main-deck units: their sum over copies, for the average.
   let statSum = 0;
   let statCopies = 0;
   // Main-deck units of printed cost IMPACT_COST+, for the listing of what each brings.
@@ -662,7 +661,6 @@ export function analyzeDeck(
         topEnd.push({ pc, name: fullName(c), n, line: `${n}x ${fullName(c)} (${pen ? `cost ${c.Cost} +${pen}` : `cost ${pc}`})` });
       const d = statDiff(c);
       if (d !== undefined) {
-        statCards[d > 0 ? 0 : d === 0 ? 1 : 2]++;
         statSum += d * n;
         statCopies += n;
       }
@@ -745,7 +743,7 @@ export function analyzeDeck(
   );
   out.push(
     statCopies
-      ? `Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of ${statCards[0] + statCards[1] + statCards[2]} units, ${statCards[0]} above, ${statCards[1]} at, ${statCards[2]} below; average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} copies`
+      ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
       : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
   );
   if (priced[0] + priced[1]) {

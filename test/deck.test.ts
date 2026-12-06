@@ -445,7 +445,7 @@ test("deck analysis: play-cost curve by role, turn-1 units, top end, stats and w
   has("Top end (play cost 7 or more): 1 card: 1x Boom (cost 3 +4)");
   // Zero 0, Off Two +2 (printed cost, not play cost), Ship 0, Big +1; Odd has no plain power.
   has(
-    "Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of 4 units, 2 above, 2 at, 0 below; average +0.6 over 5 copies",
+    "Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average +0.6 over 5 unit copies",
   );
   // Units of printed cost 4+, by cost then name: a plain listing, no grouping.
   const i = lines.findIndex((l) => l.startsWith("Units costing 4+ (printed): what each brings to the board."));

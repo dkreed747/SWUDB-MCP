@@ -26,7 +26,7 @@ Off-aspect: none
 Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 17 of 50 cards; at least one in the opening 6: 93.0%, with one mulligan: 99.5%
 Top end (play cost 7 or more): none
-Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of 16 units, 2 above, 2 at, 12 below; average -1.4 over 47 copies
+Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average -1.4 over 47 unit copies
 Est. market price, excl. leader/base: main deck $25.55 (50 cards), sideboard $2.06 (10 cards), total $27.61
 Units costing 4+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (a keyword marked "granted or conditional" is in swu-db's list but only inside other text); a text scan, not a verdict:
   3x Commander Gree, Of the 41st Elite Corps | cost 4 | stats -1 | Raid (granted or conditional), constant ability
