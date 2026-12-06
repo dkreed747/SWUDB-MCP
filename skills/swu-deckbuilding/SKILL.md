@@ -40,9 +40,6 @@ and how its synergies hold up against that or answer it.
 
 ## The owner's principles
 
-The principle statements are the owner's; the "Why" notes are draft reasoning pending
-the owner's review.
-
 This section is the owner's distilled knowledge from play experience. It carries more
 weight than anything else here. Apply it with judgement: the "Why" notes suggest why each
 principle holds, so you can tell when a deck's goal or leader changes the answer.
@@ -62,9 +59,9 @@ the board as the unit lands has already earned its cost.
 
 check_deck prints this difference on each unit's row (`stats +1`, `stats 0`, `stats -3`)
 and one summary line with the average over all unit copies. The average describes the
-deck; it is not a target. A negative number is normal: in a tournament-winning list
-tested with the tool, most units sat below the line, and its strongest cards well below,
-their value being in their text. What to question is a clearly negative unit whose
+deck; it is not a target. A negative number is normal: tournament-winning lists
+run most of their units below the line, and their strongest cards often well below, the
+value being in the text. What to question is a clearly negative unit whose
 ability does not make up for it: ask "what does its ability buy?" A `stats -3` unit that
 removes an enemy unit when played may be the best card in the deck. The number ignores
 abilities entirely, so it cannot answer the question for you.
@@ -121,7 +118,7 @@ available resources, or at least be honest about where it may be hard to use the
 Why: a resource left unspent is part of a turn given away, and over a game those turns
 add up. A deck with ways to spend odd amounts tends to keep pace on board.
 
-check_deck does not compute this yet. Read the play-cost curve for turns where the deck
+check_deck has no line for this. Read the play-cost curve for turns where the deck
 is likely to have no way to spend exactly what it has: few plays at a cost, or nothing to
 pair with an odd resource left over. Count the leader's action cost and other repeatable
 resource sinks as ways to use leftovers.
