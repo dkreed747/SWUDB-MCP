@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test 'test/*.test.ts'",
     "lint": "biome lint .",
-    "build": "wrangler deploy --dry-run --outdir dist"
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "build:skill": "node --experimental-strip-types scripts/build-skill.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

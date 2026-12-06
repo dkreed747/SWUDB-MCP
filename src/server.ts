@@ -24,6 +24,7 @@ import { registerCompareTool } from "./compare.ts";
 import { mainSets, registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
+import { registerSkill, SKILL_URI } from "./skill.ts";
 import {
   ApiError,
   api,
@@ -64,6 +65,7 @@ export function instructions(plan: Plan): string {
     "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
     "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
     `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks (missing core cards, copy counts, rare picks). Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+    `Before building or judging a deck, read the deck-building guidance: resource ${SKILL_URI}.`,
   ].join("\n");
 }
 
@@ -353,6 +355,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
   registerCompareTool(server, up, { plan });
   registerMetaTools(server, up, { plan });
   registerMechanicsTool(server, up);
+  registerSkill(server);
 
   return server;
 }

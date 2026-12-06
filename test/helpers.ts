@@ -122,6 +122,11 @@ export async function listTools(up: Upstream, opts: ServerOptions = {}): Promise
   return (await rpc(up, "tools/list", {}, opts)).tools;
 }
 
+/** Any MCP request (prompts/list, resources/read, ...) over the in-memory transport; its result. */
+export async function mcpRequest(up: Upstream, method: string, params: unknown = {}, opts: ServerOptions = {}): Promise<any> {
+  return rpc(up, method, params, opts);
+}
+
 /** The server's initialize result: serverInfo, capabilities, instructions. */
 export async function initializeResult(up: Upstream, opts: ServerOptions = {}): Promise<any> {
   let init: any;

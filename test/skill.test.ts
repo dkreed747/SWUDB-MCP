@@ -1,0 +1,105 @@
+// The deck-building skill: SKILL.md is the source, src/skill.generated.ts its checked-in copy, and
+// the server serves it as a resource and as the build_deck prompt.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { createServer } from "../src/server.ts";
+import { SKILL_MD } from "../src/skill.generated.ts";
+import { buildDeckPrompt, SKILL_URI, skillBody } from "../src/skill.ts";
+import { fakeUpstream, initializeResult, mcpRequest } from "./helpers.ts";
+
+const SOURCE = new URL("../skills/swu-deckbuilding/SKILL.md", import.meta.url);
+
+test("src/skill.generated.ts matches skills/swu-deckbuilding/SKILL.md", () => {
+  const source = readFileSync(SOURCE, "utf8");
+  assert.ok(
+    SKILL_MD === source,
+    "src/skill.generated.ts is out of date with skills/swu-deckbuilding/SKILL.md: run npm run build:skill and commit the result",
+  );
+});
+
+test("SKILL.md has the skill frontmatter (name, description) and a body", () => {
+  const front = SKILL_MD.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(front, "frontmatter");
+  assert.match(front[1], /^name: swu-deckbuilding$/m);
+  assert.match(front[1], /^description: .{50,}$/m);
+  const body = skillBody();
+  assert.ok(body.startsWith("# "), body.slice(0, 40));
+  assert.doesNotMatch(body, /^name: /m);
+});
+
+test("capabilities: the server declares prompts and resources besides tools", async (t) => {
+  const init = await initializeResult(fakeUpstream(t, {}).upstream);
+  assert.ok(init.capabilities.tools);
+  assert.ok(init.capabilities.prompts);
+  assert.ok(init.capabilities.resources);
+});
+
+test("resources: SKILL.md is listed and read as text/markdown, verbatim", async (t) => {
+  const up = fakeUpstream(t, {}).upstream;
+  const { resources } = await mcpRequest(up, "resources/list");
+  assert.equal(resources.length, 1);
+  assert.equal(resources[0].uri, SKILL_URI);
+  assert.equal(resources[0].uri, "skill://swu-deckbuilding/SKILL.md");
+  assert.equal(resources[0].mimeType, "text/markdown");
+  assert.ok(resources[0].description);
+  const { contents } = await mcpRequest(up, "resources/read", { uri: SKILL_URI });
+  assert.deepEqual(contents, [{ uri: SKILL_URI, mimeType: "text/markdown", text: SKILL_MD }]);
+});
+
+test("prompts: build_deck is listed with optional idea and format", async (t) => {
+  const { prompts } = await mcpRequest(fakeUpstream(t, {}).upstream, "prompts/list");
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].name, "build_deck");
+  assert.deepEqual(
+    prompts[0].arguments.map((a: any) => [a.name, a.required ?? false]),
+    [
+      ["idea", false],
+      ["format", false],
+    ],
+  );
+});
+
+test("prompts: build_deck carries the player's idea, the format and the skill text", async (t) => {
+  const up = fakeUpstream(t, {}).upstream;
+  const got = await mcpRequest(up, "prompts/get", { name: "build_deck", arguments: { idea: "Tarfful and Beast tokens", format: "eternal" } });
+  assert.equal(got.messages.length, 1);
+  const { role, content } = got.messages[0];
+  assert.equal(role, "user");
+  assert.equal(content.type, "text");
+  assert.equal(content.text, buildDeckPrompt("Tarfful and Beast tokens", "eternal"));
+  assert.match(content.text, /build around: Tarfful and Beast tokens\nFormat: Eternal\./);
+  assert.ok(content.text.includes(skillBody()));
+  assert.doesNotMatch(content.text, /^name: swu-deckbuilding/m);
+
+  const bare = await mcpRequest(up, "prompts/get", { name: "build_deck", arguments: {} });
+  assert.match(bare.messages[0].content.text, /has not said yet what to build around/);
+  assert.match(bare.messages[0].content.text, /Format: Premier, unless/);
+
+  await assert.rejects(mcpRequest(up, "prompts/get", { name: "build_deck", arguments: { format: "limited" } }));
+});
+
+test("stateless HTTP handler (as in the Worker): prompts and resources answer without a session", async (t) => {
+  const up = fakeUpstream(t, {}).upstream;
+  const handler = createMcpHandler(() => createServer(up));
+  const post = async (method: string, params: unknown = {}) => {
+    const res = await handler.fetch(
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      }),
+    );
+    const body = await res.text();
+    assert.equal(res.status, 200, body);
+    const data = body.startsWith("{") ? body : (body.match(/^data: (.*)$/m)?.[1] ?? "");
+    return JSON.parse(data).result;
+  };
+  try {
+    assert.equal((await post("prompts/list")).prompts[0].name, "build_deck");
+    assert.equal((await post("resources/read", { uri: SKILL_URI })).contents[0].text, SKILL_MD);
+  } finally {
+    await handler.close();
+  }
+});
