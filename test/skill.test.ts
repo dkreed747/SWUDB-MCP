@@ -1,22 +1,33 @@
 // The deck-building skill: SKILL.md is the source, src/skill.generated.ts its checked-in copy, and
 // the server serves it as the get_deckbuilding_guide tool, a resource and the build_deck prompt.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "../src/server.ts";
-import { SKILL_MD } from "../src/skill.generated.ts";
-import { buildDeckPrompt, GUIDE_TOOL, OWNER_ONLY_MARKER, SKILL_URI, skillBody } from "../src/skill.ts";
+import { SKILL_MD, TOPICS } from "../src/skill.generated.ts";
+import { buildDeckPrompt, GUIDE_TOOL, OWNER_ONLY_MARKER, SKILL_URI, skillBody, TOPIC_NAMES, topicUri } from "../src/skill.ts";
 import { callTool, fakeUpstream, initializeResult, listTools, mcpRequest } from "./helpers.ts";
 
 const SOURCE = new URL("../skills/swu-deckbuilding/SKILL.md", import.meta.url);
+const REFERENCES = new URL("../skills/swu-deckbuilding/references/", import.meta.url);
 
-test("src/skill.generated.ts matches skills/swu-deckbuilding/SKILL.md", () => {
-  const source = readFileSync(SOURCE, "utf8");
-  assert.ok(
-    SKILL_MD === source,
-    "src/skill.generated.ts is out of date with skills/swu-deckbuilding/SKILL.md: run npm run build:skill and commit the result",
-  );
+test("src/skill.generated.ts matches skills/swu-deckbuilding/SKILL.md and every topic file", () => {
+  const stale = "src/skill.generated.ts is out of date with skills/swu-deckbuilding/: run npm run build:skill and commit the result";
+  assert.ok(SKILL_MD === readFileSync(SOURCE, "utf8"), stale);
+  const files = readdirSync(REFERENCES).filter((f) => f.endsWith(".md")).sort();
+  assert.deepEqual(Object.keys(TOPICS), files.map((f) => f.slice(0, -3)), stale);
+  for (const f of files) assert.ok(TOPICS[f.slice(0, -3)] === readFileSync(new URL(f, REFERENCES), "utf8"), `${stale} (${f})`);
+});
+
+test("the guide's core lists every topic, links its file, and stays short", () => {
+  const body = skillBody();
+  assert.ok(TOPIC_NAMES.length >= 1);
+  for (const topic of TOPIC_NAMES) {
+    assert.ok(body.includes(`[\`${topic}\`](references/${topic}.md): `), `the core's Topics list lacks ${topic}`);
+    assert.match(TOPICS[topic], /^# \S/, `${topic}.md starts with a title`);
+  }
+  assert.ok(body.length <= 11000, `the core is ${body.length} characters; move detail into a topic`);
 });
 
 test("SKILL.md has the skill frontmatter (name, description) and a body", () => {
@@ -39,7 +50,7 @@ test("SKILL.md marks its owner-only part, and the guide ends before it", () => {
   assert.match(SKILL_MD.slice(SKILL_MD.indexOf(lines[0])), /\n## How to extend this guide\n/);
   const body = skillBody();
   assert.doesNotMatch(body, /How to extend|owner-only|build:skill/);
-  assert.match(body, /\n## Strategy review\n/);
+  assert.match(body, /\n## Topics\n/);
   // Without the marker nothing is cut.
   assert.equal(skillBody("# T\n\nText.\n\n## How to extend\n\nx\n"), "# T\n\nText.\n\n## How to extend\n\nx");
 });
@@ -49,7 +60,8 @@ test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body with
   for (const plan of ["free", "paid"] as const) {
     const tool = (await listTools(up, { plan })).find((x) => x.name === GUIDE_TOOL);
     assert.ok(tool, plan);
-    assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [], plan);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), ["topic"], plan);
+    assert.deepEqual(tool.inputSchema.properties.topic.enum, TOPIC_NAMES, plan);
     assert.match(tool.description, /once per conversation before building/);
   }
   const res = await callTool(up, GUIDE_TOOL, {});
@@ -60,9 +72,14 @@ test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body with
   assert.equal(res.text, source.slice(source.indexOf("\n---\n", 4) + 5, source.indexOf("\n<!-- owner-only:")).trim());
   assert.ok(res.text.startsWith("# "));
   assert.doesNotMatch(res.text, /^name: swu-deckbuilding/m);
+  for (const topic of TOPIC_NAMES) {
+    const got = await callTool(up, GUIDE_TOOL, { topic });
+    assert.equal(got.isError, false, topic);
+    assert.equal(got.text, readFileSync(new URL(`${topic}.md`, REFERENCES), "utf8").trim(), topic);
+  }
   const bad = await callTool(up, GUIDE_TOOL, { topic: "curve" });
   assert.equal(bad.isError, true);
-  assert.match(bad.text, /Unknown argument "topic"; nothing was run\. This tool takes no arguments\./);
+  assert.match(bad.text, /topic/);
 });
 
 test("capabilities: the server declares prompts and resources besides tools", async (t) => {
@@ -72,10 +89,15 @@ test("capabilities: the server declares prompts and resources besides tools", as
   assert.ok(init.capabilities.resources);
 });
 
-test("resources: SKILL.md is listed and read as text/markdown, verbatim", async (t) => {
+test("resources: SKILL.md and each topic file are listed and read as text/markdown, verbatim", async (t) => {
   const up = fakeUpstream(t, {}).upstream;
   const { resources } = await mcpRequest(up, "resources/list");
-  assert.equal(resources.length, 1);
+  assert.deepEqual(resources.map((r: any) => r.uri), [SKILL_URI, ...TOPIC_NAMES.map(topicUri)]);
+  assert.equal(topicUri("strategy-review"), "skill://swu-deckbuilding/references/strategy-review.md");
+  for (const topic of TOPIC_NAMES) {
+    const { contents } = await mcpRequest(up, "resources/read", { uri: topicUri(topic) });
+    assert.deepEqual(contents, [{ uri: topicUri(topic), mimeType: "text/markdown", text: TOPICS[topic] }]);
+  }
   assert.equal(resources[0].uri, SKILL_URI);
   assert.equal(resources[0].uri, "skill://swu-deckbuilding/SKILL.md");
   assert.equal(resources[0].mimeType, "text/markdown");

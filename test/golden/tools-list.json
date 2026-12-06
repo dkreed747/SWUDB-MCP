@@ -809,10 +809,21 @@
   },
   {
     "name": "get_deckbuilding_guide",
-    "description": "The owner's Star Wars: Unlimited deck-building guidance: the player's priorities, deck-building principles (stat efficiency, impact on the board from cost 4, curve, resource efficiency) and the workflow with these tools, including how to read check_deck and compare_deck. Read it once per conversation before building, tuning, judging or comparing decks or choosing between cards. Not needed for plain card or meta lookups.",
+    "description": "The owner's Star Wars: Unlimited deck-building guidance: priorities, principles and the workflow with these tools. Read it once per conversation before building, tuning, judging or comparing decks or choosing between cards; it is enough to build a deck. It ends with a list of topics to fetch with `topic` only when needed. Not needed for plain card or meta lookups.",
     "inputSchema": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "topic": {
+          "description": "A topic from the list the guide ends with; leave out for the guide.",
+          "type": "string",
+          "enum": [
+            "competition-prep",
+            "reading-the-tools",
+            "strategy-review",
+            "weighing-options"
+          ]
+        }
+      },
       "additionalProperties": false
     }
   }

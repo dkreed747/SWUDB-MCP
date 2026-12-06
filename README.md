@@ -28,7 +28,7 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
 | `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
 | `get_deck_profile` | The shape of real tournament lists (one leader, an aspect or the field; top 8 by default, up to 50 per call): median and range of turn-1 units, play-cost curve by role, top end, unit stats against cost, splash targets and more, computed as `check_deck` does, optionally beside your own deck's | SWU Meta Stats and swu-db.com | Paid mode only |
-| `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md)) | All modes |
+| `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck; optional `topic` for more detail on one subject | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md) and its `references/`) | All modes |
 | `diff_decks` | Two decks side by side: leader and base, cards only in one, different counts, cards moved between main deck and sideboard (reprints are one card) | swu-db.com | All modes |
 
 The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `full: true`)
@@ -55,17 +55,21 @@ not card lists or meta claims; those come from the tools.
 - **claude.ai:** zip the `swu-deckbuilding` folder and upload it as a custom skill in
   claude.ai's settings.
 - **Any MCP client:** the tool `get_deckbuilding_guide` returns the guidance (the body of
-  `SKILL.md`, without its frontmatter). It is the route that works in every client, since
+  `SKILL.md`, without its frontmatter and owner-only section), which is enough to build a
+  deck and ends with a list of topics; `topic` returns one of them, a file in
+  `references/`. It is the route that works in every client, since
   every client gives the model the server's tools; the server's `instructions` and the
   descriptions of `check_deck` and `compare_deck` point the model to it. For clients that
-  show them, the server also serves the same text as the resource
-  `skill://swu-deckbuilding/SKILL.md` (`text/markdown`), and as the prompt `build_deck`
+  show them, the server also serves the files as resources
+  (`skill://swu-deckbuilding/SKILL.md` and `skill://swu-deckbuilding/references/<topic>.md`,
+  `text/markdown`), and the guidance as the prompt `build_deck`
   (optional arguments `idea`, what to build around, and `format`, `premier` or `eternal`),
   which starts a conversation with the guidance and the idea.
 
-To change it, edit `SKILL.md` (its last section says how to extend it), then run
-`npm run build:skill`, which regenerates `src/skill.generated.ts`, the copy the server
-bundles; commit both. `npm test` fails while the two differ.
+To change it, edit `SKILL.md` or a topic file (SKILL.md's last section says how to extend
+it; a new file in `references/` is a new topic), then run `npm run build:skill`, which
+regenerates `src/skill.generated.ts`, the copy the server bundles; commit both. `npm test`
+fails while they differ.
 
 ## Deploy
 
@@ -299,7 +303,7 @@ is owned by an organization, gitleaks-action also needs a `GITLEAKS_LICENSE` sec
     npm run typecheck  # tsc --noEmit
     npm run build      # bundle into dist/ without deploying (dist/ is git-ignored)
     npm run dev        # local server at http://localhost:8787/mcp (needs .dev.vars, see above)
-    npm run build:skill  # regenerate src/skill.generated.ts after editing SKILL.md
+    npm run build:skill  # regenerate src/skill.generated.ts after editing the skill's markdown
 
 Tests run every `test/*.test.ts` under plain Node. Upstreams are faked (`test/helpers.ts`
 gives a fake fetch and cache, and calls tools over an in-memory MCP transport exactly as a

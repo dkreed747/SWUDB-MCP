@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `get_deckbuilding_guide` `topic`: the guidance is split into a core (about 10,500
+  characters, down from about 17,600), enough to build a deck and ending with a list of
+  topics, and topic files under `skills/swu-deckbuilding/references/` fetched on need:
+  `reading-the-tools`, `strategy-review`, `competition-prep` and `weighing-options`. A new
+  file there is a new topic. Each topic is also a resource; `build_deck` carries the core.
+
 - `check_deck` copies lines: the number of different main-deck cards and how many run at
   each copy count, the chance of having drawn a copy of a 3-, 2- and 1-of by round 3 and
   round 5, and the 1-ofs and 2-ofs by play cost, cheapest first. `get_deck_profile` gives
