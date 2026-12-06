@@ -165,6 +165,23 @@ icon of a main aspect; a card missing two still pays for one). Its splash target
 main-deck cards (copies, each penalty and what the epic action leaves of it) and the chance
 of having drawn one by round 3 and by round 5. The play-cost curve adds every penalty.
 
+### Copies: commit to three
+
+Playing lots of 2-ofs makes the deck play less predictably and keeps you from seeing the
+really good cards you need. In general, **commit to playing 3 copies of the best units**,
+and take into account that having many different cards affects how often you will see
+each of them. One real use for 2-ofs or 1-ofs: higher-cost cards can sometimes be played
+in fewer copies, because you have more turns to draw them before they can be played.
+
+Why: each copy fewer makes a card markedly less likely to be in hand when it is wanted,
+and a deck of many different cards is a different deck each game. An expensive card has
+more draws to arrive before it can be played.
+
+check_deck's copies line gives the number of different main-deck cards and how many run
+at 3x, 2x and 1x, with the chance of having drawn a copy of a 3-of, 2-of and 1-of by round
+3 and round 5. The next line names the 1-ofs and 2-ofs by play cost, cheapest first: the
+cheap ones there are the ones to question.
+
 ## General guidance (weaker than the owner's principles)
 
 Rules of thumb from the game designers' published deck-building articles, not the
@@ -186,13 +203,14 @@ idea override them.
    get_mechanics for what a set's keywords do; get_card for a card's full text. Search
    for what the idea needs (enablers, payoffs, turn-1 units, answers, space units)
    rather than for "good cards".
-3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles. For
+3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles:
+   start from 3 copies of the best cards, and have a reason for each 1-of and 2-of. For
    competition prep, a winning list (search_decklists, full: true) is a fine base to change.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
    numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
-   resources unspent), the top end, the splash targets, the stats summary and the 4+
-   cost units; `include_text: true` when roles need judging. Sideboard cards brought in
-   pay aspect penalties too (the sideboard off-aspect line). Revise and check again.
+   resources unspent), the top end, the copies, the splash targets, the stats summary and
+   the 4+ cost units; `include_text: true` when roles need judging. Sideboard cards
+   brought in pay aspect penalties too (sideboard off-aspect line). Revise, check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
    show what the field's lists do differently: core cards the draft lacks, copy counts,
    cards nobody plays. Differences are information in both modes. For a deck of the
@@ -224,7 +242,8 @@ most played archetypes' plans, saying it is reasoning, not data.
 **Weighing two options.** Say what each buys in terms of the principles: which gives the
 turn-1 play, which impacts the board more in your favour, which needs fewer things to go
 right, which helps spend all the resources, which serves the idea (in competition prep,
-which does better against the expected field), and what each costs. Then recommend one,
+which does better against the expected field), and what each costs. A third copy of the
+better card is usually stronger than a first copy of the next one. Then recommend one,
 and let the player decide when the answer turns on taste.
 
 ## Strategy review

@@ -493,6 +493,47 @@ export function splashTargetsLine(targets: SplashTarget[], deckSize: number, spl
   return `Splash targets (off-aspect main-deck cards): ${targets.length} different card${targets.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}`;
 }
 
+/** A main-deck card for the copies lines: its name, copies, and the cost to show (play cost, or printed without one). */
+export interface CopyEntry {
+  name: string;
+  copies: number;
+  cost?: number;
+}
+
+/** How many 1-ofs and 2-ofs the copies lines name before cutting the list with a count. */
+const SHORT_LIST_MAX = 12;
+
+/**
+ * The copies lines: different main-deck cards and how many of them run at each copy count (with
+ * their copies), the chance of having drawn at least one copy of a card run at 3x, 2x and 1x by
+ * the action phase of each of SPLASH_ROUNDS, and the 1-ofs and 2-ofs by cost, cheapest first.
+ * `costLabel` names the cost shown ("play cost"). Facts, no verdict.
+ */
+export function copiesLines(entries: CopyEntry[], deckSize: number, costLabel = "play cost"): string[] {
+  if (!entries.length) return ["Copies: no main-deck cards"];
+  const byCount = new Map<number, number>();
+  for (const e of entries) byCount.set(e.copies, (byCount.get(e.copies) ?? 0) + 1);
+  const buckets = [...byCount.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([k, cards], i) => `${cards} at ${k}x (${i ? cards * k : `${cards * k} cards`})`);
+  const odds = SPLASH_ROUNDS.map((r) => {
+    const n = Math.min(cardsDrawnBy(r), deckSize);
+    return `first ${n} cards (round ${r}'s action phase): ${[3, 2, 1].map((k) => pct(chanceOfAny(deckSize, k, n))).join(" / ")}`;
+  });
+  const out = [
+    `Copies: ${entries.length} different card${entries.length === 1 ? "" : "s"}: ${buckets.join(", ")}. Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the ${odds.join("; in the ")}`,
+  ];
+  const short = entries
+    .filter((e) => e.copies < 3)
+    .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity) || a.name.localeCompare(b.name));
+  if (short.length) {
+    const shown = short.slice(0, SHORT_LIST_MAX).map((e) => `${e.copies}x ${e.name} (${e.cost ?? "?"})`);
+    const more = short.length > SHORT_LIST_MAX ? `; and ${short.length - SHORT_LIST_MAX} more` : "";
+    out.push(`Run at 1x or 2x, by ${costLabel}, cheapest first: ${shown.join("; ")}${more}`);
+  }
+  return out;
+}
+
 /** The same chance when a hand without one is mulliganed once into a fresh, independent hand. */
 export function withMulligan(p: number): number {
   return 1 - (1 - p) ** 2;
@@ -691,6 +732,8 @@ export function analyzeDeck(
 
   // Copy limit counts main + sideboard together, keyed by card name so reprints combine.
   const copies = new Map<string, { n: number; card: Card }>();
+  // Main-deck copies by card name (reprints together), for the copies lines.
+  const mainCopies = new Map<string, CopyEntry>();
   const curve = new Map<string, number>();
   const types = new Map<string, number>();
   const arenas = new Map<string, number>();
@@ -753,6 +796,9 @@ export function analyzeDeck(
       }
       bump(curve, c.Cost ?? "?", n);
       const pc = playCost(c, provided);
+      const entry = mainCopies.get(key) ?? { name: key, copies: 0, cost: unknownAspects ? num(c.Cost) : pc };
+      entry.copies += n;
+      mainCopies.set(key, entry);
       const counts = roles.get(String(pc ?? "?")) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
       roles.set(String(pc ?? "?"), counts);
       counts.total += n;
@@ -868,6 +914,7 @@ export function analyzeDeck(
       `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
     );
   }
+  out.push(...copiesLines([...mainCopies.values()], mainTotal, unknownAspects ? "printed cost" : "play cost"));
   out.push(
     statCopies
       ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
@@ -937,6 +984,11 @@ export interface DeckShape {
   /** Off-aspect main-deck cards: copies and different cards. */
   offCopies: number;
   offCards: number;
+  /** Different main-deck cards (by name, reprints together), and how many run at 3+, 2 and 1 copies. */
+  distinct: number;
+  at3: number;
+  at2: number;
+  at1: number;
   splashBase: boolean;
   forceBase: boolean;
 }
@@ -965,15 +1017,21 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
     big: 0,
     offCopies: 0,
     offCards: 0,
+    distinct: 0,
+    at3: 0,
+    at2: 0,
+    at1: 0,
     splashBase: !!splashAspects(base),
     forceBase: isForceBase(base),
   };
   let statSum = 0;
   let statCopies = 0;
+  const byName = new Map<string, number>();
   for (const [id, n] of mergeEntries(input.deck)) {
     s.main += n;
     const c = cards.get(id);
     if (!c) continue;
+    byName.set(fullName(c), (byName.get(fullName(c)) ?? 0) + n);
     const unit = c.Type === "Unit";
     const space = unit && c.Arenas?.length === 1 && c.Arenas[0] === "Space";
     if (unit) {
@@ -1005,6 +1063,8 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
     }
   }
   s.earlyOdds = chanceOfAny(s.main, s.early);
+  s.distinct = byName.size;
+  for (const n of byName.values()) s[n >= 3 ? "at3" : n === 2 ? "at2" : "at1"]++;
   if (statCopies) s.stats = Number((statSum / statCopies).toFixed(1));
   return s;
 }

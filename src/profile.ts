@@ -172,6 +172,10 @@ export function profileLines(shapes: DeckShape[], yours?: DeckShape): string[] {
           yours?.stats,
         )}`
       : "Unit stats against printed cost x 2 + 2: no list has units with plain-number stats",
+    line("Different main-deck cards", (s) => s.distinct),
+    line("  run at 3 or more copies", (s) => s.at3),
+    line("  run at 2 copies", (s) => s.at2),
+    line("  run at 1 copy", (s) => s.at1),
     line("Splash targets (off-aspect main-deck cards), copies", (s) => s.offCopies),
     line("  different cards", (s) => s.offCards),
     `Lists with no off-aspect main-deck card: ${count((s) => s.offCopies === 0)}`,
@@ -352,7 +356,7 @@ export function registerProfileTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "get_deck_profile",
     {
-      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of main deck and sideboard size, units (ground, space), events, upgrades, turn-1 units (play cost ${EARLY_COST} or less) and the chance of one in the opening hand, the play-cost curve by role, top end (play cost ${TOP_COST}+), units costing ${IMPACT_COST}+, average unit stats against cost x 2 + 2, splash targets (off-aspect copies and cards) and how many lists run a splash or Force base. Computed per list as check_deck computes them, so they compare directly; it shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
+      description: `The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of main deck and sideboard size, units (ground, space), events, upgrades, turn-1 units (play cost ${EARLY_COST} or less) and the chance of one in the opening hand, the play-cost curve by role, top end (play cost ${TOP_COST}+), units costing ${IMPACT_COST}+, average unit stats against cost x 2 + 2, different main-deck cards and how many run at 3+, 2 and 1 copies, splash targets (off-aspect copies and cards) and how many lists run a splash or Force base. Computed per list as check_deck computes them, so they compare directly; it shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.
 Profiles the newest ${cap.lists} matching lists per call (lists: fewer; a field-wide sample stops earlier at ${cap.names} different cards) and says how many it rests on; lists with a card it cannot look up are left out and counted. For how to read the numbers: get_deckbuilding_guide.
 ${META_SOURCE}`,
       inputSchema: toolInput({

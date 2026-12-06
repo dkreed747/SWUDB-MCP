@@ -26,6 +26,8 @@ Off-aspect: none
 Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 17 of 50 cards; at least one in the opening 6: 93.0%, with one mulligan: 99.5%
 Top end (play cost 7 or more): none
+Copies: 17 different cards: 16 at 3x (48 cards), 1 at 2x (2). Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the first 10 cards (round 3's action phase): 49.6% / 36.3% / 20.0%; in the first 14 cards (round 5's action phase): 63.6% / 48.6% / 28.0%
+Run at 1x or 2x, by play cost, cheapest first: 2x Leia Organa, These are My Friends (1)
 Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average -1.4 over 47 unit copies
 Est. market price, excl. leader/base: main deck $25.55 (50 cards), sideboard $2.06 (10 cards), total $27.61
 Units costing 4+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (a keyword marked "granted or conditional" is in swu-db's list but only inside other text); a text scan, not a verdict:

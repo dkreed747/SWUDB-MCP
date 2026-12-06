@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyzeDeck, aspectPenalty, baseName, cardId, abilityTags, chanceOfAny, splitKeywords, flagNotLegal, playCost, statDiff, withMulligan, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
-  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy,
+  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy, copiesLines,
 } from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
@@ -627,4 +627,25 @@ test("deck analysis with a splash base, a Force base, and neither", () => {
   assert.doesNotMatch(analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: deck() }, cards), /Splash/);
   const force = analyzeDeck({ leader: "SOR_010", base: "LOF_029", deck: deck() }, cards);
   assert.match(force, /\nForce base: when a friendly Force unit attacks, the Force is with you \(you create your Force token\)\. Main-deck units with the FORCE trait: 3 copies of 1 card \(the leader not counted\)\.\n/);
+});
+
+test("copiesLines: cards at each copy count, the draw odds of a 3-, 2- and 1-of, and the short-run cards cheapest first", () => {
+  const pc = (k: number, n: number) => `${(chanceOfAny(50, k, n) * 100).toFixed(1)}%`;
+  const entries = [
+    { name: "Big", copies: 1, cost: 7 },
+    { name: "A", copies: 3, cost: 2 },
+    { name: "B", copies: 3, cost: 3 },
+    { name: "Cheap", copies: 2, cost: 1 },
+    { name: "Odd", copies: 2 },
+  ];
+  assert.deepEqual(copiesLines(entries, 50), [
+    `Copies: 5 different cards: 2 at 3x (6 cards), 2 at 2x (4), 1 at 1x (1). Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the first 10 cards (round 3's action phase): ${pc(3, 10)} / ${pc(2, 10)} / ${pc(1, 10)}; in the first 14 cards (round 5's action phase): ${pc(3, 14)} / ${pc(2, 14)} / ${pc(1, 14)}`,
+    "Run at 1x or 2x, by play cost, cheapest first: 2x Cheap (1); 1x Big (7); 2x Odd (?)",
+  ]);
+  assert.equal(pc(1, 10), "20.0%");
+  // All at 3x: no short-run line. Many short-run cards: the list is cut with a count.
+  assert.equal(copiesLines([{ name: "A", copies: 3, cost: 2 }], 50).length, 1);
+  const many = Array.from({ length: 15 }, (_, i) => ({ name: `C${String(i).padStart(2, "0")}`, copies: 1, cost: i }));
+  assert.match(copiesLines(many, 50)[1], /: 1x C00 \(0\); .*; 1x C11 \(11\); and 3 more$/);
+  assert.deepEqual(copiesLines([], 0), ["Copies: no main-deck cards"]);
 });

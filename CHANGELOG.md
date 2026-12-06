@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `check_deck` copies lines: the number of different main-deck cards and how many run at
+  each copy count, the chance of having drawn a copy of a 3-, 2- and 1-of by round 3 and
+  round 5, and the 1-ofs and 2-ofs by play cost, cheapest first. `get_deck_profile` gives
+  the different cards and the cards at 3+, 2 and 1 copies across its sample. The
+  deck-building guide adds the owner's principle "Copies: commit to three".
 - `check_deck` reads splash and Force bases: a splash base (whose epic action plays a card
   ignoring one Vigilance, Command, Aggression or Cunning aspect penalty) gets a line of its
   own, and a Force base a line with the deck's FORCE units. A splash targets line lists the
