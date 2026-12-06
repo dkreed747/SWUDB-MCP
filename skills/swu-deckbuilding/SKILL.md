@@ -12,7 +12,7 @@ use, never from memory: card pools rotate, cards get suspended, and the field mo
 
 ## Two uses: the player's goal sets the mode
 
-Find out which one applies, and ask when it is unclear. The principles serve both.
+Find out which one applies, and ask when it is unclear.
 
 **A deck of the player's own.** The goal is to make deck building fun and to produce
 decks that are surprisingly good without playing direct meta decks. It is crushing to
@@ -122,12 +122,25 @@ of about 6 cards**, so the odds of having one to splash are good. The two target
 an opportunity to complement each other across matchups, since you can only splash once per
 game: if one splash option deals with space and the opponent is playing space, that is the
 one to splash in that game. Only the four main aspects (Vigilance, Command, Aggression,
-Cunning) can be splashed this way: a splash base never covers a missing Heroism or
-Villainy icon, so a card off-aspect in Heroism or Villainy always pays for it.
+Cunning) can be splashed: a missing Heroism or Villainy icon is always paid for.
 
 Why: the epic action is used once per game, and only on a card in hand; with few copies it
 is often not there when wanted. Two different targets also turn that one use into a choice
 fitted to the opponent.
+
+### Choosing a base
+
+It depends on the deck's identity:
+
+- Does the deck play better with cards that pay off for a base of a given location? (They
+  check "a <location> base": the location is its subtitle.)
+- Does the deck function better when able to splash cards in?
+- Does the deck play late and want more health? (A splash base: 27 HP; plain: 30.)
+- Does the rare base selected have a powerful ability that synergizes well with the cards
+  already in the deck?
+
+Why: the base is in play every game, and each kind buys one of these at the cost of the
+others. Finding them: topic `reading-the-tools`.
 
 ### Copies: commit to three
 
@@ -143,12 +156,8 @@ more draws to arrive before it can be played.
 
 ## General guidance (weaker than the owner's principles)
 
-Rules of thumb from the game designers; the principles and the idea override them.
-
-- Decks usually skew heavily to units, with events and upgrades as support.
-- A deck running few units needs its non-units to answer opposing units.
-- Do not leave the space arena unguarded: run some space units, or a clear plan for
-  enemy space units.
+The game designers' rules of thumb: decks usually skew heavily to units; a deck with few
+units needs non-units that answer units; do not leave the space arena unguarded.
 
 ## Workflow with the tools
 
@@ -159,7 +168,8 @@ Rules of thumb from the game designers; the principles and the idea override the
 2. **Find cards** (search_cards, get_card, get_mechanics) for what the idea needs:
    enablers, payoffs, turn-1 units, answers, space units, not "good cards".
 3. **Draft** a 50-card main deck, and a sideboard if wanted: start from 3 copies of the
-   best cards, and have a reason for each 1-of and 2-of.
+   best cards, and have a reason for each 1-of and 2-of. Choose the base with the deck's
+   plan, and revisit it after the draft.
 4. **check_deck** it: legality first, then the numbers against the principles. Revise and
    check again (`detail: "summary"` for re-checks after a few swaps).
 5. **Hold it against real lists and the field** where they exist: compare_deck,
@@ -180,10 +190,10 @@ Rules of thumb from the game designers; the principles and the idea override the
 Fetch only when needed (get_deckbuilding_guide `topic`, or the file):
 
 - [`reading-the-tools`](references/reading-the-tools.md): what check_deck's, compare_deck's
-  and get_deck_profile's numbers mean and what to question in them.
+  and get_deck_profile's numbers mean; finding bases and their payoffs.
 - [`strategy-review`](references/strategy-review.md): the full walk-through of step 6.
-- [`competition-prep`](references/competition-prep.md): meta tools, workflow changes,
-  matchup plan and sideboard guide for an event.
+- [`competition-prep`](references/competition-prep.md): for an event: meta tools, workflow,
+  matchup plan, sideboard guide.
 - [`weighing-options`](references/weighing-options.md): choosing between two cards or
   builds; a budget; a brew with no tournament data.
 
