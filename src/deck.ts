@@ -473,15 +473,25 @@ export interface SplashTarget {
 /**
  * The splash targets line: the off-aspect main-deck cards, how many there are, the chance of
  * having drawn at least one by the action phase of each of SPLASH_ROUNDS, and what a splash
- * base's epic action does for them (`splash`: the aspects it covers). Facts, no verdict.
+ * base's epic action does for them (`splash`: the aspects it covers). With a splash base the
+ * targets, their count and the chances are of the cards the epic action can cover; off-aspect
+ * cards it cannot help (only Heroism or Villainy missing) are listed apart, without chances.
+ * Facts, no verdict.
  */
 export function splashTargetsLine(targets: SplashTarget[], deckSize: number, splash?: string[]): string {
-  if (!targets.length) return `Splash targets (off-aspect main-deck cards): none${splash ? "; the base's epic action has nothing to cover" : ""}`;
-  const copies = targets.reduce((a, t) => a + t.copies, 0);
-  const each = targets.map((t) => {
-    const via = t.viaBase === undefined ? "" : t.viaBase < t.penalty ? ` (+${t.viaBase} through the epic action)` : " (not reduced by the epic action: no icon it covers)";
-    return `${t.copies}x ${t.name} +${t.penalty}${via}`;
-  });
+  const count = (ts: SplashTarget[]) => {
+    const copies = ts.reduce((a, t) => a + t.copies, 0);
+    return { copies, text: `${ts.length} different card${ts.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}` };
+  };
+  const covered = splash ? targets.filter((t) => t.viaBase !== undefined && t.viaBase < t.penalty) : targets;
+  const uncovered = splash ? targets.filter((t) => !covered.includes(t)) : [];
+  const label = splash ? "Splash targets (off-aspect main-deck cards the base's epic action can cover)" : "Splash targets (off-aspect main-deck cards)";
+  const apart = uncovered.length
+    ? ` Off-aspect, not helped by the epic action (no icon it covers): ${count(uncovered).text}: ${uncovered.map((t) => `${t.copies}x ${t.name} +${t.penalty}`).join("; ")}.`
+    : "";
+  if (!covered.length) return `${label}: none${splash && !targets.length ? "; the base's epic action has nothing to cover" : "."}${apart}`;
+  const { copies, text } = count(covered);
+  const each = covered.map((t) => `${t.copies}x ${t.name} +${t.penalty}${splash ? ` (+${t.viaBase} through the epic action)` : ""}`);
   const odds = SPLASH_ROUNDS.map((r, i) => {
     const n = Math.min(cardsDrawnBy(r), deckSize);
     const what = i ? `first ${n} (by round ${r}'s action phase)` : `first ${n} cards drawn (opening ${OPENING_HAND} + ${REGROUP_DRAW} per regroup phase: by round ${r}'s action phase)`;
@@ -490,7 +500,48 @@ export function splashTargetsLine(targets: SplashTarget[], deckSize: number, spl
   const cover = splash
     ? "The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty."
     : "Each copy pays its penalty: the base has no epic action that ignores one.";
-  return `Splash targets (off-aspect main-deck cards): ${targets.length} different card${targets.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}`;
+  return `${label}: ${text}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}${apart}`;
+}
+
+/** A main-deck card for the copies lines: its name, copies, and the cost to show (play cost, or printed without one). */
+export interface CopyEntry {
+  name: string;
+  copies: number;
+  cost?: number;
+}
+
+/** How many 1-ofs and 2-ofs the copies lines name before cutting the list with a count. */
+const SHORT_LIST_MAX = 12;
+
+/**
+ * The copies lines: different main-deck cards and how many of them run at each copy count (with
+ * their copies), the chance of having drawn at least one copy of a card run at 3x, 2x and 1x by
+ * the action phase of each of SPLASH_ROUNDS, and the 1-ofs and 2-ofs by cost, cheapest first.
+ * `costLabel` names the cost shown ("play cost"). Facts, no verdict.
+ */
+export function copiesLines(entries: CopyEntry[], deckSize: number, costLabel = "play cost"): string[] {
+  if (!entries.length) return ["Copies: no main-deck cards"];
+  const byCount = new Map<number, number>();
+  for (const e of entries) byCount.set(e.copies, (byCount.get(e.copies) ?? 0) + 1);
+  const buckets = [...byCount.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([k, cards], i) => `${cards} at ${k}x (${i ? cards * k : `${cards * k} cards`})`);
+  const odds = SPLASH_ROUNDS.map((r) => {
+    const n = Math.min(cardsDrawnBy(r), deckSize);
+    return `first ${n} cards (round ${r}'s action phase): ${[3, 2, 1].map((k) => pct(chanceOfAny(deckSize, k, n))).join(" / ")}`;
+  });
+  const out = [
+    `Copies: ${entries.length} different card${entries.length === 1 ? "" : "s"}: ${buckets.join(", ")}. Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the ${odds.join("; in the ")}`,
+  ];
+  const short = entries
+    .filter((e) => e.copies < 3)
+    .sort((a, b) => (a.cost ?? Infinity) - (b.cost ?? Infinity) || a.name.localeCompare(b.name));
+  if (short.length) {
+    const shown = short.slice(0, SHORT_LIST_MAX).map((e) => `${e.copies}x ${e.name} (${e.cost ?? "?"})`);
+    const more = short.length > SHORT_LIST_MAX ? `; and ${short.length - SHORT_LIST_MAX} more` : "";
+    out.push(`Run at 1x or 2x, by ${costLabel}, cheapest first: ${shown.join("; ")}${more}`);
+  }
+  return out;
 }
 
 /** The same chance when a hand without one is mulliganed once into a fresh, independent hand. */
@@ -678,6 +729,9 @@ export function analyzeDeck(
 
   const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
   const splash = splashAspects(base);
+  // Penalties need both the leader's and the base's aspects: without one, every card would look
+  // off-aspect or on-aspect by chance, so the lines built on them are left out (missingAspects).
+  const unknownAspects = [leader ? "" : "leader", base ? "" : "base"].filter(Boolean).join(" and ");
 
   const mainTotal = [...main.values()].reduce((a, b) => a + b, 0);
   const sideTotal = [...side.values()].reduce((a, b) => a + b, 0);
@@ -688,6 +742,8 @@ export function analyzeDeck(
 
   // Copy limit counts main + sideboard together, keyed by card name so reprints combine.
   const copies = new Map<string, { n: number; card: Card }>();
+  // Main-deck copies by card name (reprints together), for the copies lines.
+  const mainCopies = new Map<string, CopyEntry>();
   const curve = new Map<string, number>();
   const types = new Map<string, number>();
   const arenas = new Map<string, number>();
@@ -740,7 +796,7 @@ export function analyzeDeck(
         price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
         priced[isMain ? 0 : 1] += n;
       }
-      const pen = aspectPenalty(c, provided);
+      const pen = unknownAspects ? 0 : aspectPenalty(c, provided);
       const off = pen > 0 ? `${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}` : "";
       const penMark = pen ? ` | OFF-ASPECT +${pen}` : "";
       if (!isMain) {
@@ -750,6 +806,9 @@ export function analyzeDeck(
       }
       bump(curve, c.Cost ?? "?", n);
       const pc = playCost(c, provided);
+      const entry = mainCopies.get(key) ?? { name: key, copies: 0, cost: unknownAspects ? num(c.Cost) : pc };
+      entry.copies += n;
+      mainCopies.set(key, entry);
       const counts = roles.get(String(pc ?? "?")) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
       roles.set(String(pc ?? "?"), counts);
       counts.total += n;
@@ -824,6 +883,10 @@ export function analyzeDeck(
   // Leader and base each provide their aspects, so one can appear twice and pay for two icons.
   const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
   out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
+  if (unknownAspects)
+    out.push(
+      `Aspects unknown: the ${unknownAspects} was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out.`,
+    );
   if (splash)
     out.push(
       `Splash base: its epic action plays a card from your hand ignoring 1 of its ${splash.slice(0, -1).join(", ")}${splash.length > 1 ? " or " : ""}${splash.at(-1)} aspect penalties, once per game.`,
@@ -834,29 +897,34 @@ export function analyzeDeck(
     );
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
   out.push(`Cost curve (printed cost): ${table(curve, true)}`);
-  out.push(
-    `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
-  );
-  out.push(...roleTable(roles));
+  if (!unknownAspects) {
+    out.push(
+      `Play-cost curve (printed cost + aspect penalty${penaltyCards ? (splash ? ", without the base's epic action, which ignores one penalty once per game" : "") : "; no penalties here"}), copies by role:`,
+    );
+    out.push(...roleTable(roles));
+  }
   out.push(`Types: ${table(types)}`);
   out.push(`Arenas: ${table(arenas)}`);
   out.push(
     `Keywords: ${table(keywords)}${keywordsInText.size ? ` | granted or conditional (in text only): ${table(keywordsInText)}` : ""}`,
   );
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
-  out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
-  if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
-  if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
-  // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
-  const first = chanceOfAny(mainTotal, early);
-  out.push(
-    `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
-  );
-  topEnd.sort((a, b) => a.pc - b.pc || a.name.localeCompare(b.name));
-  const topCopies = topEnd.reduce((a, t) => a + t.n, 0);
-  out.push(
-    `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
-  );
+  if (!unknownAspects) {
+    out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+    if (targets.length || splash) out.push(splashTargetsLine(targets, mainTotal, splash));
+    if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
+    // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
+    const first = chanceOfAny(mainTotal, early);
+    out.push(
+      `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
+    );
+    topEnd.sort((a, b) => a.pc - b.pc || a.name.localeCompare(b.name));
+    const topCopies = topEnd.reduce((a, t) => a + t.n, 0);
+    out.push(
+      `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
+    );
+  }
+  out.push(...copiesLines([...mainCopies.values()], mainTotal, unknownAspects ? "printed cost" : "play cost"));
   out.push(
     statCopies
       ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
@@ -893,7 +961,12 @@ export function analyzeDeck(
   );
   out.push("");
   out.push("## SWUDB import JSON");
-  out.push(JSON.stringify(exportJson(input)));
+  // SWUDB imports ids only, and a leader or base that did not resolve has none.
+  out.push(
+    unknownAspects
+      ? `Left out: the ${unknownAspects} was not found, and an import needs real ids. Fix it and run check_deck again.`
+      : JSON.stringify(exportJson(input, (id) => cards.has(id))),
+  );
   return out.join("\n");
 }
 
@@ -921,6 +994,11 @@ export interface DeckShape {
   /** Off-aspect main-deck cards: copies and different cards. */
   offCopies: number;
   offCards: number;
+  /** Different main-deck cards (by name, reprints together), and how many run at 3+, 2 and 1 copies. */
+  distinct: number;
+  at3: number;
+  at2: number;
+  at1: number;
   splashBase: boolean;
   forceBase: boolean;
 }
@@ -949,15 +1027,21 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
     big: 0,
     offCopies: 0,
     offCards: 0,
+    distinct: 0,
+    at3: 0,
+    at2: 0,
+    at1: 0,
     splashBase: !!splashAspects(base),
     forceBase: isForceBase(base),
   };
   let statSum = 0;
   let statCopies = 0;
+  const byName = new Map<string, number>();
   for (const [id, n] of mergeEntries(input.deck)) {
     s.main += n;
     const c = cards.get(id);
     if (!c) continue;
+    byName.set(fullName(c), (byName.get(fullName(c)) ?? 0) + n);
     const unit = c.Type === "Unit";
     const space = unit && c.Arenas?.length === 1 && c.Arenas[0] === "Space";
     if (unit) {
@@ -989,13 +1073,16 @@ export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape
     }
   }
   s.earlyOdds = chanceOfAny(s.main, s.early);
+  s.distinct = byName.size;
+  for (const n of byName.values()) s[n >= 3 ? "at3" : n === 2 ? "at2" : "at1"]++;
   if (statCopies) s.stats = Number((statSum / statCopies).toFixed(1));
   return s;
 }
 
-export function exportJson(input: DeckInput) {
-  // A name that did not resolve to a card is left out: SWUDB imports ids only.
-  const list = (m: Map<string, number>) => [...m.entries()].filter(([id]) => parseId(id)).map(([id, count]) => ({ id, count }));
+export function exportJson(input: DeckInput, found: (id: string) => boolean = () => true) {
+  // A name, or an id, that did not resolve to a card is left out: SWUDB imports real ids only.
+  const list = (m: Map<string, number>) =>
+    [...m.entries()].filter(([id]) => parseId(id) && found(id)).map(([id, count]) => ({ id, count }));
   return {
     metadata: { name: input.name ?? "Untitled deck", author: "" },
     leader: { id: normId(input.leader), count: 1 },

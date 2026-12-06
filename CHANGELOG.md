@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `check_deck` copies lines: the number of different main-deck cards and how many run at
+  each copy count, the chance of having drawn a copy of a 3-, 2- and 1-of by round 3 and
+  round 5, and the 1-ofs and 2-ofs by play cost, cheapest first. `get_deck_profile` gives
+  the different cards and the cards at 3+, 2 and 1 copies across its sample. The
+  deck-building guide adds the owner's principle "Copies: commit to three".
+- `check_deck` with a splash base: the splash targets line counts, and gives the draw
+  chances of, only the off-aspect cards the epic action can cover; those it cannot help
+  (only a Heroism or Villainy icon missing) are listed apart, without chances.
+- The deck-building guide says what to do when winning lists of the same leader sit far
+  from a principle (find what explains it, say which was followed and why), and to state
+  its assumptions and proceed when the player cannot be asked.
 - `check_deck` reads splash and Force bases: a splash base (whose epic action plays a card
   ignoring one Vigilance, Command, Aggression or Cunning aspect penalty) gets a line of its
   own, and a Force base a line with the deck's FORCE units. A splash targets line lists the
@@ -98,6 +109,22 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- `search_decklists` with `cards` did not say plainly when the scan stopped short (500 of
+  1273 lists scanned), and its only offset paged the matches. `offset` now always counts
+  lists matching the other filters (with `cards`, where the scan starts). The output says
+  `The scan stopped short at list 500 of 1273 (...): lists 501-1273 were not scanned ...;
+  offset 500 scans on from list 501`, and, when more matches were found than shown,
+  `offset N shows the next matches (scanning from list N+1)`. Matches are numbered 1, 2, 3...,
+  each with its list's scan position (`1. list 1, ...`, `2. list 3, ...`).
+- `check_deck` with a leader or base that did not resolve computed aspect penalties from the
+  other card alone, so legal cards showed as off-aspect, and put the misspelt name, upper
+  case, in the SWUDB import JSON as an id. It now says once that aspects are unknown and
+  leaves out the play-cost curve, off-aspect lines, splash targets, turn-1 units, top end and
+  penalty warning; printed curve, types, stats and price stay. The import JSON is left out
+  with a one-line reason, and otherwise holds only ids that resolved to a card (a made-up id
+  such as `SOR_999` is no longer exported). `compare_deck` already stops with an error on an
+  unresolved leader or base, `diff_decks` shows it as not found and computes nothing from
+  aspects, and `get_deck_profile` leaves such a deck out, so they needed no change.
 - `check_deck` showed no aspect penalty for sideboard cards: a deck with a sideboard now has
   a `Sideboard off-aspect` line (`2x Direct Hit (Vigilance) +2`, or `none`) and its
   sideboard rows carry the `OFF-ASPECT +N` marker main-deck rows have. The main-deck warning

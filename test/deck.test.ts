@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   analyzeDeck, aspectPenalty, baseName, cardId, abilityTags, chanceOfAny, splitKeywords, flagNotLegal, playCost, statDiff, withMulligan, formatCard, normName, pickByName, pickBySubtitle, useLegalReprints, groupPrintings, namesToken, normId, parseDeckJson, parseId, printingLabel,
-  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy,
+  tokenNames, type Card, splashAspects, splashPenalty, missingAspects, isForceBase, splashTargetsLine, cardsDrawnBy, copiesLines,
 } from "../src/deck.ts";
 
 const card = (set: string, num: string, name: string, type: string, aspects: string[], extra: Partial<Card> = {}): Card => ({
@@ -586,17 +586,24 @@ test("splashTargetsLine: counts, the chance by rounds 3 and 5, and what the base
     { name: "Dark Thing", copies: 3, penalty: 2, viaBase: 2 },
   ];
   const pc = (p: number) => `${(p * 100).toFixed(1)}%`;
-  const odds = `At least one in the first 10 cards drawn (opening 6 + 2 per regroup phase: by round 3's action phase): ${pc(chanceOfAny(50, 6, 10))}; in the first 14 (by round 5's action phase): ${pc(chanceOfAny(50, 6, 14))}.`;
+  const oddsOf = (k: number) =>
+    `At least one in the first 10 cards drawn (opening 6 + 2 per regroup phase: by round 3's action phase): ${pc(chanceOfAny(50, k, 10))}; in the first 14 (by round 5's action phase): ${pc(chanceOfAny(50, k, 14))}.`;
+  const odds = oddsOf(6);
+  // With a splash base, the count and the chances are of what the epic action can cover; Dark Thing (Villainy) is apart.
   assert.equal(
     splashTargetsLine(targets, 50, FOUR),
-    `Splash targets (off-aspect main-deck cards): 2 different cards, 6 copies: 3x Cunning Ploy +2 (+0 through the epic action); 3x Dark Thing +2 (not reduced by the epic action: no icon it covers). ${odds} The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty.`,
+    `Splash targets (off-aspect main-deck cards the base's epic action can cover): 1 different card, 3 copies: 3x Cunning Ploy +2 (+0 through the epic action). ${oddsOf(3)} The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty. Off-aspect, not helped by the epic action (no icon it covers): 1 different card, 3 copies: 3x Dark Thing +2.`,
+  );
+  assert.equal(
+    splashTargetsLine([targets[1]], 50, FOUR),
+    "Splash targets (off-aspect main-deck cards the base's epic action can cover): none. Off-aspect, not helped by the epic action (no icon it covers): 1 different card, 3 copies: 3x Dark Thing +2.",
   );
   const plain = targets.map(({ viaBase: _, ...t }) => t);
   assert.equal(
     splashTargetsLine(plain, 50),
     `Splash targets (off-aspect main-deck cards): 2 different cards, 6 copies: 3x Cunning Ploy +2; 3x Dark Thing +2. ${odds} Each copy pays its penalty: the base has no epic action that ignores one.`,
   );
-  assert.equal(splashTargetsLine([], 50, FOUR), "Splash targets (off-aspect main-deck cards): none; the base's epic action has nothing to cover");
+  assert.equal(splashTargetsLine([], 50, FOUR), "Splash targets (off-aspect main-deck cards the base's epic action can cover): none; the base's epic action has nothing to cover");
 });
 
 test("deck analysis with a splash base, a Force base, and neither", () => {
@@ -608,16 +615,23 @@ test("deck analysis with a splash base, a Force base, and neither", () => {
     ["SOR_021", card("SOR", "021", "B", "Base", ["Vigilance"])],
     ["SOR_100", card("SOR", "100", "U", "Unit", ["Cunning"], { Cost: "2", Power: "2", HP: "3", Traits: ["FORCE"] })],
     ["IC27_168", card("IC27", "168", "Cunning Ploy", "Event", ["Cunning", "Cunning"], { Cost: "4" })],
+    ["SOR_101", card("SOR", "101", "Dark Thing", "Unit", ["Cunning", "Villainy"], { Cost: "3", Power: "3", HP: "3" })],
   ]);
   const deck = (...extra: { id: string; count: number }[]) => [{ id: "SOR_100", count: 3 }, ...extra];
   const splash = analyzeDeck({ leader: "SOR_010", base: "LAW_021", deck: deck({ id: "IC27_168", count: 3 }) }, cards);
   assert.match(splash, /\nSplash base: its epic action plays a card from your hand ignoring 1 of its Vigilance, Command, Aggression or Cunning aspect penalties, once per game\.\n/);
   assert.match(splash, /\nPlay-cost curve \(printed cost \+ aspect penalty, without the base's epic action, which ignores one penalty once per game\), copies by role:\n/);
-  assert.match(splash, /\nOff-aspect: 3x Cunning Ploy \(Cunning\/Cunning\) \+2\nSplash targets \(off-aspect main-deck cards\): 1 different card, 3 copies: 3x Cunning Ploy \+2 \(\+0 through the epic action\)\. At least one in the first 6 cards drawn .*: 100\.0%; .* The base's epic action plays one of them/);
+  assert.match(splash, /\nOff-aspect: 3x Cunning Ploy \(Cunning\/Cunning\) \+2\nSplash targets \(off-aspect main-deck cards the base's epic action can cover\): 1 different card, 3 copies: 3x Cunning Ploy \+2 \(\+0 through the epic action\)\. At least one in the first 6 cards drawn .*: 100\.0%; .* The base's epic action plays one of them/);
+  // Both kinds: the chances are of the covered card alone (3 of 50), the Villainy card is listed apart.
+  const both = analyzeDeck({ leader: "SOR_010", base: "LAW_021", deck: [{ id: "SOR_100", count: 44 }, { id: "IC27_168", count: 3 }, { id: "SOR_101", count: 3 }] }, cards);
+  assert.match(
+    both,
+    new RegExp(`\\nSplash targets \\(off-aspect main-deck cards the base's epic action can cover\\): 1 different card, 3 copies: 3x Cunning Ploy \\+2 \\(\\+0 through the epic action\\)\\. At least one in the first 10 cards drawn \\(opening 6 \\+ 2 per regroup phase: by round 3.s action phase\\): ${(chanceOfAny(50, 3, 10) * 100).toFixed(1)}%; .*the other copies pay their penalty\\. Off-aspect, not helped by the epic action \\(no icon it covers\\): 1 different card, 3 copies: 3x Dark Thing \\+2\\.\\n`),
+  );
   assert.doesNotMatch(splash, /Force base/);
   // A splash base with nothing off-aspect says so; the curve label is the plain one.
   const none = analyzeDeck({ leader: "SOR_010", base: "LAW_021", deck: deck() }, cards);
-  assert.match(none, /\nOff-aspect: none\nSplash targets \(off-aspect main-deck cards\): none; the base's epic action has nothing to cover\n/);
+  assert.match(none, /\nOff-aspect: none\nSplash targets \(off-aspect main-deck cards the base's epic action can cover\): none; the base's epic action has nothing to cover\n/);
   assert.match(none, /\nPlay-cost curve \(printed cost \+ aspect penalty; no penalties here\)/);
   // A plain base: each target pays its penalty; with nothing off-aspect, no targets line at all.
   const plain = analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: deck({ id: "IC27_168", count: 3 }) }, cards);
@@ -627,4 +641,25 @@ test("deck analysis with a splash base, a Force base, and neither", () => {
   assert.doesNotMatch(analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck: deck() }, cards), /Splash/);
   const force = analyzeDeck({ leader: "SOR_010", base: "LOF_029", deck: deck() }, cards);
   assert.match(force, /\nForce base: when a friendly Force unit attacks, the Force is with you \(you create your Force token\)\. Main-deck units with the FORCE trait: 3 copies of 1 card \(the leader not counted\)\.\n/);
+});
+
+test("copiesLines: cards at each copy count, the draw odds of a 3-, 2- and 1-of, and the short-run cards cheapest first", () => {
+  const pc = (k: number, n: number) => `${(chanceOfAny(50, k, n) * 100).toFixed(1)}%`;
+  const entries = [
+    { name: "Big", copies: 1, cost: 7 },
+    { name: "A", copies: 3, cost: 2 },
+    { name: "B", copies: 3, cost: 3 },
+    { name: "Cheap", copies: 2, cost: 1 },
+    { name: "Odd", copies: 2 },
+  ];
+  assert.deepEqual(copiesLines(entries, 50), [
+    `Copies: 5 different cards: 2 at 3x (6 cards), 2 at 2x (4), 1 at 1x (1). Chance of having drawn at least one copy of a card run at 3x / 2x / 1x, in the first 10 cards (round 3's action phase): ${pc(3, 10)} / ${pc(2, 10)} / ${pc(1, 10)}; in the first 14 cards (round 5's action phase): ${pc(3, 14)} / ${pc(2, 14)} / ${pc(1, 14)}`,
+    "Run at 1x or 2x, by play cost, cheapest first: 2x Cheap (1); 1x Big (7); 2x Odd (?)",
+  ]);
+  assert.equal(pc(1, 10), "20.0%");
+  // All at 3x: no short-run line. Many short-run cards: the list is cut with a count.
+  assert.equal(copiesLines([{ name: "A", copies: 3, cost: 2 }], 50).length, 1);
+  const many = Array.from({ length: 15 }, (_, i) => ({ name: `C${String(i).padStart(2, "0")}`, copies: 1, cost: i }));
+  assert.match(copiesLines(many, 50)[1], /: 1x C00 \(0\); .*; 1x C11 \(11\); and 3 more$/);
+  assert.deepEqual(copiesLines([], 0), ["Copies: no main-deck cards"]);
 });

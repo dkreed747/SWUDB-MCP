@@ -328,6 +328,28 @@ test("check_deck and compare_deck: a misspelt leader is offered as leader cards 
   );
 });
 
+test("check_deck with a leader that did not resolve: no aspect-dependent lines, no import JSON with an invented id", async (t) => {
+  const fake = fakeUpstream(t, {
+    ...tarffulRoutes(),
+    [`${API}/cards/search?q=name%3A%22Mace+Windoo%22&order=setnumber`]: none,
+    [`${API}/cards/search?q=name%3A%22Mace+Windu%22&order=setnumber`]: fixture("swudb/search-mace-windu.json"),
+    [`${API}/catalog/card-names`]: fixture("swudb/catalog-card-names.json"),
+  });
+  const res = await callTool(fake.upstream, "check_deck", { ...tarfful, leader: "Mace Windoo, Here with Bakup" });
+  assert.equal(res.isError, false, res.text);
+  // Against the base alone, Command cards would all look off-aspect: no penalties are claimed.
+  assert.doesNotMatch(res.text, /OFF-ASPECT|aspect penalty\.|Play-cost curve|Off-aspect:|Splash targets|Turn-1 units|Top end|MACE WINDOO/);
+  assert.match(
+    res.text,
+    /\nAspects unknown: the leader was not found, so aspect penalties, the play-cost curve, off-aspect cards, splash targets, turn-1 units and the top end are left out\.\n/,
+  );
+  // Aspect-independent lines stay.
+  assert.match(res.text, /\nCost curve \(printed cost\): /);
+  assert.match(res.text, /\nTypes: Unit: /);
+  assert.match(res.text, /\n## SWUDB import JSON\nLeft out: the leader was not found, and an import needs real ids\. Fix it and run check_deck again\.$/);
+  assertGolden("check_deck_unknown_leader.txt", res.text);
+});
+
 test("check_deck rejects a card entry with neither id nor name", async (t) => {
   const res = await callTool(fakeUpstream(t, {}).upstream, "check_deck", {
     leader: "HMW_010",

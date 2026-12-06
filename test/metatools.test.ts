@@ -320,13 +320,23 @@ test("a misspelt leader, base or opponent gets the close names, not a silent pic
   const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
   assert.equal(leader.isError, true);
   // Only the close one: names far behind the best (Darth Maul scores 0.31 against "Tarful") are left out.
-  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands\. Pass a full/);
+  // Offered as cards with ids, as check_deck offers a misspelt card.
+  const TARFFUL_CARD = "HMW_010 Tarfful, Fighting From the Shadowlands \\(Leader\\)";
+  assert.match(leader.text, new RegExp(`^Error: No leader matches "Tarful" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}\\. Pass a full`));
   const full = await call(fake.upstream, "get_matchups", { leader: "Tarful | Fighting From the Shadowlands", window: "previous" });
-  assert.match(full.text, /^Error: No leader matches "Tarful \| Fighting From the Shadowlands" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  assert.match(full.text, new RegExp(`^Error: No leader matches "Tarful \\| Fighting From the Shadowlands" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}[;.]`));
   const opp = await call(fake.upstream, "get_matchups", { leader: "HMW_010", opponent: "Tarful", window: "previous" });
-  assert.match(opp.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  assert.match(opp.text, new RegExp(`^Error: No leader matches "Tarful" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}[;.]`));
+  const decks = await call(fake.upstream, "search_decklists", { leader: "Tarful", window: "previous" });
+  assert.match(decks.text, new RegExp(`Closest: ${TARFFUL_CARD}\\.`));
   const base = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Kachiro", window: "previous" });
-  assert.match(base.text, /^Error: No base matches "Kachiro"\. Closest: Kachirho[;.]/);
+  assert.match(base.text, /^Error: No base matches "Kachiro"\. Closest: HMW_021 Kachirho, Kashyyyk \(Base\)[;.]/);
+});
+
+test("a misspelt leader's suggestions fall back to bare names when swu-db cannot be searched", async (t) => {
+  const fake = fakeUpstream(t, archRoutes({ [NAMES]: { status: 500, body: "down" } }));
+  const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
+  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands\. Pass a full/);
 });
 
 test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
@@ -475,10 +485,10 @@ test("search_decklists cards: lists that play every card asked for, with their c
     res.text,
     /\nSWU Meta Stats cannot search by card, so lists 1-8 of the 8 matching the other filters \(newest first\) were scanned: 5 play it\. That is every list matching the other filters\.\n/,
   );
-  // Upstream positions, so offset and the list numbers agree.
+  // Matches numbered 1, 2, 3...; each names its list's scan position, which offset counts.
   assert.deepEqual(
-    lines(res.text, /^\d+\. /).map((l) => Number(l.split(".")[0])),
-    [1, 3, 5, 6, 7],
+    lines(res.text, /^\d+\. /).map((l) => l.split(",")[0]),
+    ["1. list 1", "2. list 3", "3. list 5", "4. list 6", "5. list 7"],
   );
   assert.deepEqual(lines(res.text, /^ {3}runs: /), [
     "   runs: Trask Walker 1 main",
@@ -495,7 +505,7 @@ test("search_decklists cards: lists that play every card asked for, with their c
   assert.deepEqual(lines(both.text, /^ {3}runs: /), ["   runs: Trask Walker 1 main; Chewbacca | Resourceful Wookiee 1 sideboard"]);
   const side = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["Trask Walker"], cards_in: "sideboard", limit: 1 });
   assert.match(side.text, /playing Trask Walker \(ASH_133\) in the sideboard\./);
-  assert.match(side.text, /were scanned: 2 play it\. Showing the first 1; next page: offset 6\.\n6\. /);
+  assert.match(side.text, /were scanned: 2 play it\. That is every list matching the other filters\. Showing matches 1-1; offset 6 shows the next matches \(scanning from list 7\)\.\n1\. list 6, /);
 });
 
 test("search_decklists cards: paid mode scans up to five pages and says when it stopped short", async (t) => {
@@ -511,12 +521,12 @@ test("search_decklists cards: paid mode scans up to five pages and says when it 
   assert.equal(fake.calls.filter((u) => u.includes("/api/decklists")).length, 5);
   assert.match(
     res.text,
-    /were scanned: 65 play it\. Showing the first 10; next page: offset 73\.\n/,
+    /\nSWU Meta Stats cannot search by card, so lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: 65 play it\. The scan stopped short at list 500 of 1200 \(500 lists per call\): lists 501-1200 were not scanned and may play it too; offset 500 scans on from list 501\. Showing matches 1-10; offset 73 shows the next matches \(scanning from list 74\)\.\n1\. list 1, [^\n]*\n {3}runs: [^\n]*\n2\. list 9, /,
   );
   const last = await call(fake.upstream, "search_decklists", { leader: "HMW_010", window: "previous", cards: ["HMW_117"], cards_in: "main" }, "paid");
   assert.match(
     last.text,
-    /lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: none plays it\. The scan stopped there \(500 lists per call\), so later lists may play it too: offset 500 scans the next ones\.$/,
+    /lists 1-500 of the 1200 matching the other filters \(newest first\) were scanned: none plays it\. The scan stopped short at list 500 of 1200 \(500 lists per call\): lists 501-1200 were not scanned and may play it too; offset 500 scans on from list 501\.$/,
   );
 });
 

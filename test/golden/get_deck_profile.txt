@@ -24,6 +24,10 @@ Play-cost curve (printed cost + aspect penalty), copies per list by role, median
 Top end (play cost 7 or more): median 11, middle half 8 to 12, range 3 to 15
 Units costing 4+ (printed): median 29, middle half 27 to 30.5, range 18 to 32
 Unit stats against printed cost x 2 + 2 (average per list): median -2.3, middle half -2.3 to -2.1, range -2.5 to -2
+Different main-deck cards: median 22, middle half 19 to 25.5, range 18 to 32
+  run at 3 or more copies: median 10, middle half 8 to 12, range 4 to 15
+  run at 2 copies: median 8.5, middle half 7 to 10.5, range 2 to 13
+  run at 1 copy: median 2.5, middle half 0.5 to 6.5, range 0 to 18
 Splash targets (off-aspect main-deck cards), copies: median 3, middle half 0 to 5.5, range 0 to 8
   different cards: median 1.5, middle half 0 to 2, range 0 to 3
 Lists with no off-aspect main-deck card: 3 of 8 lists

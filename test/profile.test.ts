@@ -120,6 +120,10 @@ test("deckShape gives the numbers analyzeDeck prints for the same deck", () => {
   assert.deepEqual([s.offCopies, s.offCards], [10, 2]);
   assert.match(line(/^Splash targets/), /: 2 different cards, 10 copies: /);
   assert.deepEqual([s.splashBase, s.forceBase], [true, false]);
+  assert.deepEqual([s.distinct, s.at3, s.at2, s.at1], [5, 5, 0, 0]);
+  assert.match(line(/^Copies: /), /^Copies: 5 different cards: 1 at 20x \(20 cards\), 1 at 12x \(12\), 1 at 8x \(8\), 1 at 7x \(7\), 1 at 3x \(3\)\./);
+  const short = deckShape({ ...DECK, deck: [{ id: "TST_003", count: 2 }, { id: "TST_004", count: 1 }, { id: "TST_005", count: 3 }] }, CARDS);
+  assert.deepEqual([short.distinct, short.at3, short.at2, short.at1], [3, 1, 1, 1]);
   // The curve by play cost, as check_deck's table rows.
   for (const [pc, r] of s.curve)
     assert.ok(report.includes(`\n  ${[pc, r.ground, r.space, r.events, r.upgrades, r.total].map((x, i) => String(x).padStart(i ? [6, 5, 6, 8, 5][i - 1] : 4)).join("  ")}\n`), `cost ${pc}`);
@@ -224,6 +228,13 @@ test("get_deck_profile: a list with a card swu-db does not know is left out and 
     res.text,
     /\nSample: all 8 matching lists; the profile rests on 7 lists; 1 list left out because a card could not be looked up on swu-db \(Made Up Card \| Nowhere\)\.\n/,
   );
+});
+
+test("get_deck_profile: a misspelt leader is offered as cards with ids, as check_deck does", async (t) => {
+  const fake = fakeUpstream(t, routes());
+  const res = await call(fake.upstream, { leader: "Tarful", window: "previous" });
+  assert.equal(res.isError, true);
+  assert.match(res.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: HMW_010 Tarfful, Fighting From the Shadowlands \(Leader, cost 6\)\. /);
 });
 
 test("get_deck_profile: the sample cap, top8 by default, no lists, and bad input", async (t) => {
