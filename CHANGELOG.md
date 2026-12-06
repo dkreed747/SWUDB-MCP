@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- The deck-building guide has an owner's principle on choosing a base (location payoffs,
+  a splash, health, a rare base's ability, by the deck's identity), and the
+  `reading-the-tools` topic says how to find bases and the cards that pay off for their
+  location.
+
 - `search_cards` rows are about a fifth shorter (six deck-building searches: 34,944 to
   28,157 characters): keyword reminder text is left out of rules text (get_mechanics has
   it; other parenthesised rules text stays), as is a leader's usual epic action (it deploys

@@ -71,3 +71,11 @@ lists of the same leader or similar aspects (shape, not cards): the turn-1 units
 top end and stats average they run. A deck far outside their range should have a reason in
 its idea. Respect the tools' sample-size warnings: a thin sample or a wide 95% range is a
 hint, not a result.
+
+## Finding bases and their payoffs
+
+search_cards `t:"<location> base"` finds the cards that pay off for a base of that location
+(a base's location is its subtitle); `type:base` lists every base with its location after
+the comma. A splash base has a location too, so it can carry a location's payoffs. get_meta
+and get_archetype group plain bases by aspect and HP, which hides their location;
+search_decklists shows the exact base each real list runs.
