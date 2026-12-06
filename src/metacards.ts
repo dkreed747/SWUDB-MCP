@@ -360,11 +360,20 @@ export function getMetaBases(up: Upstream): Promise<MetaBase[]> {
   );
 }
 
-/** Every base on swu-db (about 110, 52 KB). Memoised. Only needed for plain bases given by name. */
-function getSwuBases(up: Upstream): Promise<Card[]> {
+/** Every base on swu-db (about 110, 52 KB). Memoised. For plain bases given by name, and the Karabast tools' base labels. */
+export function getSwuBases(up: Upstream): Promise<Card[]> {
   return memoise("swubases", ID_TTL, async () => {
     const cards = asCards(await api(`/cards/search?${new URLSearchParams({ q: "type:base" })}`, up));
-    return cards.map((c) => ({ Set: c.Set, Number: c.Number, Name: c.Name, Subtitle: c.Subtitle, Type: c.Type, Aspects: c.Aspects, HP: c.HP }));
+    return cards.map((c) => ({
+      Set: c.Set,
+      Number: c.Number,
+      Name: c.Name,
+      Subtitle: c.Subtitle,
+      Type: c.Type,
+      Aspects: c.Aspects,
+      HP: c.HP,
+      Rarity: c.Rarity,
+    }));
   });
 }
 

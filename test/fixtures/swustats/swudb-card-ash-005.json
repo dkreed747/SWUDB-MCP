@@ -1,0 +1,18 @@
+{
+ "Set": "ASH",
+ "Number": "005",
+ "Name": "Luke Skywalker",
+ "Subtitle": "I Can Save Him",
+ "Type": "Leader",
+ "Aspects": [
+  "Vigilance",
+  "Heroism"
+ ],
+ "Cost": "7",
+ "cid": "6397550626",
+ "VariantType": "Normal",
+ "HP": "7",
+ "Power": "6",
+ "Rarity": "Special",
+ "Unique": true
+}

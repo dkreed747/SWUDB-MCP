@@ -1,0 +1,231 @@
+{
+"total_cards": 19,
+"data": [
+{
+"Set": "LAW",
+"Number": "022",
+"Name": "Aldhani Garrison",
+"Subtitle": "Aldhani",
+"Type": "Base",
+"Aspects": [
+"Command"
+],
+"HP": "27",
+"Rarity": "Common"
+},
+{
+"Set": "LAW",
+"Number": "019",
+"Name": "Alliance Outpost",
+"Subtitle": "Lowick",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "26",
+"Rarity": "Rare"
+},
+{
+"Set": "LAW",
+"Number": "028",
+"Name": "Canto Bight",
+"Subtitle": "Cantonica",
+"Type": "Base",
+"Aspects": [
+"Cunning"
+],
+"HP": "27",
+"Rarity": "Common"
+},
+{
+"Set": "JTL",
+"Number": "021",
+"Name": "Colossus",
+"Subtitle": "Castilon",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "35",
+"Rarity": "Rare"
+},
+{
+"Set": "LAW",
+"Number": "025",
+"Name": "Contested Caverns",
+"Subtitle": "Quarzite",
+"Type": "Base",
+"Aspects": [
+"Aggression"
+],
+"HP": "27",
+"Rarity": "Common"
+},
+{
+"Set": "LOF",
+"Number": "029",
+"Name": "Crystal Caves",
+"Subtitle": "Ilum",
+"Type": "Base",
+"Aspects": [
+"Cunning"
+],
+"HP": "28",
+"Rarity": "Common"
+},
+{
+"Set": "LAW",
+"Number": "020",
+"Name": "Daimyo's Palace",
+"Subtitle": "Tatooine",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "27",
+"Rarity": "Common"
+},
+{
+"Set": "JTL",
+"Number": "024",
+"Name": "Data Vault",
+"Subtitle": "Scarif",
+"Type": "Base",
+"Aspects": [
+"Command"
+],
+"HP": "33",
+"Rarity": "Rare"
+},
+{
+"Set": "LOF",
+"Number": "026",
+"Name": "Fortress Vader",
+"Subtitle": "Mustafar",
+"Type": "Base",
+"Aspects": [
+"Aggression"
+],
+"HP": "28",
+"Rarity": "Common"
+},
+{
+"Set": "LOF",
+"Number": "023",
+"Name": "Jedi Temple",
+"Subtitle": "Coruscant",
+"Type": "Base",
+"Aspects": [
+"Command"
+],
+"HP": "28",
+"Rarity": "Common"
+},
+{
+"Set": "JTL",
+"Number": "031",
+"Name": "Lake Country",
+"Subtitle": "Naboo",
+"Type": "Base",
+"Aspects": [],
+"HP": "34",
+"Rarity": "Rare"
+},
+{
+"Set": "SEC",
+"Number": "026",
+"Name": "Mount Tantiss",
+"Subtitle": "Wayland",
+"Type": "Base",
+"Aspects": [
+"Cunning"
+],
+"HP": "30",
+"Rarity": "Common"
+},
+{
+"Set": "LOF",
+"Number": "022",
+"Name": "Mystic Monastery",
+"Subtitle": "Mortis",
+"Type": "Base",
+"Aspects": [
+"Command"
+],
+"HP": "25",
+"Rarity": "Rare"
+},
+{
+"Set": "JTL",
+"Number": "028",
+"Name": "Nabat Village",
+"Subtitle": "Ryloth",
+"Type": "Base",
+"Aspects": [
+"Cunning"
+],
+"HP": "27",
+"Rarity": "Rare"
+},
+{
+"Set": "SEC",
+"Number": "024",
+"Name": "Naval Intelligence HQ",
+"Subtitle": "Coruscant",
+"Type": "Base",
+"Aspects": [
+"Aggression"
+],
+"HP": "30",
+"Rarity": "Common"
+},
+{
+"Set": "LOF",
+"Number": "020",
+"Name": "Nightsister Lair",
+"Subtitle": "Dathomir",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "28",
+"Rarity": "Common"
+},
+{
+"Set": "SEC",
+"Number": "021",
+"Name": "Republic City",
+"Subtitle": "Hosnian Prime",
+"Type": "Base",
+"Aspects": [
+"Command"
+],
+"HP": "30",
+"Rarity": "Common"
+},
+{
+"Set": "JTL",
+"Number": "020",
+"Name": "Shield Generator Complex",
+"Subtitle": "Endor",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "30",
+"Rarity": "Common"
+},
+{
+"Set": "LOF",
+"Number": "019",
+"Name": "Vergence Temple",
+"Subtitle": "Lothal",
+"Type": "Base",
+"Aspects": [
+"Vigilance"
+],
+"HP": "25",
+"Rarity": "Rare"
+}
+]
+}

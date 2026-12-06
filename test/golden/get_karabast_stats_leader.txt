@@ -1,0 +1,15 @@
+SWU Stats (swustats.net), Karabast Premier games 2026-11-07 to 2026-12-04: 15,174 recorded; recorded decks win 56.9% on average: judge win rates against that, not 50%.
+Luke Skywalker | I Can Save Him (ASH_005) bases: Command 30 HP 953 games, WR 59.4% (56-62%); Data Vault (JTL_024) 117 games, WR 48.7% (40-58%); Aggression 28 HP - Force 62 games, WR 32.3% (22-45%); Aggression 30 HP 1 game, WR 0.0% (0-79%).
+Matchups of Command 30 HP (most played base; base picks another): 468 games, WR 53.4% (49-58%); going first 205 games 58.5%, second 263 games 49.4%.
+30 opponents; 11 with at least 15 games (min_games), most played first. Hidden as too small: 19 opponents with 219 games.
+vs Mace Windu | Here With Backup (IC27_004) / Vigilance 30 HP | 45 games | 23-22 | WR 51.1% (37-65%)
+vs Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 41 games | 15-26 | WR 36.6% (24-52%)
+vs Wicket | Few Greater Battles to Fight (HMW_014) / Command 30 HP | 24 games | 12-12 | WR 50.0% (31-69%)
+vs Darth Maul | Sith Revealed (LOF_009) / Vigilance 28 HP - Force | 22 games | 11-11 | WR 50.0% (31-69%)
+vs Luke Skywalker | I Can Save Him (ASH_005) / Command 30 HP | 19 games | 12-7 | WR 63.2% (41-81%)
+vs Darth Vader | Victor Squadron Leader (JTL_006) / Cunning 30 HP | 19 games | 4-15 | WR 21.1% (9-43%)
+vs Admiral Piett | Commanding the Armada (JTL_005) / Aggression 30 HP | 18 games | 7-11 | WR 38.9% (20-61%)
+vs Mother Talzin | Power Through Magick (LOF_002) / Cunning 28 HP - Force | 16 games | 7-9 | WR 43.8% (23-67%)
+vs Poggle the Lesser | Let the Executions Begin (HMW_012) / Vigilance 30 HP | 15 games | 13-2 | WR 86.7% (62-96%)
+vs Bossk | Cruel Hunter (HMW_015) / Aggression 30 HP | 15 games | 9-6 | WR 60.0% (36-80%)
+vs Boba Fett | Any Methods Necessary (JTL_009) / Lake Country (JTL_031) | 15 games | 10-5 | WR 66.7% (42-85%)
