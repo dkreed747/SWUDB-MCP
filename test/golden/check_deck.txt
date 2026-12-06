@@ -27,7 +27,7 @@ Play-cost curve (printed cost + aspect penalty), copies by role:
      6       2      0       0         0      2
 Types: Unit: 12
 Arenas: Ground: 12
-Keywords: Overwhelm: 4
+Keywords: none | granted or conditional (in text only): Overwhelm: 4
 Top traits: IMPERIAL: 10, TROOPER: 9, OFFICIAL: 3, REBEL: 2
 Off-aspect: 2x Battlefield Marine (Command/Heroism) +4
 Sideboard off-aspect: none
