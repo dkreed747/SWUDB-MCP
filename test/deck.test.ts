@@ -446,6 +446,24 @@ test("deck analysis: play-cost curve by role, turn-1 units, top end, stats and w
   assert.match(withText, /\n## Sideboard\n1x SOR_103 \| Big \| .* \| stats \+1\n {4}\(no rules text\)\n/);
 });
 
+test("sideboard cards that would pay an aspect penalty get their own line and row marker, outside the main-deck warning and curve", () => {
+  const cards = new Map<string, Card>([
+    ["SOR_010", card("SOR", "010", "L", "Leader", ["Command", "Heroism"])],
+    ["SOR_021", card("SOR", "021", "B", "Base", ["Aggression"])],
+    ["SOR_100", card("SOR", "100", "E", "Event", ["Command"], { Cost: "1" })],
+    ["SOR_101", card("SOR", "101", "Direct Hit", "Event", ["Vigilance"], { Cost: "1" })],
+  ]);
+  const deck = [{ id: "SOR_100", count: 3 }];
+  const report = analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck, sideboard: [{ id: "SOR_101", count: 2 }] }, cards);
+  assert.match(report, /\nOff-aspect: none\nSideboard off-aspect: 2x Direct Hit \(Vigilance\) \+2\n/);
+  assert.match(report, /\n## Sideboard\n2x SOR_101 \| Direct Hit \| Event \| Vigilance \| cost 1 \| OFF-ASPECT \+2\n/);
+  assert.doesNotMatch(report, /aspect penalty\./); // no main-deck warning
+  assert.match(report, /\nPlay-cost curve \(printed cost \+ aspect penalty; no penalties here\), copies by role:\n/);
+  // Without a sideboard there is no sideboard line; a sideboard without penalties says none.
+  assert.doesNotMatch(analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck }, cards), /Sideboard off-aspect/);
+  assert.match(analyzeDeck({ leader: "SOR_010", base: "SOR_021", deck, sideboard: [{ id: "SOR_100", count: 1 }] }, cards), /\nSideboard off-aspect: none\n/);
+});
+
 test("deck analysis with no early units and no units at 4+ says so", () => {
   const cards = new Map<string, Card>([
     ["SOR_010", card("SOR", "010", "L", "Leader", ["Aggression"])],

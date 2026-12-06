@@ -23,6 +23,7 @@ Arenas: Ground: 38, Space: 9
 Keywords: Raid: 15, Overwhelm: 9, Restore: 3, Fortify: 3, Shielded: 3, Ambush: 3
 Top traits: REBEL: 11, CREATURE: 9, VEHICLE: 9, TROOPER: 6, CLONE: 6, EWOK: 6, CAPITAL SHIP: 3, FIGHTER: 3, FORTIFICATION: 3, FORCE: 3
 Off-aspect: none
+Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 17 of 50 cards; at least one in the opening 6: 93.0%, with one mulligan: 99.5%
 Top end (play cost 7 or more): none
 Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of 16 units, 2 above, 2 at, 12 below; average -1.4 over 47 copies

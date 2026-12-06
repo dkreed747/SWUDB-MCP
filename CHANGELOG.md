@@ -29,6 +29,13 @@ All notable changes to this project are documented here. The format is based on
   text scan to judge what it brings to the board, not a verdict.
   The existing cost curve is now labelled as printed cost.
 
+### Fixed
+
+- `check_deck` showed no aspect penalty for sideboard cards: a deck with a sideboard now has
+  a `Sideboard off-aspect` line (`2x Direct Hit (Vigilance) +2`, or `none`) and its
+  sideboard rows carry the `OFF-ASPECT +N` marker main-deck rows have. The main-deck warning
+  and play-cost curve still count the main deck only.
+
 ## [2.0.0] - 2026-12-01
 
 Upgrading an existing deployment: the Worker moves to a new, private name, so follow the

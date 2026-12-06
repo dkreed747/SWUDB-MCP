@@ -568,6 +568,8 @@ export function analyzeDeck(
   const keywords = new Map<string, number>();
   const traits = new Map<string, number>();
   const offAspect: string[] = [];
+  // Sideboard cards that would pay a penalty when brought in; not counted in the main deck's warning.
+  const sideOffAspect: string[] = [];
   const lines: string[] = [];
   const sideLines: string[] = [];
   // Market price per section: [main deck, sideboard].
@@ -608,11 +610,14 @@ export function analyzeDeck(
         price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
         priced[isMain ? 0 : 1] += n;
       }
+      const pen = aspectPenalty(c, provided);
+      const off = pen > 0 ? `${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}` : "";
+      const penMark = pen ? ` | OFF-ASPECT +${pen}` : "";
       if (!isMain) {
-        sideLines.push(`${n}x ${row(c, stats(c) + mark)}`);
+        if (off) sideOffAspect.push(off);
+        sideLines.push(`${n}x ${row(c, `${stats(c)}${penMark}${mark}`)}`);
         continue;
       }
-      const pen = aspectPenalty(c, provided);
       bump(curve, c.Cost ?? "?", n);
       const pc = playCost(c, provided);
       const counts = roles.get(String(pc ?? "?")) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
@@ -642,11 +647,11 @@ export function analyzeDeck(
       for (const a of c.Arenas ?? []) bump(arenas, a, n);
       for (const k of c.Keywords ?? []) bump(keywords, k, n);
       for (const t of c.Traits ?? []) bump(traits, t, n);
-      if (pen > 0) {
+      if (off) {
         penaltyCards += n;
-        offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
+        offAspect.push(off);
       }
-      lines.push(`${n}x ${row(c, `${stats(c)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`)}`);
+      lines.push(`${n}x ${row(c, `${stats(c)}${penMark}${mark}`)}`);
     }
   };
   walk(main, true);
@@ -693,6 +698,7 @@ export function analyzeDeck(
   out.push(`Keywords: ${table(keywords)}`);
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+  if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
   // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
   const first = chanceOfAny(mainTotal, early);
   out.push(

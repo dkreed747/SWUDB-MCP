@@ -30,6 +30,7 @@ Arenas: Ground: 12
 Keywords: Overwhelm: 4
 Top traits: IMPERIAL: 10, TROOPER: 9, OFFICIAL: 3, REBEL: 2
 Off-aspect: 2x Battlefield Marine (Command/Heroism) +4
+Sideboard off-aspect: none
 Turn-1 units (play cost 2 or less): 10 of 13 cards; at least one in the opening 6: 100.0%, with one mulligan: 100.0%
 Top end (play cost 7 or more): none
 Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of 4 units, 0 above, 2 at, 2 below; average -0.6 over 12 copies
