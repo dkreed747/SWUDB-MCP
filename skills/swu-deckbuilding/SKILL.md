@@ -114,7 +114,11 @@ your favour. Use `include_text: true` to read the abilities.
 
 Usually at least **12 units playable on turn 1** (one-cost and two-cost units both
 count), to ensure a turn-1 play. This moves up or down with the deck's goal, and with a
-leader whose mechanics or synergies change the need.
+leader whose mechanics or synergies change the need. The clearest case: a leader whose
+action spends a resource on something useful every turn (weakening an enemy unit, making
+a token), usually in a control strategy. A resource that would otherwise be left behind is
+used, so missing a turn-1 play costs such a deck much less, and it can run far fewer
+turn-1 units.
 From there, usually fewer cards at each higher cost. By 7+ cost, only a select handful
 of deadly finishers that work with the board the earlier plays set up.
 
@@ -149,8 +153,8 @@ resource sinks as ways to use leftovers.
 
 ### Splashing
 
-Playing some cards off-aspect ("splashing") is very common. A card such as Cunning Ploy
-(two Cunning icons) is good enough that it is frequently played with a splash base, paying
+Playing some cards off-aspect ("splashing") is very common. A strong card with two
+icons of one main aspect is often good enough to be played with a splash base, paying
 its printed cost once through the base's epic action, or some decks simply pay the higher
 cost with one aspect penalty. A pro heuristic: usually run **two splash targets for a total
 of about 6 cards**, so the odds of having one to splash are good. The two targets are also
