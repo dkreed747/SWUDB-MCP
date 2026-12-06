@@ -86,7 +86,10 @@ export function nearNames(name: string, names: string[], n = 5): string[] {
   const subtitled = head !== name.trim();
   const pool = subtitled ? names.filter((x) => heads.includes(headName(x))) : heads;
   // With a subtitle, only the subtitles about as close as the best (not every Darth Vader).
-  const scored = closestScored(name, pool, n, subtitled ? 0.5 : 0);
+  let scored = closestScored(name, pool, n, subtitled ? 0.5 : 0);
+  // A misspelt name with a subtitle no card has scores low against every full name: offer the
+  // close names' cards rather than nothing ("Mace Windoo, Wrong Subtitle").
+  if (!scored.length && subtitled) scored = closestScored(name, pool, n, 0);
   const best = scored[0]?.s ?? 0;
   // swu-db spells these "Name - Subtitle"; the tools take "Name, Subtitle".
   return scored.filter((x) => !subtitled || x.s >= best - 0.1).map((x) => x.o.replace(" - ", ", "));

@@ -39,7 +39,7 @@ const fail = (e: unknown) => ({
 
 // ---- The comparison (pure) -------------------------------------------------------------------
 
-/** SWU Meta Stats' groups: core in 90%+ of decks, popular 50-90%, flex under 50%. */
+/** SWU Meta Stats' groups: core in 90%+ of decks, popular over 50% and under 90%, flex 50% or less (exactly 50% is flex). */
 export type Tier = "core" | "popular" | "flex";
 const TIERS: [Tier, string][] = [
   ["core", "Core"],
@@ -100,10 +100,15 @@ export function fieldCards(groups: any): FieldCard[] {
   return out;
 }
 
-/** The most common copy count among decks playing the card; a tie goes to the higher count. */
-export function usualCopies(u: CardUse): number {
-  const [n3, n2, n1] = [num(u.raw3), num(u.raw2), num(u.raw1)];
-  return n3 >= n2 && n3 >= n1 ? 3 : n2 >= n1 ? 2 : 1;
+/** The most common copy counts among decks playing the card, highest first: more than one when tied. */
+export function usualCopies(u: CardUse): number[] {
+  const n: [number, number][] = [
+    [3, num(u.raw3)],
+    [2, num(u.raw2)],
+    [1, num(u.raw1)],
+  ];
+  const top = Math.max(...n.map(([, k]) => k));
+  return n.filter(([, k]) => k === top).map(([c]) => c);
 }
 
 /**
@@ -129,9 +134,9 @@ export interface SectionComparison {
   side: boolean;
   core: { total: number; played: number };
   popular: { total: number; played: number };
-  /** Core cards below their usual count, popular cards not played in this section. */
+  /** Core cards missing or below their usual count (below every count tied for usual), popular cards not played in this section. */
   missing: Row[];
-  /** Core and popular cards played at a count other than the usual (and not in missing). */
+  /** Core and popular cards played at a count that is not a usual one (and not in missing). */
   copies: Row[];
   /** Flex cards the deck plays here. */
   flex: Row[];
@@ -159,8 +164,9 @@ export function compareSection(
     total: rows.filter((r) => r.field.tier === t).length,
     played: rows.filter((r) => r.field.tier === t && r.yours > 0).length,
   });
+  // A count tied for most common is as usual as the other: below means below all of them.
   const missing = rows.filter(
-    (r) => (r.field.tier === "core" && r.yours < usualCopies(r.field.use)) || (r.field.tier === "popular" && !r.yours),
+    (r) => (r.field.tier === "core" && r.yours < Math.min(...usualCopies(r.field.use))) || (r.field.tier === "popular" && !r.yours),
   );
   const mine = deck.filter((d) => here(d) > 0);
   return {
@@ -168,7 +174,7 @@ export function compareSection(
     core: count("core"),
     popular: count("popular"),
     missing,
-    copies: rows.filter((r) => r.field.tier !== "flex" && r.yours > 0 && r.yours !== usualCopies(r.field.use) && !missing.includes(r)),
+    copies: rows.filter((r) => r.field.tier !== "flex" && r.yours > 0 && !usualCopies(r.field.use).includes(r.yours) && !missing.includes(r)),
     flex: rows.filter((r) => r.field.tier === "flex" && r.yours > 0),
     unlisted: mine
       .filter((d) => !rows.some((r) => r.card === d))
@@ -205,22 +211,21 @@ function rowLine(r: Row, decks: number, side: boolean, idMap: Map<string, CardId
 
 function sectionText(s: SectionComparison, decks: number, idMap: Map<string, CardIdResult>): string[] {
   const where = s.side ? "Sideboard" : "Main deck";
-  const short = s.missing.filter((r) => r.field.tier === "core" && r.yours > 0).length;
+  const core = s.missing.filter((r) => r.field.tier === "core");
+  const gaps: string[] = [];
+  const absent = core.filter((r) => !r.yours).length;
+  if (absent) gaps.push(`${absent} missing`);
+  if (core.length > absent) gaps.push(`${core.length - absent} below the usual count`);
   const out = [
-    `${where}: plays ${s.core.played} of ${s.core.total} core cards${short ? ` (${short} below the usual count)` : ""} and ${s.popular.played} of ${s.popular.total} popular cards; of its ${plural(s.cards, "different card")}, ${s.flex.length} ${s.flex.length === 1 ? "is" : "are"} flex and ${s.unlisted.length} ${s.unlisted.length === 1 ? "is" : "are"} in no deck's ${s.side ? "sideboard" : "main deck"}.`,
+    `${where}: plays ${s.core.played} of ${s.core.total} core cards${gaps.length ? ` (${gaps.join(", ")})` : ""} and ${s.popular.played} of ${s.popular.total} popular cards; of its ${plural(s.cards, "different card")}, ${s.flex.length} ${s.flex.length === 1 ? "is" : "are"} flex and ${s.unlisted.length} ${s.unlisted.length === 1 ? "is" : "are"} in no deck's ${s.side ? "sideboard" : "main deck"}.`,
   ];
   const block = (title: string, lines: string[]) => {
     if (lines.length) out.push(`${where}, ${title}:`, ...lines);
   };
-  block(
-    s.side ? "core and popular cards you do not sideboard or run fewer of" : "core cards below their usual count and popular cards not played",
-    s.missing.map((r) => rowLine(r, decks, s.side, idMap)),
-  );
-  // The sideboard is kept shorter: copy counts and flex cards fold into one list of your cards.
-  if (!s.side) {
-    block("copy counts unlike the usual", s.copies.map((r) => rowLine(r, decks, false, idMap)));
-    block("your flex cards (under 50% of decks)", s.flex.map((r) => rowLine(r, decks, false, idMap)));
-  } else block("your other sideboard cards the sample plays there", [...s.copies, ...s.flex].map((r) => rowLine(r, decks, true, idMap)));
+  const lines = (rows: Row[]) => rows.map((r) => rowLine(r, decks, s.side, idMap));
+  block("missing core and popular cards, and core cards below their usual count", lines(s.missing));
+  block("copy counts unlike the usual", lines(s.copies));
+  block("your flex cards (in 50% of decks or less)", lines(s.flex));
   block(
     `your cards no deck in the sample ${s.side ? "sideboards" : "main-decks"}`,
     s.unlisted.map(
@@ -254,8 +259,10 @@ export function formatNoDecks(v: Pick<CompareView, "input" | "a" | "idMap" | "wi
     out.push(
       `This leader's bases in the window: ${formatBases(a.bases, a.windowDecks, v.idMap)}. compare_deck uses the deck's own base; get_archetype ${JSON.stringify({ leader: a.leader.id ?? a.leader.name, base: top, ...v.windowArgs })} shows what those decks play.`,
     );
-  } else if (a.w.previous && a.w.current)
+  }
+  if (a.w.previous && a.w.current)
     out.push(`The current window started ${a.w.startDate}; try window "previous" ("${a.w.previous.label}").`);
+  else if (a.bases?.length) out.push("Another window may have decks of this archetype: try window, or start_date and end_date.");
   else out.push("Try another window, or get_meta to see which leaders are played.");
   return out.join("\n");
 }
@@ -288,13 +295,16 @@ export function formatComparison(v: CompareView): string {
     out.push(`Not compared (no such card on swu-db; check_deck says why): ${v.unknown.join(", ")}.`);
   out.push(
     "",
-    "Key: core = in 90%+ of the compared decks, popular = 50-90%, flex = under 50% (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one. Cards match by name and subtitle, so reprints and variant printings count as one card.",
+    "Key: core = in 90%+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less (SWU Meta Stats' groups, main deck and sideboard apart). Each line: the card, your copies (and any in your other section), the % of decks playing it there, then the % running 3, 2 or 1 copies; the usual count is the most common one, and counts tied for most common are all usual. Cards match by name and subtitle, so reprints and variant printings count as one card. A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown.",
   );
-  const lead = m.missing.find((r) => !r.card) ?? s.missing.find((r) => !r.card);
-  const id = lead ? idMap.get(lead.field.use.cardName)?.id : null;
+  // The first missing card the deck has in neither section, when its id is known.
+  const id = [...m.missing, ...s.missing]
+    .filter((r) => !r.card)
+    .map((r) => idMap.get(r.field.use.cardName)?.id)
+    .find(Boolean);
   const archArgs = { leader: a.leader.id ?? a.leader.name, base: a.baseName, ...v.windowArgs, ...(v.breakdown === "all" ? {} : { breakdown: v.breakdown }) };
   out.push(
-    `Next: get_card${id ? ` {"id": "${id}"}` : ""} for a missing card's text; get_archetype ${JSON.stringify(archArgs)} for the full card list, matchups and best finishes; check_deck with the same deck to validate it.`,
+    `Next: ${id ? `get_card {"id": "${id}"} for a missing card's text; ` : ""}get_archetype ${JSON.stringify(archArgs)} for the full card list, matchups and best finishes; check_deck with the same deck to validate it.`,
   );
   return out.join("\n");
 }
@@ -343,7 +353,7 @@ export function registerCompareTool(server: McpServer, up: Upstream, opts: MetaT
   server.registerTool(
     "compare_deck",
     {
-      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (50-90%) it leaves out, copy counts unlike the usual, its flex cards (under 50%) and the cards no deck in the sample plays; main deck and sideboard apart, with card ids. Reprints and variant printings count as the same card. A plain base counts as its aspect and HP group, as in get_meta.
+      description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart, with card ids. Reprints and variant printings count as the same card. A plain base counts as its aspect and HP group, as in get_meta.
 Give the deck as check_deck takes it: deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard), each card an id or a name. It compares only and does not check legality: use check_deck for that. For the archetype's full card list, matchups and best finishes use get_archetype.
 ${META_SOURCE}`,
       inputSchema: toolInput({

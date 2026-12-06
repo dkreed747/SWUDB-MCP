@@ -58,11 +58,31 @@ test("deckCards merges reprints and variants by name and subtitle, main deck and
   assert.deepEqual(unknown, ["XYZ_001"]);
 });
 
-test("usualCopies is the most common count, ties going to the higher count", () => {
-  assert.equal(usualCopies(use("a", 13, 4, 0)), 3);
-  assert.equal(usualCopies(use("a", 3, 11, 1)), 2);
-  assert.equal(usualCopies(use("a", 0, 2, 2)), 2);
-  assert.equal(usualCopies(use("a", 0, 0, 5)), 1);
+test("usualCopies is the most common count, every one of them on a tie", () => {
+  assert.deepEqual(usualCopies(use("a", 13, 4, 0)), [3]);
+  assert.deepEqual(usualCopies(use("a", 3, 11, 1)), [2]);
+  assert.deepEqual(usualCopies(use("a", 0, 2, 2)), [2, 1]);
+  assert.deepEqual(usualCopies(use("a", 4, 1, 4)), [3, 1]);
+  assert.deepEqual(usualCopies(use("a", 0, 0, 5)), [1]);
+});
+
+test("compareSection: a count tied for most common is usual; below means below every tied count", () => {
+  const deck = (n: number, side = false) =>
+    deckCards({ leader: "x", base: "y", deck: side ? [] : [{ id: "SOR_095", count: n }], sideboard: side ? [{ id: "SOR_095", count: n }] : [] }, CARDS).cards;
+  const core = fieldCards({ Core: [use("Battlefield Marine", 0, 9, 9)] });
+  for (const n of [1, 2]) {
+    const m = compareSection(deck(n), core, [], false, new Map());
+    assert.deepEqual([m.missing, m.copies], [[], []], `${n}x`);
+  }
+  assert.equal(compareSection(deck(3), core, [], false, new Map()).copies.length, 1);
+  // Tied at 3 and 1: 2 is not below every usual count, so it is unlike the usual, not short.
+  const split = fieldCards({ Core: [use("Battlefield Marine", 9, 0, 9)] });
+  const two = compareSection(deck(2), split, [], false, new Map());
+  assert.deepEqual([two.missing.length, two.copies.length], [0, 1]);
+  // The sideboard groups copy counts as the main deck does: a popular card at another count is not flex.
+  const side = fieldCards({ Popular: [use("Battlefield Marine", 0, 1, 10)] });
+  const s = compareSection(deck(2, true), side, [], true, new Map());
+  assert.deepEqual([s.copies.map((r) => r.yours), s.flex], [[2], []]);
 });
 
 test("compareSection: short and missing core/popular cards, copy counts, flex, unlisted, crossover", () => {
@@ -249,7 +269,28 @@ test("compare_deck against all decks of its archetype (golden)", async (t) => {
   assert.match(res.text, /\n {2}Hyperspace Disaster \(SEC_078\) \| yours none \(2x in your sideboard\) \| 56% of decks/);
   assert.match(res.text, /\n {2}Eager Escort Fighter \(JTL_112\) \| yours 2x \| sideboard: 28% of decks \| 3x 6%, 2x 22%\n/);
   assert.match(res.text, /\n {2}Chewbacca \| Resourceful Wookiee \(HMW_117\) \| yours 1x\n/);
+  // Exactly 50% is SWU Meta Stats' flex: heading and Key say so.
+  assert.match(res.text, /\nMain deck, your flex cards \(in 50% of decks or less\):\n {2}Rey \| Skywalker \(LAW_149\) \| yours 2x \| 50% of decks/);
+  assert.match(res.text, /\nKey: core = in 90%\+ of the compared decks, popular = over 50% and under 90%, flex = 50% or less /);
+  // The deck may itself be a tournament list in the sample.
+  assert.match(res.text, / A tournament list from this window is itself one of the compared decks, which weighs most in a small breakdown\.\n/);
   assertGolden("compare_deck.txt", res.text);
+});
+
+test("compare_deck counts missing core cards apart from short ones, and offers get_card only for a card the deck lacks", async (t) => {
+  const fake = fakeUpstream(t, routes());
+  // Bestial Bond left out; Obi-Wan and Pre Vizsla added, so every missing card is one the deck has elsewhere.
+  const deck = [...DECK.deck.filter((e) => e.id !== "HMW_038"), { id: "LOF_096", count: 3 }, { id: "ASH_053", count: 3 }];
+  const res = await call(fake.upstream, { ...DECK, deck, window: "previous" });
+  assert.equal(res.isError, false, res.text);
+  assert.match(res.text, /\nMain deck: plays 2 of 3 core cards \(1 missing, 1 below the usual count\) and 16 of 17 popular cards;/);
+  assert.match(res.text, /\nMain deck, missing core and popular cards, and core cards below their usual count:\n {2}Bestial Bond/);
+  assert.match(res.text, /\nNext: get_card \{"id": "HMW_038"\} for a missing card's text; get_archetype /);
+  const all = await call(fake.upstream, { ...DECK, deck: [...deck, { id: "HMW_038", count: 3 }], window: "previous" });
+  assert.match(all.text, /\nMain deck: plays 3 of 3 core cards \(1 below the usual count\) and 16 of 17 popular cards;/);
+  // Hyperspace Disaster is missing from the main deck but in the sideboard: no card to look up.
+  assert.match(all.text, /\nNext: get_archetype \{/);
+  assert.doesNotMatch(all.text, /get_card/);
 });
 
 test("compare_deck top8 breakdown, and an archetype with no decks in the window", async (t) => {
@@ -277,6 +318,7 @@ test("compare_deck top8 breakdown, and an archetype with no decks in the window"
       'Base: Origin Tree (HMW_024), counted by SWU Meta Stats in the group "Command 30 HP"; the comparison covers the whole group.',
       'No Tarfful | Fighting From the Shadowlands (HMW_010) decks with base group "Command 30 HP" were recorded in this window, so there is nothing to compare with.',
       `This leader's bases in the window: Vigilance 30 HP 18 decks (1.5%); Vigilance 27 HP - Splash 1 deck (0.1%). compare_deck uses the deck's own base; get_archetype {"leader":"HMW_010","base":"Vigilance 30 HP","window":"previous"} shows what those decks play.`,
+      "Another window may have decks of this archetype: try window, or start_date and end_date.",
     ].join("\n"),
   );
 });
@@ -294,4 +336,15 @@ test("compare_deck needs a deck, and says which leader or base did not resolve",
   const bad = await call(fake.upstream, { ...DECK, leader: "Tarfful, Not A Subtitle", window: "previous" });
   assert.equal(bad.isError, true);
   assert.match(bad.text, /^Error: Leader: No card named "Tarfful, Not A Subtitle"\./);
+  // A misspelt leader or base gets check_deck's "Did you mean", from swu-db's name list.
+  const leader = await call(fake.upstream, { ...DECK, leader: "Tarful, Fighting From the Shadowlands", window: "previous" });
+  assert.equal(
+    leader.text,
+    'Error: Leader: No card named "Tarful, Fighting From the Shadowlands". Did you mean: Tarfful, Fighting From the Shadowlands? Check the spelling, or give the card\'s id.',
+  );
+  // Name and subtitle both off: the close name's cards, not nothing.
+  const both = await call(fake.upstream, { ...DECK, leader: "Tarful, Here with Backup", window: "previous" });
+  assert.match(both.text, /^Error: Leader: No card named "Tarful, Here with Backup"\. Did you mean: Tarfful, [^?]+\? Check the spelling/);
+  const base = await call(fake.upstream, { ...DECK, base: "Kachiro, Kashyyyk", window: "previous" });
+  assert.match(base.text, /^Error: Base: No card named "Kachiro, Kashyyyk"\. Did you mean: Kachirho, Kashyyyk\? Check the spelling/);
 });

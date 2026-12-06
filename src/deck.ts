@@ -412,47 +412,74 @@ export function statDiff(c: Card): number | undefined {
   return power + hp - (cost * 2 + 2);
 }
 
-/** Ability labels abilityTags names, in the order it lists them. */
+/** Ability labels abilityTags names by these names, in this order, before any other label. */
 const TRIGGERS = ["When Played", "When Deployed", "When Defeated", "On Attack", "Action"];
+/** Longest label abilityTags prints as written; longer ones are cut with "...". */
+const LABEL_MAX = 50;
+
+/** Whether a text line starts with keyword `k` ("Raid 2 (...)", "SENTINEL", "Smuggle [C=9 ...]"). */
+function startsWithKeyword(line: string, k: string): boolean {
+  const l = line.trim().toLowerCase();
+  return l.startsWith(k.toLowerCase()) && /^[\s([]?$/.test(l.charAt(k.length));
+}
+
+/**
+ * swu-db's keyword list for a card, split by what its text shows. `own`: a text line starts
+ * with the keyword, so the card has it. `inText`: the keyword appears only inside other text,
+ * because the card grants it ("For this attack, it gains Overwhelm", "Attached unit gains
+ * Sentinel") or gains it on a condition ("While ..., this unit gains Sentinel"); swu-db lists
+ * both alike. The rule is the same for units, upgrades and events: an upgrade's or event's
+ * keyword is its own only on a line of its own ("Fortify (...)", "Smuggle [...]").
+ */
+export function splitKeywords(c: Card): { own: string[]; inText: string[] } {
+  const lines = (c.FrontText ?? "").split("\n");
+  const own: string[] = [];
+  const inText: string[] = [];
+  for (const k of (c.Keywords ?? []).filter((k) => k.trim())) (lines.some((l) => startsWithKeyword(l, k)) ? own : inText).push(k);
+  return { own, inText };
+}
 
 /**
  * The kinds of ability a card's front text shows, from a scan of its lines, for a reader to
  * judge; not a rating. Per line:
- * - a label before ":" ("When Played:", "On Attack:", "Action [C=2, Exhaust]:"), split on "/"
- *   so "When Played/When Defeated:" gives both; a label part outside TRIGGERS ("On Defense",
- *   "When Attack Ends", "While ...") counts as other text;
- * - a line starting with one of swu-db's keywords for the card ("Raid 2 (...)", "SENTINEL").
- * Every keyword in swu-db's list is a tag, as listed: that list includes keywords a unit only
- * gains on a condition ("While you control ..., this unit gains Ambush"), whose line is then
- * also other text. A Piloting unit's upgrade-mode lines ("Attached unit gains: ...", "When
- * played as an upgrade: ...") count under Piloting, so an "On Attack" its pilot form grants is
- * not the unit's. Any other line is "other text" (constant abilities, other triggers); no
- * text and no keywords is "no abilities". Labels are matched as swu-db capitalises them.
+ * - a label before ":" names a triggered or activated ability. The standard ones are named as
+ *   in TRIGGERS ("Action [C=2, Exhaust]:" is Action), and "When Played/When Defeated:" gives
+ *   both; any other label is printed as written ("When you play a unit (including this one)",
+ *   "When this unit is attacked", "On Defense"), cut at a word to at most LABEL_MAX characters;
+ * - a line starting with one of the card's own keywords is that keyword;
+ * - any other line is a "constant ability", as is a labelled line whose label ends in "gains"
+ *   ("While ..., she can't ready and gains: ..."), which grants rather than triggers.
+ * Keywords swu-db lists that appear only inside other text are tagged "(granted or
+ * conditional)" (splitKeywords). A Piloting unit's upgrade-mode lines ("Attached unit gains:
+ * ...", "When played as an upgrade: ...") count under Piloting, so an "On Attack" its pilot
+ * form grants is not the unit's. No text and no keywords is "no abilities". Labels are
+ * matched as swu-db capitalises them.
  */
 export function abilityTags(c: Card): string[] {
-  const keywords = (c.Keywords ?? []).filter((k) => k.trim());
-  const pilot = keywords.includes("Piloting");
+  const { own, inText } = splitKeywords(c);
+  const pilot = own.includes("Piloting");
   const tags = new Set<string>();
-  let other = false;
+  const labels: string[] = [];
+  let constant = false;
   for (const raw of (c.FrontText ?? "").split("\n")) {
     const line = raw.trim();
-    if (!line) continue;
-    const lower = line.toLowerCase();
-    if (keywords.some((k) => lower.startsWith(k.toLowerCase()) && /^[\s([]?$/.test(lower.charAt(k.length)))) continue;
+    if (!line || own.some((k) => startsWithKeyword(line, k))) continue;
     if (pilot && /^(Attached unit gains|When played as an upgrade)\b/i.test(line)) continue;
-    const label = /^([A-Z][^:."()]{0,60}?)\s*:/.exec(line);
-    if (!label) {
-      other = true;
+    // Up to the first colon, parentheses allowed ("(including this one)"); a "." or quote first means a sentence.
+    const label = /^([A-Z][^:."“”]{0,120}?)\s*:/.exec(line)?.[1];
+    if (!label || /\bgains?$/.test(label)) {
+      constant = true;
       continue;
     }
-    for (const part of label[1].split("/").map((p) => p.trim())) {
-      const t = TRIGGERS.find((x) => part === x || (x === "Action" && /^Action\s*\[/.test(part)));
-      if (t) tags.add(t);
-      else other = true;
+    const parts = /^Action\s*(\[[^\]]*\])?$/.test(label) ? ["Action"] : label.split("/").map((p) => p.trim());
+    for (const p of parts) {
+      const shown = p.length > LABEL_MAX ? `${p.slice(0, LABEL_MAX - 2).replace(/\s+\S*$/, "")}...` : p;
+      if (TRIGGERS.includes(p)) tags.add(p);
+      else if (!labels.includes(shown)) labels.push(shown);
     }
   }
-  const out = [...TRIGGERS.filter((t) => tags.has(t)), ...keywords];
-  if (other) out.push("other text");
+  const out = [...TRIGGERS.filter((t) => tags.has(t)), ...labels, ...own, ...inText.map((k) => `${k} (granted or conditional)`)];
+  if (constant) out.push("constant ability");
   return out.length ? out : ["no abilities"];
 }
 
@@ -566,8 +593,12 @@ export function analyzeDeck(
   const types = new Map<string, number>();
   const arenas = new Map<string, number>();
   const keywords = new Map<string, number>();
+  // Keywords swu-db lists that the card's text only grants or gains on a condition (splitKeywords).
+  const keywordsInText = new Map<string, number>();
   const traits = new Map<string, number>();
   const offAspect: string[] = [];
+  // Sideboard cards that would pay a penalty when brought in; not counted in the main deck's warning.
+  const sideOffAspect: string[] = [];
   const lines: string[] = [];
   const sideLines: string[] = [];
   // Market price per section: [main deck, sideboard].
@@ -577,9 +608,8 @@ export function analyzeDeck(
   // Play-cost curve by role, main deck: play cost (printed + aspect penalty) -> copies.
   const roles = new Map<string, RoleCounts>();
   let early = 0;
-  const topEnd: string[] = [];
-  // Stat line differences of main-deck units: [above, at, below] by card, and the copies' sum.
-  const statCards = [0, 0, 0];
+  const topEnd: { pc: number; name: string; n: number; line: string }[] = [];
+  // Stat line differences of main-deck units: their sum over copies, for the average.
   let statSum = 0;
   let statCopies = 0;
   // Main-deck units of printed cost IMPACT_COST+, for the listing of what each brings.
@@ -608,11 +638,14 @@ export function analyzeDeck(
         price[isMain ? 0 : 1] += Number(c.MarketPrice) * n;
         priced[isMain ? 0 : 1] += n;
       }
+      const pen = aspectPenalty(c, provided);
+      const off = pen > 0 ? `${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}` : "";
+      const penMark = pen ? ` | OFF-ASPECT +${pen}` : "";
       if (!isMain) {
-        sideLines.push(`${n}x ${row(c, stats(c) + mark)}`);
+        if (off) sideOffAspect.push(off);
+        sideLines.push(`${n}x ${row(c, `${stats(c)}${penMark}${mark}`)}`);
         continue;
       }
-      const pen = aspectPenalty(c, provided);
       bump(curve, c.Cost ?? "?", n);
       const pc = playCost(c, provided);
       const counts = roles.get(String(pc ?? "?")) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
@@ -624,10 +657,10 @@ export function analyzeDeck(
       else if (c.Type === "Event") counts.events += n;
       else if (c.Type === "Upgrade") counts.upgrades += n;
       if (unit && pc !== undefined && pc <= EARLY_COST) early += n;
-      if (pc !== undefined && pc >= TOP_COST) topEnd.push(`${n}x ${fullName(c)} (${pen ? `cost ${c.Cost} +${pen}` : `cost ${pc}`})`);
+      if (pc !== undefined && pc >= TOP_COST)
+        topEnd.push({ pc, name: fullName(c), n, line: `${n}x ${fullName(c)} (${pen ? `cost ${c.Cost} +${pen}` : `cost ${pc}`})` });
       const d = statDiff(c);
       if (d !== undefined) {
-        statCards[d > 0 ? 0 : d === 0 ? 1 : 2]++;
         statSum += d * n;
         statCopies += n;
       }
@@ -640,13 +673,15 @@ export function analyzeDeck(
       }
       bump(types, c.Type, n);
       for (const a of c.Arenas ?? []) bump(arenas, a, n);
-      for (const k of c.Keywords ?? []) bump(keywords, k, n);
+      const kw = splitKeywords(c);
+      for (const k of kw.own) bump(keywords, k, n);
+      for (const k of kw.inText) bump(keywordsInText, k, n);
       for (const t of c.Traits ?? []) bump(traits, t, n);
-      if (pen > 0) {
+      if (off) {
         penaltyCards += n;
-        offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
+        offAspect.push(off);
       }
-      lines.push(`${n}x ${row(c, `${stats(c)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`)}`);
+      lines.push(`${n}x ${row(c, `${stats(c)}${penMark}${mark}`)}`);
     }
   };
   walk(main, true);
@@ -690,18 +725,25 @@ export function analyzeDeck(
   out.push(...roleTable(roles));
   out.push(`Types: ${table(types)}`);
   out.push(`Arenas: ${table(arenas)}`);
-  out.push(`Keywords: ${table(keywords)}`);
+  out.push(
+    `Keywords: ${table(keywords)}${keywordsInText.size ? ` | granted or conditional (in text only): ${table(keywordsInText)}` : ""}`,
+  );
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+  if (side.size) out.push(`Sideboard off-aspect: ${sideOffAspect.join("; ") || "none"}`);
   // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
   const first = chanceOfAny(mainTotal, early);
   out.push(
     `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
   );
-  out.push(`Top end (play cost ${TOP_COST} or more): ${topEnd.length ? topEnd.join("; ") : "none"}`);
+  topEnd.sort((a, b) => a.pc - b.pc || a.name.localeCompare(b.name));
+  const topCopies = topEnd.reduce((a, t) => a + t.n, 0);
+  out.push(
+    `Top end (play cost ${TOP_COST} or more): ${topEnd.length ? `${topCopies} card${topCopies === 1 ? "" : "s"}: ${topEnd.map((t) => t.line).join("; ")}` : "none"}`,
+  );
   out.push(
     statCopies
-      ? `Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of ${statCards[0] + statCards[1] + statCards[2]} units, ${statCards[0]} above, ${statCards[1]} at, ${statCards[2]} below; average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} copies`
+      ? `Unit stats against printed cost x 2 + 2 (power + HP; a heuristic that ignores abilities, where most of a deck's strength lies): average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} unit copies`
       : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
   );
   if (priced[0] + priced[1]) {
@@ -713,7 +755,7 @@ export function analyzeDeck(
   }
   if (big.length) {
     out.push(
-      `Units costing ${IMPACT_COST}+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (keywords as swu-db lists them, conditional ones included); a text scan, not a verdict:`,
+      `Units costing ${IMPACT_COST}+ (printed): what each brings to the board. Stats difference and the kinds of ability its text shows (a keyword marked "granted or conditional" is in swu-db's list but only inside other text); a text scan, not a verdict:`,
     );
     big.sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
     out.push(...big.map((b) => b.line));

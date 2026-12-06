@@ -479,8 +479,8 @@ function sectionLines(
     for (const c of cards) out.push(formatCardUse(c, decks, idMap));
   };
   add("core (in 90%+ of decks)", s.core);
-  add("popular (50-90%)", s.popular);
-  add(`flex (under 50%)${s.flexHidden ? `, the ${s.flex.length} most played; ${s.flexHidden} rarer not shown (max_flex)` : ""}`, s.flex);
+  add("popular (over 50%, under 90%)", s.popular);
+  add(`flex (50% or less)${s.flexHidden ? `, the ${s.flex.length} most played; ${s.flexHidden} rarer not shown (max_flex)` : ""}`, s.flex);
   if (!out.length) out.push(`${title}: none recorded.`);
   return out;
 }
@@ -1601,7 +1601,7 @@ ${META_SOURCE}`,
   server.registerTool(
     "get_archetype",
     {
-      description: `What tournament decks of one archetype (leader + base) actually play, and how they do: record, win rate, top-8s and tournament wins; the bases played; the card choices (core: in 90%+ of decks, popular: 50-90%, flex: under 50%), each with the share of decks running 3, 2 or 1 copies, main deck and sideboard apart; the most played matchups; and the best finishes with their tournament_id. Cards come with ids for get_card and check_deck. Use it before writing a list for a leader, after get_meta or on its own. Next: search_decklists for complete lists (leader + tournament_id lists a best finish's tournament), get_matchups for every matchup with sample sizes. Without base, the output also lists the leader's other bases.
+      description: `What tournament decks of one archetype (leader + base) actually play, and how they do: record, win rate, top-8s and tournament wins; the bases played; the card choices (core: in 90%+ of decks, popular: over 50% and under 90%, flex: 50% or less), each with the share of decks running 3, 2 or 1 copies, main deck and sideboard apart; the most played matchups; and the best finishes with their tournament_id. Cards come with ids for get_card and check_deck. Use it before writing a list for a leader, after get_meta or on its own. Next: search_decklists for complete lists (leader + tournament_id lists a best finish's tournament), get_matchups for every matchup with sample sizes. Without base, the output also lists the leader's other bases.
 ${META_SOURCE}`,
       inputSchema: toolInput({
         leader: z.string().describe(LEADER_DESC),
@@ -1614,7 +1614,7 @@ ${META_SOURCE}`,
           .min(0)
           .max(60)
           .optional()
-          .describe("Flex cards (under 50% of decks) to show per section, most played first. Default 10."),
+          .describe("Flex cards (in 50% of decks or less) to show per section, most played first. Default 10."),
         max_matchups: z.number().int().min(0).max(30).optional().describe("Most played matchups to show, default 6."),
         max_lists: z.number().int().min(0).max(20).optional().describe("Best finishes to show, default 5."),
       }),
