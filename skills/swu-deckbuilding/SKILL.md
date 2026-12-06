@@ -5,6 +5,11 @@ description: "How to build, tune or judge a Star Wars: Unlimited deck with a pla
 
 # Building Star Wars: Unlimited decks
 
+The goal is to make deck building fun and to produce decks that are surprisingly good
+without playing direct meta decks. It is crushing to build a deck idea and have it
+dominated by the current meta; this skill and the tools should help level the playing
+field and find creative ways to make fun new decks work.
+
 This skill guides deck construction with a player: what to aim for, how to weigh options,
 and how to use the SWU tools to check the result. It holds principles, not card lists.
 Anything about specific cards or the current meta comes from the tools at the time of
@@ -27,14 +32,20 @@ These decide every trade-off, in this order.
 4. **Budget matters least, but is always visible.** Do not trade power or fun for price
    unless asked, but always show what the deck costs.
 
-When a choice pits fun against strength, keep the fun and find strength elsewhere in the
-list; when the player asks for maximum strength, say what that costs the idea.
+Not every fun deck will be strong, and that is accepted. What helps is suggestions that
+make it stronger, weighing the deck's synergies against what its opponents are expected
+to do. So be honest about where the deck stands, then offer concrete ways to strengthen
+it within the idea: think about what the most played decks will try to do to this deck,
+and how its synergies hold up against that or answer it.
 
 ## The owner's principles
 
+The principle statements are the owner's; the "Why" notes are draft reasoning pending
+the owner's review.
+
 This section is the owner's distilled knowledge from play experience. It carries more
-weight than anything else here. Apply it with judgement: each principle says why it
-holds, so you can tell when a deck's goal or leader changes the answer.
+weight than anything else here. Apply it with judgement: the "Why" notes suggest why each
+principle holds, so you can tell when a deck's goal or leader changes the answer.
 
 ### Stat efficiency
 
@@ -60,8 +71,9 @@ From cost 4 up, a unit should have an immediate impact on the board to be great.
 impact is not immediate, it should need as few other things as possible to "go right" to
 be worth it.
 
-Why: a 4+ cost unit is most of a turn's resources. If it does nothing until a later turn,
-the opponent gets a turn to answer it, and the tempo is lost. Each extra condition (a
+Why: in the turns when a 4+ cost unit is first castable, it takes much of the turn's
+resources. If it does nothing until a later turn, the opponent gets a turn to answer it,
+and the tempo is lost. Each extra condition (a
 trait on the board, a unit surviving, a card in hand) is another way for the play to fail.
 
 check_deck prints "Units costing 4+ (printed) with a When Played/When Deployed ability,
@@ -72,8 +84,9 @@ at once, for example) and counts conditional keywords as if they always worked. 
 
 ### Curve
 
-Usually at least **12 two-cost units**, to ensure a turn-1 play. This moves up or down
-with the deck's goal, and with a leader whose mechanics or synergies change the need.
+Usually at least **12 units playable on turn 1** (one-cost and two-cost units both
+count), to ensure a turn-1 play. This moves up or down with the deck's goal, and with a
+leader whose mechanics or synergies change the need.
 From there, usually fewer cards at each higher cost. By 7+ cost, only a select handful
 of deadly finishers that work with the board the earlier plays set up.
 
@@ -82,11 +95,26 @@ game's early trades decide what the later turns can do. Expensive cards are slow
 cluster in hands that cannot be played; the few that make the cut should end games, and
 end them because of what the cheaper cards already built.
 
-check_deck prints: turn-1 units (play cost 2 or less, so one-cost units count too, and an
-aspect penalty can push a two-cost unit out) with the chance of at least one in the
-opening 6 and after one mulligan; the play-cost curve split into ground units, space
-units, events and upgrades; and the top end (play cost 7+), by name. Look at the play-cost
-curve, not only the printed one: aspect penalties move cards up the curve.
+check_deck prints: turn-1 units (play cost 2 or less; an aspect penalty can push a unit
+out) with the chance of at least one in the opening 6 and after one mulligan; the
+play-cost curve split into ground units, space units, events and upgrades; and the top
+end (play cost 7+), by name. Look at the play-cost curve, not only the printed one:
+aspect penalties move cards up the curve.
+
+### Resource efficiency
+
+To play at the best level you should not be leaving resources unspent at the end of each
+action phase. Whether through a leader action that uses some of your resources, or
+playing two one-cost units, a deck should be built so it can always make use of its
+available resources, or at least be honest about where it may be hard to use them all.
+
+Why: a resource left unspent is part of a turn given away, and over a game those turns
+add up. A deck with ways to spend odd amounts tends to keep pace on board.
+
+check_deck does not compute this yet. Read the play-cost curve for turns where the deck
+is likely to have no way to spend exactly what it has: few plays at a cost, or nothing to
+pair with an odd resource left over. Count the leader's action cost and other repeatable
+resource sinks as ways to use leftovers.
 
 ## General guidance (weaker than the owner's principles)
 
@@ -109,8 +137,8 @@ idea override them.
    rather than for "good cards".
 3. **Draft** a 50-card main deck, and a sideboard if wanted, against the principles.
 4. **check_deck** it. Legality first (rotation, suspensions, copy limits). Then the
-   numbers: turn-1 units and odds, the play-cost curve, the top end, the stats summary
-   and the 4+ cost line. Use `include_text: true` when roles need judging. Revise and
+   numbers: turn-1 units and odds, the play-cost curve (also for turns that may leave
+   resources unspent), the top end, the stats summary and the 4+ cost line. Use `include_text: true` when roles need judging. Revise and
    check again.
 5. **If the leader + base is played in tournaments**, compare_deck and get_archetype
    show what the field's lists do differently: core cards the draft lacks, copy counts,
@@ -119,10 +147,14 @@ idea override them.
    and why.
 6. **Reality check.** get_meta for the most played archetypes; get_matchups for how this
    leader + base does against them. Respect the tools' sample-size warnings: a thin
-   sample or a wide 95% range is a hint, not a result.
+   sample or a wide 95% range is a hint, not a result. Think through what those decks
+   will try to do to this one, and whether its synergies hold up against that or answer
+   it; where they do not, look for changes within the idea that would.
 7. **Present the deck:** the idea in a sentence or two; why the key choices were made;
-   the numbers from check_deck; the likely hard matchups and why; the total price; and
-   the SWUDB import JSON from check_deck.
+   the numbers from check_deck; an honest view of where it stands, with the likely hard
+   matchups and why, and concrete suggestions to strengthen it within the idea; where it
+   may leave resources unused; the total price; and the SWUDB import JSON from
+   check_deck.
 
 **A brew with no tournament data.** When compare_deck, get_archetype or get_matchups
 find nothing for the leader + base, lean on the principles, and say plainly that the
@@ -132,7 +164,7 @@ data.
 
 **Weighing two options.** Say what each buys in terms of the principles: which gives the
 turn-1 play, which has the immediate board impact, which needs fewer things to go right,
-which serves the idea, and what each costs. Then recommend one, and let the player
+which helps spend all the resources, which serves the idea, and what each costs. Then recommend one, and let the player
 decide when the answer turns on taste.
 
 ## How to extend this skill
