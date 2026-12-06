@@ -320,7 +320,7 @@ ${SYNTAX}`,
   server.registerTool(
     "check_deck",
     {
-      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve, type/arena/keyword/trait breakdown, market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
+      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve (printed, and by play cost including aspect penalties: ground and space units, events, upgrades), type/arena/keyword/trait breakdown, turn-1 units (play cost 2 or less) with the chance of one in the opening 6 and after one mulligan, top end (play cost 7+), each unit's power + HP against printed cost x 2 + 2 (a rule of thumb that ignores abilities), units costing 4+ with a When Played/When Deployed ability, Ambush or Shielded (a text match), market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: toolInput({
         ...deckFields,
@@ -330,6 +330,12 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
           .describe(
             "Card pool to check against: 'premier' (default; rotation and Premier suspensions) or 'eternal' (every set, minus Eternal suspensions). Deck-building limits are the same in both.",
           ),
+        include_text: z
+          .boolean()
+          .optional()
+          .describe(
+            "Print each main deck and sideboard card's rules text under its row (default false), to judge cards' roles without a get_card call each. Makes the output several times longer.",
+          ),
       }),
     },
     async (args) => {
@@ -337,7 +343,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
         const deck = await resolveDeck(deckInput(args), up);
         const legality = await checkLegality([...deck.cards.values()], args.format ?? "premier", up);
         useLegalReprints(deck.input, deck.named, deck.cards, legality);
-        return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems));
+        return text(analyzeDeck(deck.input, deck.cards, legality, deck.problems, { includeText: args.include_text }));
       } catch (e) {
         return fail(e);
       }

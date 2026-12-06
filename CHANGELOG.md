@@ -13,6 +13,19 @@ All notable changes to this project are documented here. The format is based on
   core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the
   usual, its flex cards and cards no deck in the sample plays, main deck and sideboard apart.
   Reprints and variant printings count as one card. It does not check legality.
+- `check_deck` `include_text` (default false): each main deck and sideboard card's rules
+  text under its row.
+
+### Changed
+
+- `check_deck`'s analysis adds the numbers deck-building judgements rest on, as facts: a
+  play-cost curve (printed cost + aspect penalty) split into ground units, space units,
+  events and upgrades; units playable on turn 1 (play cost 2 or less) with the chance of at
+  least one in the opening 6 and with one mulligan; the top end (play cost 7 or more), named;
+  each unit's power + HP against printed cost x 2 + 2 on its row (`stats +1`), with a summary
+  (a rule of thumb that ignores abilities); and how many units costing 4 or more have a When
+  Played or When Deployed ability, Ambush or Shielded (a text match), naming those without.
+  The existing cost curve is now labelled as printed cost.
 
 ## [2.0.0] - 2026-12-01
 

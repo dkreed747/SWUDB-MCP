@@ -367,6 +367,65 @@ export function aspectPenalty(card: Card, provided: string[]): number {
   return missing * 2;
 }
 
+// ---- Deck maths ------------------------------------------------------------------------------
+
+/** A plain whole number from swu-db's string stats ("3"), or undefined ("", "-", "X", missing). */
+function num(s: string | undefined): number | undefined {
+  return s !== undefined && /^\s*\d+\s*$/.test(s) ? Number(s) : undefined;
+}
+
+/** What the card costs to play from this deck: printed cost plus aspect penalty. Undefined without a numeric cost. */
+export function playCost(card: Card, provided: string[]): number | undefined {
+  const cost = num(card.Cost);
+  return cost === undefined ? undefined : cost + aspectPenalty(card, provided);
+}
+
+/** Opening hand size. Each player may mulligan once, into a fresh hand of the same size. */
+export const OPENING_HAND = 6;
+
+/**
+ * Chance that `hand` cards drawn from a deck of `deck` cards, `hits` of them the kind wanted,
+ * hold at least one (hypergeometric: 1 - C(deck-hits, hand) / C(deck, hand), as a product).
+ * A deck smaller than the hand is drawn whole.
+ */
+export function chanceOfAny(deck: number, hits: number, hand = OPENING_HAND): number {
+  const h = Math.min(hand, deck);
+  let miss = 1;
+  for (let i = 0; i < h; i++) miss *= Math.max(0, deck - hits - i) / (deck - i);
+  return 1 - miss;
+}
+
+/** The same chance when a hand without one is mulliganed once into a fresh, independent hand. */
+export function withMulligan(p: number): number {
+  return 1 - (1 - p) ** 2;
+}
+
+/**
+ * A unit's power + HP against the rule of thumb printed cost x 2 + 2 (a 3-cost 4/4 is 0, a
+ * 3-cost 3/3 is -2). Ignores abilities and aspect penalties. Undefined for non-units and for
+ * units whose cost, power or HP is not a plain number.
+ */
+export function statDiff(c: Card): number | undefined {
+  if (c.Type !== "Unit") return undefined;
+  const [cost, power, hp] = [num(c.Cost), num(c.Power), num(c.HP)];
+  if (cost === undefined || power === undefined || hp === undefined) return undefined;
+  return power + hp - (cost * 2 + 2);
+}
+
+/**
+ * Whether a card's text shows an effect as it enters play: a When Played or When Deployed
+ * trigger (alone or shared, "When Played/When Defeated:"), or Ambush or Shielded in swu-db's
+ * keyword list (which also lists keywords a unit only gains on a condition). "When played as
+ * an upgrade" (pilots) does not count: that is not the unit entering play. A text match only.
+ */
+export function entersWithEffect(c: Card): boolean {
+  if ((c.Keywords ?? []).some((k) => k === "Ambush" || k === "Shielded")) return true;
+  return /(?:^|[\s/])When (?:Played|Deployed)\s*[:/]/.test(c.FrontText ?? "");
+}
+
+const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
 function mergeEntries(entries: Entry[]): Map<string, number> {
   const m = new Map<string, number>();
   for (const e of entries) {
@@ -386,16 +445,36 @@ function table(m: Map<string, number>, sortNumeric = false): string {
   return rows.map(([k, v]) => `${k}: ${v}`).join(", ") || "none";
 }
 
+/** Columns of the play-cost curve: units by arena, then the other main-deck types. */
+const ROLES = ["ground", "space", "events", "upgrades", "total"] as const;
+type RoleCounts = Record<(typeof ROLES)[number], number>;
+
+/** The play-cost curve as a small aligned table, one row per exact cost ("?" last). */
+function roleTable(m: Map<string, RoleCounts>): string[] {
+  const keys = [...m.keys()].sort((a, b) => (a === "?" ? 1 : b === "?" ? -1 : Number(a) - Number(b)));
+  const rows = [["cost", ...ROLES], ...keys.map((k) => [k, ...ROLES.map((r) => String(m.get(k)?.[r] ?? 0))])];
+  return rows.map((r) => `  ${r.map((x, i) => x.padStart(Math.max(i ? ROLES[i - 1].length : 4, 4))).join("  ")}`);
+}
+
+/** Units playable on the first turn: each player starts with 2 resources. */
+const EARLY_COST = 2;
+/** Play cost from which a card counts as the deck's top end. */
+const TOP_COST = 7;
+/** Printed cost from which a unit is expected to make an immediate impact. */
+const IMPACT_COST = 4;
+
 /**
  * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
  * Without `legality` the card pool counts as not checked. `problems` explains, by normalized
  * id (normId of what was given), why a card did not resolve, e.g. an ambiguous name.
+ * `includeText` prints each deck and sideboard card's rules text under its row.
  */
 export function analyzeDeck(
   input: DeckInput,
   cards: Map<string, Card>,
   legality: Legality = { format: "premier", notLegal: new Map(), viaReprint: new Map(), unchecked: "not looked up" },
   problems: Map<string, string> = new Map(),
+  opts: { includeText?: boolean } = {},
 ): string {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -462,6 +541,22 @@ export function analyzeDeck(
   const price = [0, 0];
   const priced = [0, 0];
   let penaltyCards = 0;
+  // Play-cost curve by role, main deck: play cost (printed + aspect penalty) -> copies.
+  const roles = new Map<string, RoleCounts>();
+  let early = 0;
+  const topEnd: string[] = [];
+  // Stat line differences of main-deck units: [above, at, below] by card, and the copies' sum.
+  const statCards = [0, 0, 0];
+  let statSum = 0;
+  let statCopies = 0;
+  // Units of printed cost IMPACT_COST+: [cards, copies] with an entry effect, of all; names without.
+  const impact = { cards: [0, 0], copies: [0, 0], without: [] as string[] };
+  // A card's row; the suffix goes on its first line, before any rules text.
+  const row = (c: Card, suffix: string) => formatCard(c, !!opts.includeText).replace(/\n|$/, (m) => suffix + m);
+  const stats = (c: Card) => {
+    const d = statDiff(c);
+    return d === undefined ? "" : ` | stats ${signed(d)}`;
+  };
 
   const walk = (m: Map<string, number>, isMain: boolean) => {
     for (const [id, n] of m) {
@@ -481,11 +576,36 @@ export function analyzeDeck(
         priced[isMain ? 0 : 1] += n;
       }
       if (!isMain) {
-        sideLines.push(`${n}x ${formatCard(c, false)}${mark}`);
+        sideLines.push(`${n}x ${row(c, stats(c) + mark)}`);
         continue;
       }
       const pen = aspectPenalty(c, provided);
       bump(curve, c.Cost ?? "?", n);
+      const pc = playCost(c, provided);
+      const counts = roles.get(String(pc ?? "?")) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
+      roles.set(String(pc ?? "?"), counts);
+      counts.total += n;
+      const unit = c.Type === "Unit";
+      // A unit in both arenas (or none listed) counts as ground; swu-db lists one arena per unit.
+      if (unit) counts[c.Arenas?.length === 1 && c.Arenas[0] === "Space" ? "space" : "ground"] += n;
+      else if (c.Type === "Event") counts.events += n;
+      else if (c.Type === "Upgrade") counts.upgrades += n;
+      if (unit && pc !== undefined && pc <= EARLY_COST) early += n;
+      if (pc !== undefined && pc >= TOP_COST) topEnd.push(`${n}x ${fullName(c)} (${pen ? `cost ${c.Cost} +${pen}` : `cost ${pc}`})`);
+      const d = statDiff(c);
+      if (d !== undefined) {
+        statCards[d > 0 ? 0 : d === 0 ? 1 : 2]++;
+        statSum += d * n;
+        statCopies += n;
+      }
+      if (unit && (num(c.Cost) ?? -1) >= IMPACT_COST) {
+        impact.cards[1]++;
+        impact.copies[1] += n;
+        if (entersWithEffect(c)) {
+          impact.cards[0]++;
+          impact.copies[0] += n;
+        } else impact.without.push(fullName(c));
+      }
       bump(types, c.Type, n);
       for (const a of c.Arenas ?? []) bump(arenas, a, n);
       for (const k of c.Keywords ?? []) bump(keywords, k, n);
@@ -494,7 +614,7 @@ export function analyzeDeck(
         penaltyCards += n;
         offAspect.push(`${n}x ${fullName(c)} (${(c.Aspects ?? []).join("/")}) +${pen}`);
       }
-      lines.push(`${n}x ${formatCard(c, false)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`);
+      lines.push(`${n}x ${row(c, `${stats(c)}${pen ? ` | OFF-ASPECT +${pen}` : ""}${mark}`)}`);
     }
   };
   walk(main, true);
@@ -531,12 +651,31 @@ export function analyzeDeck(
   const from = (c: Card | undefined, who: string) => (c?.Aspects?.length ? `${c.Aspects.join(", ")} (${who})` : "");
   out.push(`Aspects provided: ${[from(leader, "leader"), from(base, "base")].filter(Boolean).join(" + ") || "none"}`);
   out.push(`Main deck: ${mainTotal} cards | Sideboard: ${sideTotal}`);
-  out.push(`Cost curve: ${table(curve, true)}`);
+  out.push(`Cost curve (printed cost): ${table(curve, true)}`);
+  out.push(
+    `Play-cost curve (printed cost + aspect penalty${penaltyCards ? "" : "; no penalties here"}), copies by role:`,
+  );
+  out.push(...roleTable(roles));
   out.push(`Types: ${table(types)}`);
   out.push(`Arenas: ${table(arenas)}`);
   out.push(`Keywords: ${table(keywords)}`);
   out.push(`Top traits: ${table(new Map([...traits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)))}`);
   out.push(`Off-aspect: ${offAspect.join("; ") || "none"}`);
+  // The facts deck-building rules of thumb rest on; what they mean is left to the reader.
+  const first = chanceOfAny(mainTotal, early);
+  out.push(
+    `Turn-1 units (play cost ${EARLY_COST} or less): ${early} of ${mainTotal} cards; at least one in the opening ${Math.min(OPENING_HAND, mainTotal)}: ${pct(first)}, with one mulligan: ${pct(withMulligan(first))}`,
+  );
+  out.push(`Top end (play cost ${TOP_COST} or more): ${topEnd.length ? topEnd.join("; ") : "none"}`);
+  out.push(
+    statCopies
+      ? `Unit stats against printed cost x 2 + 2 (power + HP; a rule of thumb that ignores abilities): of ${statCards[0] + statCards[1] + statCards[2]} units, ${statCards[0]} above, ${statCards[1]} at, ${statCards[2]} below; average ${signed(Number((statSum / statCopies).toFixed(1)))} over ${statCopies} copies`
+      : "Unit stats against printed cost x 2 + 2: no units with plain-number stats",
+  );
+  if (impact.cards[1])
+    out.push(
+      `Units costing ${IMPACT_COST}+ (printed) with a When Played/When Deployed ability, Ambush or Shielded: ${impact.cards[0]} of ${impact.cards[1]} (${impact.copies[0]} of ${impact.copies[1]} copies)${impact.without.length ? `; without: ${impact.without.join("; ")}` : ""}. A text match: other kinds of immediate value are missed`,
+    );
   if (priced[0] + priced[1]) {
     const part = (label: string, i: number, total: number) =>
       `${label} $${price[i].toFixed(2)} (${priced[i] === total ? `${total} card${total === 1 ? "" : "s"}` : `${priced[i]} of ${total} cards priced`})`;
