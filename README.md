@@ -33,6 +33,29 @@ The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `
 MCP `instructions`; each tool's own description stands on its own for clients that do not
 show those.
 
+## Deck-building skill
+
+[`skills/swu-deckbuilding/SKILL.md`](skills/swu-deckbuilding/SKILL.md) is an
+Agent Skill (a folder with a `SKILL.md`: YAML frontmatter, then markdown) that guides a model's deck construction: the player's priorities (fun first, then strength,
+honesty about the meta, cost always shown), the owner's deck-building principles with the
+reasoning behind them, and how to use the tools above to check a deck. It holds principles,
+not card lists or meta claims; those come from the tools.
+
+- **Claude Code:** copy or symlink the folder into a project's `.claude/skills/` (or
+  `~/.claude/skills/` for every project), e.g.
+  `ln -s "$PWD/skills/swu-deckbuilding" ~/.claude/skills/swu-deckbuilding`.
+- **claude.ai:** zip the `swu-deckbuilding` folder and upload it as a custom skill in
+  claude.ai's settings.
+- **Any MCP client:** the server serves the same text as the resource
+  `skill://swu-deckbuilding/SKILL.md` (`text/markdown`), and as the prompt `build_deck`
+  (optional arguments `idea`, what to build around, and `format`, `premier` or `eternal`),
+  which starts a conversation with the guidance and the idea. Its `instructions` point the
+  model to the resource.
+
+To change it, edit `SKILL.md` (its last section says how to extend it), then run
+`npm run build:skill`, which regenerates `src/skill.generated.ts`, the copy the server
+bundles; commit both. `npm test` fails while the two differ.
+
 ## Deploy
 
 Needs Node 22+ and a Cloudflare account. The repository is set to paid mode, which needs
@@ -262,6 +285,7 @@ is owned by an organization, gitleaks-action also needs a `GITLEAKS_LICENSE` sec
     npm run typecheck  # tsc --noEmit
     npm run build      # bundle into dist/ without deploying (dist/ is git-ignored)
     npm run dev        # local server at http://localhost:8787/mcp (needs .dev.vars, see above)
+    npm run build:skill  # regenerate src/skill.generated.ts after editing SKILL.md
 
 Tests run every `test/*.test.ts` under plain Node. Upstreams are faked (`test/helpers.ts`
 gives a fake fetch and cache, and calls tools over an in-memory MCP transport exactly as a
