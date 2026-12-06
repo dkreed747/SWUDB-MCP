@@ -1,13 +1,13 @@
 // The deck-building skill: SKILL.md is the source, src/skill.generated.ts its checked-in copy, and
-// the server serves it as a resource and as the build_deck prompt.
+// the server serves it as the get_deckbuilding_guide tool, a resource and the build_deck prompt.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createServer } from "../src/server.ts";
 import { SKILL_MD } from "../src/skill.generated.ts";
-import { buildDeckPrompt, SKILL_URI, skillBody } from "../src/skill.ts";
-import { fakeUpstream, initializeResult, mcpRequest } from "./helpers.ts";
+import { buildDeckPrompt, GUIDE_TOOL, SKILL_URI, skillBody } from "../src/skill.ts";
+import { callTool, fakeUpstream, initializeResult, listTools, mcpRequest } from "./helpers.ts";
 
 const SOURCE = new URL("../skills/swu-deckbuilding/SKILL.md", import.meta.url);
 
@@ -27,6 +27,27 @@ test("SKILL.md has the skill frontmatter (name, description) and a body", () => 
   const body = skillBody();
   assert.ok(body.startsWith("# "), body.slice(0, 40));
   assert.doesNotMatch(body, /^name: /m);
+});
+
+test("get_deckbuilding_guide: listed in both modes, returns SKILL.md's body without frontmatter", async (t) => {
+  const up = fakeUpstream(t, {}).upstream;
+  for (const plan of ["free", "paid"] as const) {
+    const tool = (await listTools(up, { plan })).find((x) => x.name === GUIDE_TOOL);
+    assert.ok(tool, plan);
+    assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [], plan);
+    assert.match(tool.description, /once per conversation before building/);
+  }
+  const res = await callTool(up, GUIDE_TOOL, {});
+  assert.equal(res.isError, false);
+  assert.equal(res.text, skillBody());
+  // Independently of skillBody: the source file after its closing frontmatter fence.
+  const source = readFileSync(SOURCE, "utf8");
+  assert.equal(res.text, source.slice(source.indexOf("\n---\n", 4) + 5).trim());
+  assert.ok(res.text.startsWith("# "));
+  assert.doesNotMatch(res.text, /^name: swu-deckbuilding/m);
+  const bad = await callTool(up, GUIDE_TOOL, { topic: "curve" });
+  assert.equal(bad.isError, true);
+  assert.match(bad.text, /Unknown argument "topic"; nothing was run\. This tool takes no arguments\./);
 });
 
 test("capabilities: the server declares prompts and resources besides tools", async (t) => {

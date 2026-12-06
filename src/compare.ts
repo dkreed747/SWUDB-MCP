@@ -354,7 +354,7 @@ export function registerCompareTool(server: McpServer, up: Upstream, opts: MetaT
     "compare_deck",
     {
       description: `Compare a deck with what tournament decks of its archetype (its own leader + base) actually play, to see where the list departs from the consensus: the core cards (in 90%+ of decks) it lacks or runs fewer of, the popular ones (over 50%) it leaves out, copy counts unlike the usual, its flex cards (50% or less) and the cards no deck in the sample plays; main deck and sideboard apart, with card ids. Reprints and variant printings count as the same card. A plain base counts as its aspect and HP group, as in get_meta.
-Give the deck as check_deck takes it: deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard), each card an id or a name. It compares only and does not check legality: use check_deck for that. For the archetype's full card list, matchups and best finishes use get_archetype.
+Give the deck as check_deck takes it: deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard), each card an id or a name. It compares only and does not check legality: use check_deck for that. For the archetype's full card list, matchups and best finishes use get_archetype. For how to read these numbers and build with them: get_deckbuilding_guide.
 ${META_SOURCE}`,
       inputSchema: toolInput({
         ...deckFields,

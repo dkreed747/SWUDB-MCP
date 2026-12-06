@@ -20,9 +20,17 @@ All notable changes to this project are documented here. The format is based on
   cost 4, curve, resource efficiency) with the reasoning behind each, brief general guidance, and a workflow with the tools. Usable as an
   Agent Skill in Claude Code or claude.ai, and served by the server as the MCP resource
   `skill://swu-deckbuilding/SKILL.md` and the prompt `build_deck` (optional `idea` and
-  `format`); the server's instructions point to the resource. `npm run build:skill`
+  `format`). `npm run build:skill`
   regenerates the bundled copy, `src/skill.generated.ts`, and a test fails while it is out
   of date.
+- `get_deckbuilding_guide` (all modes, no arguments): returns the deck-building skill's
+  guidance (`SKILL.md` without its frontmatter) as a tool result, the one route that works in
+  clients whose model cannot list resources or prompts. The server's instructions point to
+  this tool, and the descriptions of `check_deck` and
+  `compare_deck` name it for how to read their numbers. The resource and the `build_deck`
+  prompt stay.
+- `SKILL.md`: the curve principle notes that check_deck's top end line is by play cost, so a
+  cheaper card paying an aspect penalty shows up there and is not a finisher.
 
 ### Changed
 

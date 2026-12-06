@@ -24,7 +24,7 @@ import { registerCompareTool } from "./compare.ts";
 import { mainSets, registerMechanicsTool } from "./mechanics.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
-import { registerSkill, SKILL_URI } from "./skill.ts";
+import { GUIDE_TOOL, registerSkill } from "./skill.ts";
 import {
   ApiError,
   api,
@@ -65,7 +65,7 @@ export function instructions(plan: Plan): string {
     "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
     "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets and their Premier status, get_mechanics explains a set's keywords and tokens, check_deck validates a deck (Premier rotation and suspensions included) and analyses it.",
     `Tournament meta (SWU Meta Stats, from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks (missing core cards, copy counts, rare picks). Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
-    `Before building or judging a deck, read the deck-building guidance: resource ${SKILL_URI}.`,
+    `Before building, tuning or judging a deck, call ${GUIDE_TOOL} once for the deck-building guidance.`,
   ].join("\n");
 }
 
@@ -322,7 +322,7 @@ ${SYNTAX}`,
   server.registerTool(
     "check_deck",
     {
-      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve (printed, and by play cost including aspect penalties: ground and space units, events, upgrades), type/arena/trait breakdown, keywords (the card's own apart from those its text only grants or gains on a condition), turn-1 units (play cost 2 or less) with the chance of one in the opening 6 and after one mulligan, top end (play cost 7+), each unit's power + HP against printed cost x 2 + 2 and its average over unit copies (a heuristic that ignores abilities), each unit costing 4+ listed with its stats difference and the kinds of ability its text shows (When Played, When Defeated, On Attack, Action, other trigger labels as written, its keywords, keywords only granted or conditional, constant ability; a text scan, not a verdict), market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules.
+      description: `Validate and analyse a Premier deck (or Eternal: format). Verdict first: LEGAL; ILLEGAL, naming each problem (a card rotated out of Premier or suspended, more than 3 copies across main deck and sideboard, under 50 cards, sideboard over 10, a card that cannot go where it is, an unknown or ambiguous name with the ids to use instead); or NOT FULLY CHECKED when the legality lookup failed (call again). Then aspect penalties against leader + base, cost curve (printed, and by play cost including aspect penalties: ground and space units, events, upgrades), type/arena/trait breakdown, keywords (the card's own apart from those its text only grants or gains on a condition), turn-1 units (play cost 2 or less) with the chance of one in the opening 6 and after one mulligan, top end (play cost 7+), each unit's power + HP against printed cost x 2 + 2 and its average over unit copies (a heuristic that ignores abilities), each unit costing 4+ listed with its stats difference and the kinds of ability its text shows (When Played, When Defeated, On Attack, Action, other trigger labels as written, its keywords, keywords only granted or conditional, constant ability; a text scan, not a verdict), market price for main deck and sideboard, and JSON to import into SWUDB. Not checked: leader or base text that changes deck-building rules. For how to read these numbers and build with them: get_deckbuilding_guide.
 Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sideboard). Every card may be an id or a name, any case: "Name", "Name, Subtitle" or "Name | Subtitle"; a base by its name alone ("Sundari"). No need to pre-filter cards with format:premier. search_decklists with full: true gives tournament lists as ready check_deck arguments.`,
       inputSchema: toolInput({
         ...deckFields,

@@ -1,7 +1,9 @@
 // The deck-building skill (skills/swu-deckbuilding/SKILL.md), served to MCP clients that do not load
-// repository skills: as a resource to read, and as the build_deck prompt that starts a session with it.
+// repository skills: as the get_deckbuilding_guide tool (the one route every client gives the model),
+// as a resource to read, and as the build_deck prompt that starts a session with it.
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { toolInput } from "./schema.ts";
 import { SKILL_MD } from "./skill.generated.ts";
 
 export const SKILL_URI = "skill://swu-deckbuilding/SKILL.md";
@@ -21,7 +23,21 @@ export function buildDeckPrompt(idea?: string, format?: string): string {
   return `Help me build a Star Wars: Unlimited deck, following the deck-building guidance below and using the SWU tools to check it.\n\n${wish}\n${fmt}\n\n<deck-building-guidance>\n${skillBody()}\n</deck-building-guidance>`;
 }
 
+export const GUIDE_TOOL = "get_deckbuilding_guide";
+
 export function registerSkill(server: McpServer) {
+  // No arguments yet. Reference files under skills/swu-deckbuilding/references/ would become an
+  // optional `topic` enum here, with no topic still answering with the SKILL.md body.
+  server.registerTool(
+    GUIDE_TOOL,
+    {
+      description:
+        "The owner's Star Wars: Unlimited deck-building guidance: the player's priorities, deck-building principles (stat efficiency, impact on the board from cost 4, curve, resource efficiency) and the workflow with these tools, including how to read check_deck and compare_deck. Read it once per conversation before building, tuning, judging or comparing decks or choosing between cards. Not needed for plain card or meta lookups.",
+      inputSchema: toolInput({}),
+    },
+    async () => ({ content: [{ type: "text" as const, text: skillBody() }] }),
+  );
+
   server.registerResource(
     "swu-deckbuilding",
     SKILL_URI,
