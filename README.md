@@ -27,12 +27,14 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_matchup_table` | The most played archetypes against each other, in one table | SWU Meta Stats | Paid mode only |
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
 | `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
+| `get_deck_profile` | The shape of real tournament lists (one leader, an aspect or the field; top 8 by default, up to 50 per call): median and range of turn-1 units, play-cost curve by role, top end, unit stats against cost, splash targets and more, computed as `check_deck` does, optionally beside your own deck's | SWU Meta Stats and swu-db.com | Paid mode only |
 | `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md)) | All modes |
 | `diff_decks` | Two decks side by side: leader and base, cards only in one, different counts, cards moved between main deck and sideboard (reprints are one card) | swu-db.com | All modes |
 
 The usual chain is `get_meta` → `get_archetype` → `search_decklists` (with `full: true`)
-→ `check_deck`; `compare_deck` then holds your own list against the archetype's decks, and
-`diff_decks` shows what changed between two lists. The server also sends a short overview of which tool to use when as its
+→ `check_deck`; `compare_deck` then holds your own list against the archetype's decks,
+`get_deck_profile` its numbers against the shape of real lists, and `diff_decks` shows what
+changed between two lists. The server also sends a short overview of which tool to use when as its
 MCP `instructions`; each tool's own description stands on its own for clients that do not
 show those.
 
@@ -190,10 +192,13 @@ logs), so allow only clients you trust with it.
 `SWU_PLAN` in the `vars` block of `wrangler.jsonc` chooses the mode:
 
 - `paid` (the repository's setting) is for the Workers paid plan. Every tool is registered,
-  including `get_matchup_table`, which reads a multi-megabyte SWU Meta Stats response and
-  needs more CPU time than the free plan's 10 ms per request.
+  including `get_matchup_table`, which reads a multi-megabyte SWU Meta Stats response, and
+  `get_deck_profile`, which looks up every card of up to 50 tournament lists (measured
+  12-25 ms of CPU cold); both need more CPU time than the free plan's 10 ms per request.
 - `free`, unset, empty or any other value is resource-saver mode for the free plan:
-  `get_matchup_table` is not registered and no description or output mentions it.
+  `get_matchup_table` and `get_deck_profile` are not registered and no description or output
+  mentions them (the deck-building guide, shared by both modes, names `get_deck_profile`
+  "where the server offers it").
 
 The repository also sets a CPU limit, `"limits": { "cpu_ms": 2000 }` in `wrangler.jsonc`,
 as Cloudflare's pricing page recommends against runaway bills: a request that runs past

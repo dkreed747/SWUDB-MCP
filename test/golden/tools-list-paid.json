@@ -282,6 +282,127 @@
     }
   },
   {
+    "name": "get_deck_profile",
+    "description": "The shape of real tournament lists, as benchmarks for a deck's check_deck numbers: over a sample of lists (one leader or archetype, an aspect, or the whole field; top-8 finishes by default), the median, middle half and range of main deck and sideboard size, units (ground, space), events, upgrades, turn-1 units (play cost 2 or less) and the chance of one in the opening hand, the play-cost curve by role, top end (play cost 7+), units costing 4+, average unit stats against cost x 2 + 2, splash targets (off-aspect copies and cards) and how many lists run a splash or Force base. Computed per list as check_deck computes them, so they compare directly; it shows the lists' shape, not their card choices (compare_deck and get_archetype do that). Use it to hold a brew against lists of the same leader or of similar aspects (leader_aspect, base_aspect) without copying them; give your deck (deck_json, or your_leader, your_base and deck) to see its value beside each line.\nProfiles the newest 50 matching lists per call (lists: fewer; a field-wide sample stops earlier at 540 different cards) and says how many it rests on; lists with a card it cannot look up are left out and counted. For how to read the numbers: get_deckbuilding_guide.\nData from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.",
+    "inputSchema": {
+      "type": "object",
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "leader": {
+          "description": "Leader card id (\"HMW_010\") or name (\"Tarfful | Fighting From the Shadowlands\", or a unique start such as \"Tarfful\")",
+          "type": "string"
+        },
+        "base": {
+          "description": "Base card id, base name, or group label (\"Vigilance 30 HP\")",
+          "type": "string"
+        },
+        "leader_aspect": {
+          "description": "Only leaders with this aspect, e.g. \"Command\". One aspect: for a pairing, give a leader.",
+          "type": "string"
+        },
+        "base_aspect": {
+          "description": "Only bases of this aspect, e.g. \"Vigilance\". Not together with base.",
+          "type": "string"
+        },
+        "placement": {
+          "description": "\"top8\" (default: made a top 8), \"winners\" (won the tournament) or \"all\".",
+          "type": "string",
+          "enum": [
+            "all",
+            "top8",
+            "winners"
+          ]
+        },
+        "lists": {
+          "description": "Lists to profile, newest first: default and max 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "format": {
+          "description": "\"Premier\" (default) or \"Eternal\", the only formats SWU Meta Stats covers.",
+          "type": "string"
+        },
+        "window": {
+          "description": "Meta window (the period between set releases and balance updates): \"current\" (default), \"previous\", \"previous 2\" (two back), a set code (\"HMW\": its latest window), a window label or part of one (\"Homeworlds\"), or a date inside it (YYYY-MM-DD). Not with start_date/end_date.",
+          "type": "string"
+        },
+        "start_date": {
+          "description": "Custom range instead of a window: first day, YYYY-MM-DD.",
+          "type": "string"
+        },
+        "end_date": {
+          "description": "Custom range: last day, included, YYYY-MM-DD (optional; default today).",
+          "type": "string"
+        },
+        "deck_json": {
+          "description": "Your deck as a SWUDB JSON export (optional), to show it beside the sample; entries may use names.",
+          "type": "string"
+        },
+        "your_leader": {
+          "description": "Your deck's leader (id or name), to show your deck beside the sample; with your_base and deck.",
+          "type": "string"
+        },
+        "your_base": {
+          "description": "Your deck's base (id or name).",
+          "type": "string"
+        },
+        "deck": {
+          "description": "Your deck's main deck (optional), entries as check_deck takes them.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Card id, e.g. 'SOR_095', or a name",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sideboard": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Card id, e.g. 'SOR_095', or a name",
+                "type": "string"
+              },
+              "name": {
+                "description": "Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'",
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "diff_decks",
     "description": "What changed between two decks (a and b): leader and base first, then how many cards they share, then the cards only in A, only in B and in both at different counts, main deck and sideboard apart, and cards that only moved between main deck and sideboard on one line each. Reprints and variant printings count as the same card. Use it to compare two tournament lists (search_decklists full: true gives each as an object to pass as a or b), or your deck (a SWUDB export) with a list.\nIt diffs only: check_deck validates a deck, compare_deck holds one against its archetype's tournament decks.",
     "inputSchema": {

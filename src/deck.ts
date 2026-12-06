@@ -604,8 +604,8 @@ function table(m: Map<string, number>, sortNumeric = false): string {
 }
 
 /** Columns of the play-cost curve: units by arena, then the other main-deck types. */
-const ROLES = ["ground", "space", "events", "upgrades", "total"] as const;
-type RoleCounts = Record<(typeof ROLES)[number], number>;
+export const ROLES = ["ground", "space", "events", "upgrades", "total"] as const;
+export type RoleCounts = Record<(typeof ROLES)[number], number>;
 
 /** The play-cost curve as a small aligned table, one row per exact cost ("?" last). */
 function roleTable(m: Map<string, RoleCounts>): string[] {
@@ -615,11 +615,11 @@ function roleTable(m: Map<string, RoleCounts>): string[] {
 }
 
 /** Units playable on the first turn: each player starts with 2 resources. */
-const EARLY_COST = 2;
+export const EARLY_COST = 2;
 /** Play cost from which a card counts as the deck's top end. */
-const TOP_COST = 7;
+export const TOP_COST = 7;
 /** Printed cost from which units are listed with what each brings to the board. */
-const IMPACT_COST = 4;
+export const IMPACT_COST = 4;
 
 /**
  * Build the deck report. `cards` maps normalized id -> Card for everything that resolved.
@@ -895,6 +895,102 @@ export function analyzeDeck(
   out.push("## SWUDB import JSON");
   out.push(JSON.stringify(exportJson(input)));
   return out.join("\n");
+}
+
+/** A deck's shape: the numbers analyzeDeck prints, as numbers, for get_deck_profile. Main deck only unless named. */
+export interface DeckShape {
+  main: number;
+  side: number;
+  units: number;
+  events: number;
+  upgrades: number;
+  /** Units by arena, as the play-cost curve counts them (a unit not listed as space only is ground). */
+  ground: number;
+  space: number;
+  /** Turn-1 units (play cost EARLY_COST or less) and the chance of one in the opening hand. */
+  early: number;
+  earlyOdds: number;
+  /** Copies by play cost (printed + aspect penalty); cards without a numeric cost are left out. */
+  curve: Map<number, RoleCounts>;
+  /** Top end: copies of play cost TOP_COST or more. */
+  top: number;
+  /** Unit copies of printed cost IMPACT_COST or more. */
+  big: number;
+  /** Average stats difference over unit copies, to one decimal as check_deck prints it; undefined without one. */
+  stats?: number;
+  /** Off-aspect main-deck cards: copies and different cards. */
+  offCopies: number;
+  offCards: number;
+  splashBase: boolean;
+  forceBase: boolean;
+}
+
+/**
+ * The shape of a deck whose cards all resolved (`cards` by normalized id), from the same helpers
+ * and thresholds as analyzeDeck, so a profile of tournament lists reads like check_deck's lines.
+ * Pure. Cards missing from `cards` are skipped; callers leave such decks out.
+ */
+export function deckShape(input: DeckInput, cards: Map<string, Card>): DeckShape {
+  const leader = cards.get(normId(input.leader));
+  const base = cards.get(normId(input.base));
+  const provided = [...(leader?.Aspects ?? []), ...(base?.Aspects ?? [])];
+  const s: DeckShape = {
+    main: 0,
+    side: [...mergeEntries(input.sideboard ?? []).values()].reduce((a, b) => a + b, 0),
+    units: 0,
+    events: 0,
+    upgrades: 0,
+    ground: 0,
+    space: 0,
+    early: 0,
+    earlyOdds: 0,
+    curve: new Map(),
+    top: 0,
+    big: 0,
+    offCopies: 0,
+    offCards: 0,
+    splashBase: !!splashAspects(base),
+    forceBase: isForceBase(base),
+  };
+  let statSum = 0;
+  let statCopies = 0;
+  for (const [id, n] of mergeEntries(input.deck)) {
+    s.main += n;
+    const c = cards.get(id);
+    if (!c) continue;
+    const unit = c.Type === "Unit";
+    const space = unit && c.Arenas?.length === 1 && c.Arenas[0] === "Space";
+    if (unit) {
+      s.units += n;
+      s[space ? "space" : "ground"] += n;
+    } else if (c.Type === "Event") s.events += n;
+    else if (c.Type === "Upgrade") s.upgrades += n;
+    const pc = playCost(c, provided);
+    if (pc !== undefined) {
+      const row = s.curve.get(pc) ?? { ground: 0, space: 0, events: 0, upgrades: 0, total: 0 };
+      s.curve.set(pc, row);
+      row.total += n;
+      if (unit) row[space ? "space" : "ground"] += n;
+      else if (c.Type === "Event") row.events += n;
+      else if (c.Type === "Upgrade") row.upgrades += n;
+      if (unit && pc <= EARLY_COST) s.early += n;
+      if (pc >= TOP_COST) s.top += n;
+    }
+    const cost = num(c.Cost);
+    if (unit && cost !== undefined && cost >= IMPACT_COST) s.big += n;
+    const d = statDiff(c);
+    if (d !== undefined) {
+      statSum += d * n;
+      statCopies += n;
+    }
+    if (aspectPenalty(c, provided) > 0) {
+      s.offCopies += n;
+      s.offCards++;
+    }
+  }
+  s.earlyOdds = chanceOfAny(s.main, s.early);
+  if (statCopies) s.stats = Number((statSum / statCopies).toFixed(1));
+  return s;
 }
 
 export function exportJson(input: DeckInput) {

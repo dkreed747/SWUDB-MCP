@@ -222,15 +222,17 @@ export async function checkLegality(cards: Card[], format: Format, up: Upstream)
 /**
  * Resolve ids by fetching whole sets (few requests), then single cards for variants.
  * Set codes whose set came back empty (no such set) are added to `emptySets` when given.
+ * `singles` skips the whole sets (0.4-0.75 MB each, and slow when several are fetched at once on
+ * a cold cache): one small request per card, at most 25; a 404 then counts its set as empty.
  */
-export async function resolveCards(ids: string[], up: Upstream, emptySets?: Set<string>): Promise<Map<string, Card>> {
+export async function resolveCards(ids: string[], up: Upstream, emptySets?: Set<string>, singles = false): Promise<Map<string, Card>> {
   const found = new Map<string, Card>();
   const wanted = new Map<string, CardRef>();
   for (const raw of ids) {
     const p = parseId(raw);
     if (p) wanted.set(normId(raw), p);
   }
-  const sets = [...new Set([...wanted.values()].map((w) => w.set))];
+  const sets = singles ? [] : [...new Set([...wanted.values()].map((w) => w.set))];
   await Promise.all(
     sets.map(async (set) => {
       try {
@@ -255,6 +257,7 @@ export async function resolveCards(ids: string[], up: Upstream, emptySets?: Set<
         if (c) found.set(id, c);
       } catch (e) {
         if (e instanceof TimeoutError) throw e;
+        if (singles && e instanceof ApiError && e.status === 404) emptySets?.add(w.set);
         /* otherwise reported as not found by the analyzer */
       }
     }),
@@ -280,8 +283,9 @@ export interface ResolvedDeck {
  * fetches as before; all names share one search (per 40 names) run alongside them. A string
  * shaped like an id whose set does not exist ("IG-88", "BB-8") is tried as a name afterwards.
  * Ids already in `known` (another deck's cards, by normalized id) are not fetched again.
+ * `singles`: fetch ids one card at a time (resolveCards).
  */
-export async function resolveDeck(input: DeckInput, up: Upstream, known?: Map<string, Card>): Promise<ResolvedDeck> {
+export async function resolveDeck(input: DeckInput, up: Upstream, known?: Map<string, Card>, singles = false): Promise<ResolvedDeck> {
   const side = input.sideboard ?? [];
   const raws = [input.leader, input.base, ...input.deck.map((e) => e.id), ...side.map((e) => e.id)];
   const ids = raws.filter((r) => parseId(r));
@@ -292,6 +296,7 @@ export async function resolveDeck(input: DeckInput, up: Upstream, known?: Map<st
       ids.filter((r) => !known?.has(normId(r))),
       up,
       emptySets,
+      singles,
     ).then((m) => {
       for (const r of ids) {
         const c = known?.get(normId(r));
