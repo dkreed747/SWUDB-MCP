@@ -102,10 +102,10 @@ export function pct(fraction: number): string {
   return `${(Number.isFinite(fraction) ? fraction * 100 : 0).toFixed(1)}%`;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Upstream sends some counts as strings ("18"). */
-const num = (v: unknown): number => {
+export const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
@@ -127,7 +127,7 @@ export function parseAspects(input: string | undefined, field: string, max: numb
 }
 
 /** Ids for names, never throwing (resolveCardIds already swallows upstream trouble). */
-async function ids(refs: NameRef[], up: Upstream): Promise<Map<string, CardIdResult>> {
+export async function ids(refs: NameRef[], up: Upstream): Promise<Map<string, CardIdResult>> {
   if (!refs.length) return new Map();
   try {
     return await resolveCardIds(refs, up);
@@ -339,12 +339,12 @@ export function formatBases(rows: MetaRow[], windowDecks: number, idMap: Map<str
     .join("; ");
 }
 
-interface ArchetypeArgs extends WindowArgs {
+export interface ArchetypeArgs extends WindowArgs {
   leader: string;
   base?: string;
 }
 
-interface LoadedArchetype {
+export interface LoadedArchetype {
   w: MetaWindow;
   leader: ResolvedLeader;
   /** The base as the caller gave it, resolved; null when none was given. */
@@ -361,7 +361,7 @@ interface LoadedArchetype {
 /** Wall-clock limit for archetype detail and decklists: popular archetypes over long windows took 15 s live. */
 const SLOW_MS = 30_000;
 
-async function loadArchetype(args: ArchetypeArgs, up: Upstream, opts: MetaToolOptions): Promise<LoadedArchetype> {
+export async function loadArchetype(args: ArchetypeArgs, up: Upstream, opts: MetaToolOptions): Promise<LoadedArchetype> {
   const [w, leader, base] = await Promise.all([
     metaWindow(args, up, opts),
     resolveLeader(args.leader, up),
@@ -401,7 +401,7 @@ function noDecks(a: LoadedArchetype, idMap: Map<string, CardIdResult>): string {
 }
 
 /** Card names a detail section will show, with set and type hints from the detail's maps. */
-function cardRefs(names: string[], detail: any): NameRef[] {
+export function cardRefs(names: string[], detail: any): NameRef[] {
   return names.map((name) => ({
     name,
     set: detail?.setMap?.[name] ?? null,
@@ -409,14 +409,17 @@ function cardRefs(names: string[], detail: any): NameRef[] {
   }));
 }
 
-/** Thin-window note, and a warning when the archetype itself has few decks. Placed before the numbers. */
-function sampleNotes(a: LoadedArchetype, decks: number): string[] {
+/**
+ * Thin-window note, and a warning when the archetype itself has few decks. Placed before the numbers.
+ * `what` names the decks counted ("top-8 deck" when only those are compared).
+ */
+export function sampleNotes(a: LoadedArchetype, decks: number, what = "deck"): string[] {
   const out: string[] = [];
   const thin = a.windowDecks ? thinWindowNote(a.w, a.windowDecks) : null;
   if (thin) out.push(thin);
   if (decks > 0 && decks < 10)
     out.push(
-      `Note: only ${plural(decks, "deck")} of this archetype, so each deck moves its percentages by ${Math.round(100 / decks)} points; treat them as anecdotes.`,
+      `Note: only ${plural(decks, what)} of this archetype, so each deck moves its percentages by ${Math.round(100 / decks)} points; treat them as anecdotes.`,
     );
   return out;
 }
@@ -427,31 +430,33 @@ export const BREAKDOWNS = ["all", "top8", "winners"] as const;
 export type Breakdown = (typeof BREAKDOWNS)[number];
 
 /** One card of a Core/Popular/Flex group, with counts of decks running 3, 2 and 1 copies. */
-interface CardUse {
+export interface CardUse {
   cardName: string;
   raw3: number;
   raw2: number;
   raw1: number;
 }
 
-/** "Name (ID) | 95% of decks | 3x 90%, 2x 5%". Percentages are of `decks`. */
-export function formatCardUse(c: CardUse, decks: number, idMap: Map<string, CardIdResult>): string {
-  const n3 = num(c.raw3);
-  const n2 = num(c.raw2);
-  const n1 = num(c.raw1);
+/** "95% of decks | 3x 90%, 2x 5%": decks playing the card, then by copies. Percentages are of `decks`. */
+export function cardUseText(c: CardUse, decks: number): string {
   const copies = [
-    [3, n3],
-    [2, n2],
-    [1, n1],
+    [3, num(c.raw3)],
+    [2, num(c.raw2)],
+    [1, num(c.raw1)],
   ]
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${k}x ${Math.round((n / decks) * 100)}%`)
     .join(", ");
-  return `  ${withId(c.cardName, idMap)} | ${Math.round(((n3 + n2 + n1) / decks) * 100)}% of decks | ${copies}`;
+  return `${Math.round((playedBy(c) / decks) * 100)}% of decks | ${copies}`;
 }
 
-const playedBy = (c: CardUse) => num(c.raw3) + num(c.raw2) + num(c.raw1);
-const byUse = (a: CardUse, b: CardUse) =>
+/** "Name (ID) | 95% of decks | 3x 90%, 2x 5%". Percentages are of `decks`. */
+export function formatCardUse(c: CardUse, decks: number, idMap: Map<string, CardIdResult>): string {
+  return `  ${withId(c.cardName, idMap)} | ${cardUseText(c, decks)}`;
+}
+
+export const playedBy = (c: CardUse) => num(c.raw3) + num(c.raw2) + num(c.raw1);
+export const byUse = (a: CardUse, b: CardUse) =>
   playedBy(b) - playedBy(a) || 3 * num(b.raw3) + 2 * num(b.raw2) - (3 * num(a.raw3) + 2 * num(a.raw2));
 
 /** Groups of one section (main deck or sideboard) to show: all Core and Popular cards, the top `maxFlex` Flex cards. */
@@ -480,7 +485,7 @@ function sectionLines(
   return out;
 }
 
-const SECTION_KEYS: Record<Breakdown, { main: string; side: string; count: string; label: string }> = {
+export const SECTION_KEYS: Record<Breakdown, { main: string; side: string; count: string; label: string }> = {
   all: { main: "mainboardGroups", side: "sideboardGroups", count: "all", label: "all" },
   top8: { main: "mainboardGroupsTop8", side: "sideboardGroupsTop8", count: "top8", label: "top-8" },
   winners: { main: "mainboardGroupsWinners", side: "sideboardGroupsWinners", count: "winners", label: "tournament-winning" },

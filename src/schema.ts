@@ -6,7 +6,7 @@
 // fields such as _meta travel beside `arguments` in tools/call, not inside it, so they are not
 // affected. The published input schemas gain "additionalProperties": false.
 import { z } from "zod";
-import { nameKey, similarity } from "./deck.ts";
+import { type DeckInput, nameKey, parseDeckJson, similarity } from "./deck.ts";
 
 /** The valid argument an unknown one probably means: a typo ("windw") or one with more words ("card_id", "set_code"). */
 function meant(unknown: string, valid: string[]): string | undefined {
@@ -44,4 +44,52 @@ export function toolInput<T extends z.ZodRawShape>(shape: T, hints: Record<strin
   return z.strictObject(shape, {
     error: (iss) => (iss.code === "unrecognized_keys" ? unknownArgsMessage(iss.keys, valid, hints) : undefined),
   });
+}
+
+// ---- Deck inputs (check_deck and compare_deck) ---------------------------------------------
+
+/** One card entry of a deck or sideboard: an id or a name, and a count. */
+const deckEntry = toolInput({
+  id: z.string().optional().describe("Card id, e.g. 'SOR_095', or a name"),
+  name: z
+    .string()
+    .optional()
+    .describe("Card name instead of id, e.g. 'Battlefield Marine' or 'Leia Organa, These are My Friends'"),
+  count: z.number().int().min(1),
+});
+
+/** A deck as the deck tools take it: deck_json, or leader, base, deck and sideboard. */
+export const deckFields = {
+  deck_json: z.string().optional().describe("SWUDB deck JSON export, as text; entries may use names too"),
+  name: z.string().optional().describe("Deck name for the report and the export"),
+  leader: z.string().optional().describe("Leader card id, e.g. 'HMW_010', or name"),
+  base: z.string().optional().describe("Base card id, e.g. 'HMW_024', or name"),
+  deck: z.array(deckEntry).optional(),
+  sideboard: z.array(deckEntry).optional(),
+};
+
+type DeckEntryArg = { id?: string; name?: string; count: number };
+
+/** deckFields' arguments as a DeckInput. Throws with a readable message when the deck is missing. */
+export function deckInput(args: {
+  deck_json?: string;
+  name?: string;
+  leader?: string;
+  base?: string;
+  deck?: DeckEntryArg[];
+  sideboard?: DeckEntryArg[];
+}): DeckInput {
+  if (args.deck_json) {
+    const input = parseDeckJson(args.deck_json);
+    if (args.name) input.name = args.name;
+    return input;
+  }
+  if (!args.leader || !args.base || !args.deck?.length) throw new Error("Provide deck_json, or leader, base and deck.");
+  const list = (es: DeckEntryArg[] = []) =>
+    es.map((e) => {
+      const id = e.id?.trim() || e.name?.trim();
+      if (!id) throw new Error(`Each card entry needs an id or a name: ${JSON.stringify(e)}.`);
+      return { id, count: e.count };
+    });
+  return { name: args.name, leader: args.leader, base: args.base, deck: list(args.deck), sideboard: list(args.sideboard) };
 }

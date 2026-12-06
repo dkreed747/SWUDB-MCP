@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- `compare_deck`: compares a deck (given as to `check_deck`) with the card choices of
+  tournament decks of its own leader + base (all, top-8 or winning decks, by meta window):
+  core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the
+  usual, its flex cards and cards no deck in the sample plays, main deck and sideboard apart.
+  Reprints and variant printings count as one card. It does not check legality.
+
 ## [2.0.0] - 2026-12-01
 
 Upgrading an existing deployment: the Worker moves to a new, private name, so follow the
