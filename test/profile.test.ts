@@ -230,6 +230,13 @@ test("get_deck_profile: a list with a card swu-db does not know is left out and 
   );
 });
 
+test("get_deck_profile: a misspelt leader is offered as cards with ids, as check_deck does", async (t) => {
+  const fake = fakeUpstream(t, routes());
+  const res = await call(fake.upstream, { leader: "Tarful", window: "previous" });
+  assert.equal(res.isError, true);
+  assert.match(res.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: HMW_010 Tarfful, Fighting From the Shadowlands \(Leader, cost 6\)\. /);
+});
+
 test("get_deck_profile: the sample cap, top8 by default, no lists, and bad input", async (t) => {
   const many = JSON.parse(LISTS.body);
   many.totalCount = 120;

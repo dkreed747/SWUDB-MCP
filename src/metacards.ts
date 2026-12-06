@@ -7,7 +7,7 @@
 // isolate. Leaders and bases given by a caller are resolved against Meta Stats' own leader and
 // base lists so the name sent upstream is exactly the one Meta Stats uses.
 import { type Card, cardId, closest, fullName, nameKey, normId, parseId, similarity } from "./deck.ts";
-import { api, asCards } from "./swudb.ts";
+import { api, asCards, nearCardLines } from "./swudb.ts";
 import {
   ApiError,
   baseGroupFor,
@@ -450,13 +450,33 @@ export async function resolveLeader(input: string, up: Upstream): Promise<Resolv
       `Leader "${text}" is ambiguous; SWU Meta Stats has ${hits.length} matching leaders: ${shown.map((l) => withId(l.name, ids)).join("; ")}${hits.length > shown.length ? "; ..." : ""}. Pass the full name or the card id.`,
     );
   }
-  const near = closest(
-    text,
-    leaders.map((l) => l.name),
+  const near = await closeCards(
+    closest(
+      text,
+      leaders.map((l) => l.name),
+      SUGGEST,
+    ),
+    "leader",
+    up,
   );
   throw new MetaInputError(
     `No leader matches "${text}" on SWU Meta Stats.${idNote}${near.length ? ` Closest: ${near.join("; ")}.` : ""} Pass a full leader name ("Name | Subtitle") or a card id such as SOR_010.`,
   );
+}
+
+/** Close names offered when a leader or base matches nothing. */
+const SUGGEST = 3;
+
+/**
+ * Meta Stats names ("Name | Subtitle") close to an unknown leader or base, as cards with ids in
+ * check_deck's format ("IC27_004 Mace Windu, Here With Backup (Leader, cost 6)"), one per name;
+ * the names as they are when swu-db cannot be searched.
+ */
+async function closeCards(names: string[], role: "leader" | "base", up: Upstream): Promise<string[]> {
+  if (!names.length) return [];
+  // One group per name, sharing one search, so each name gets its own card (or stays a name).
+  const lines = await nearCardLines(names.map((n) => ({ near: [n.replace(" | ", ", ")], role })), up, 1);
+  return lines.map((l, i) => (l[0] === names[i].replace(" | ", ", ") ? names[i] : l[0]));
 }
 
 export interface ResolvedBase {
@@ -548,7 +568,10 @@ export async function resolveBase(input: string, up: Upstream): Promise<Resolved
         .map((c) => `${fullName(c)} (${cardId(c)})`)
         .join("; ")}. Pass the full name or the card id.`,
     );
-  const near = closest(text, [...named.map((b) => b.name), ...all.map((c) => front(c.Name)), ...baseGroupLabels()]);
+  const labels = baseGroupLabels();
+  const close = closest(text, [...named.map((b) => b.name), ...all.map((c) => front(c.Name)), ...labels], SUGGEST);
+  const cards = await closeCards(close, "base", up);
+  const near = close.map((x, i) => (labels.includes(x) ? x : cards[i]));
   throw new MetaInputError(
     `No base matches "${text}".${idNote}${near.length ? ` Closest: ${near.join("; ")}.` : ""} Pass a base name, a card id such as SOR_026, or a group label such as "Vigilance 30 HP".`,
   );

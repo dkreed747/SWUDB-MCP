@@ -417,8 +417,23 @@ export async function resolveDeckCards(raws: string[], up: Upstream): Promise<Ca
 async function suggest(unknown: { raw: string; role: Role }[], problems: Map<string, string>, up: Upstream): Promise<void> {
   const names = await catalogNames(up);
   const near = unknown.map((u) => ({ ...u, near: nearNames(u.raw, names) }));
+  const lines = await nearCardLines(near, up);
+  near.forEach((u, i) => {
+    if (!u.near.length) return;
+    const key = normId(u.raw);
+    const p = problems.get(key);
+    if (p) problems.set(key, p.replace(" Check the spelling", ` Did you mean: ${lines[i].join("; ")}? Check the spelling`));
+  });
+}
+
+/**
+ * Close names ("Name, Subtitle" or a bare "Name") offered as cards with ids, those that fit the
+ * role first (nearCards, at most `n` per group), found with one swu-db search shared by every
+ * group; a group's bare names when the search fails or finds none of them.
+ */
+export async function nearCardLines(groups: { near: string[]; role: Role }[], up: Upstream, n = 6): Promise<string[][]> {
   // name: matches substrings, so searching "Mace Windu" also finds "Mace Windu's Lightsaber".
-  const heads = [...new Set(near.flatMap((u) => u.near.map(headName)))];
+  const heads = [...new Set(groups.flatMap((g) => g.near.map(headName)))];
   const searched = heads.filter((h) => !heads.some((o) => o !== h && h.toLowerCase().includes(o.toLowerCase())));
   let found: Card[] = [];
   if (searched.length)
@@ -427,11 +442,8 @@ async function suggest(unknown: { raw: string; role: Role }[], problems: Map<str
     } catch {
       /* bare names below */
     }
-  for (const u of near) {
-    if (!u.near.length) continue;
-    const cards = nearCards(u.near, u.role, found);
-    const key = normId(u.raw);
-    const p = problems.get(key);
-    if (p) problems.set(key, p.replace(" Check the spelling", ` Did you mean: ${(cards.length ? cards : u.near).join("; ")}? Check the spelling`));
-  }
+  return groups.map((g) => {
+    const cards = nearCards(g.near, g.role, found, n);
+    return cards.length ? cards : g.near;
+  });
 }

@@ -168,7 +168,7 @@ test("resolveLeader takes an id, any-case names, and reports ambiguity with ids"
   });
   await assert.rejects(resolveLeader("Grand Mof Tarkn", up), {
     message:
-      'No leader matches "Grand Mof Tarkn" on SWU Meta Stats. Closest: Grand Moff Tarkin | Oversector Governor; Grand Moff Tarkin | Tyrant of the Outer Rim. Pass a full leader name ("Name | Subtitle") or a card id such as SOR_010.',
+      'No leader matches "Grand Mof Tarkn" on SWU Meta Stats. Closest: SOR_007 Grand Moff Tarkin, Oversector Governor (Leader); Grand Moff Tarkin | Tyrant of the Outer Rim. Pass a full leader name ("Name | Subtitle") or a card id such as SOR_010.',
   });
   await assert.rejects(resolveLeader("HMW_255", up), {
     message: "HMW_255 is C-3P0, Captivating Storyteller, a Unit, not a leader.",

@@ -320,13 +320,23 @@ test("a misspelt leader, base or opponent gets the close names, not a silent pic
   const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
   assert.equal(leader.isError, true);
   // Only the close one: names far behind the best (Darth Maul scores 0.31 against "Tarful") are left out.
-  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands\. Pass a full/);
+  // Offered as cards with ids, as check_deck offers a misspelt card.
+  const TARFFUL_CARD = "HMW_010 Tarfful, Fighting From the Shadowlands \\(Leader\\)";
+  assert.match(leader.text, new RegExp(`^Error: No leader matches "Tarful" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}\\. Pass a full`));
   const full = await call(fake.upstream, "get_matchups", { leader: "Tarful | Fighting From the Shadowlands", window: "previous" });
-  assert.match(full.text, /^Error: No leader matches "Tarful \| Fighting From the Shadowlands" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  assert.match(full.text, new RegExp(`^Error: No leader matches "Tarful \\| Fighting From the Shadowlands" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}[;.]`));
   const opp = await call(fake.upstream, "get_matchups", { leader: "HMW_010", opponent: "Tarful", window: "previous" });
-  assert.match(opp.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands[;.]/);
+  assert.match(opp.text, new RegExp(`^Error: No leader matches "Tarful" on SWU Meta Stats\\. Closest: ${TARFFUL_CARD}[;.]`));
+  const decks = await call(fake.upstream, "search_decklists", { leader: "Tarful", window: "previous" });
+  assert.match(decks.text, new RegExp(`Closest: ${TARFFUL_CARD}\\.`));
   const base = await call(fake.upstream, "get_archetype", { leader: "HMW_010", base: "Kachiro", window: "previous" });
-  assert.match(base.text, /^Error: No base matches "Kachiro"\. Closest: Kachirho[;.]/);
+  assert.match(base.text, /^Error: No base matches "Kachiro"\. Closest: HMW_021 Kachirho, Kashyyyk \(Base\)[;.]/);
+});
+
+test("a misspelt leader's suggestions fall back to bare names when swu-db cannot be searched", async (t) => {
+  const fake = fakeUpstream(t, archRoutes({ [NAMES]: { status: 500, body: "down" } }));
+  const leader = await call(fake.upstream, "get_archetype", { leader: "Tarful", window: "previous" });
+  assert.match(leader.text, /^Error: No leader matches "Tarful" on SWU Meta Stats\. Closest: Tarfful \| Fighting From the Shadowlands\. Pass a full/);
 });
 
 test("get_archetype errors: unknown leader, 429 and timeout", async (t) => {
