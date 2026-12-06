@@ -4,7 +4,8 @@ Remote MCP server for Star Wars: Unlimited deck building, on Cloudflare Workers.
 It lets an AI model search cards, validate decks and read the competitive tournament
 meta. Card data comes from the public [swu-db.com](https://www.swu-db.com) API; meta data
 from [SWU Meta Stats](https://swumetastats.com), which is sourced from Melee.gg tournament
-results. Read-only: it only reads public data from those two sites.
+results; Karabast game statistics from [SWU Stats](https://swustats.net). Read-only: it only
+reads public data from those sites.
 
 Every request needs a token (see [Authentication](#authentication)). The server is meant
 for one owner, and its address is deliberately not published anywhere in this repository,
@@ -26,6 +27,8 @@ not even the Worker's name, which is half of it: examples use placeholders such 
 | `get_matchups` | One archetype against each opponent archetype, with sample sizes | SWU Meta Stats | All modes |
 | `get_matchup_table` | The most played archetypes against each other, in one table | SWU Meta Stats | Paid mode only |
 | `get_card_usage` | How many tournament decks run a card, and in how many copies | SWU Meta Stats | All modes |
+| `get_karabast_stats` | Win rates in Karabast (online simulator) games: every leader + base, or one leader's bases and one base's matchups with its going-first split, against the recorded decks' average | SWU Stats | All modes |
+| `get_karabast_cards` | Per card in Karabast games: games held, win rate of the decks holding it, plays and resources per game | SWU Stats and swu-db.com | All modes |
 | `compare_deck` | A deck against what its archetype's tournament decks play: core and popular cards it lacks, copy counts unlike the usual, its rare picks (does not check legality) | swu-db.com and SWU Meta Stats | All modes |
 | `get_deck_profile` | The shape of real tournament lists (one leader, an aspect or the field; top 8 by default, up to 50 per call): median and range of turn-1 units, play-cost curve by role, top end, unit stats against cost, splash targets, deck price and more, computed as `check_deck` does, optionally beside your own deck's | SWU Meta Stats and swu-db.com | Paid mode only |
 | `get_deckbuilding_guide` | The deck-building guidance (priorities, principles, workflow with these tools), to read before building or judging a deck; optional `topic` for more detail on one subject | This server ([`SKILL.md`](skills/swu-deckbuilding/SKILL.md) and its `references/`) | All modes |
@@ -308,7 +311,8 @@ is owned by an organization, gitleaks-action also needs a `GITLEAKS_LICENSE` sec
 Tests run every `test/*.test.ts` under plain Node. Upstreams are faked (`test/helpers.ts`
 gives a fake fetch and cache, and calls tools over an in-memory MCP transport exactly as a
 client would), so tests need no network. Fixtures, trimmed from real swu-db and SWU Meta
-Stats responses, live in `test/fixtures/swudb/` and `test/fixtures/swumetastats/`.
+Stats and SWU Stats responses, live in `test/fixtures/swudb/`, `test/fixtures/swumetastats/` and
+`test/fixtures/swustats/`.
 
 Golden files in `test/golden/` pin each tool's output and the `tools/list` result
 (`tools-list.json` for free mode, `tools-list-paid.json` for paid mode). When a change alters
@@ -326,6 +330,10 @@ Do not run `UPDATE_GOLDEN=1 npm test`: update mode rewrites every golden without
 - Meta data: [SWU Meta Stats](https://swumetastats.com), sourced from Melee.gg tournament
   results. Every meta tool's description and output credits it. Cached for one to 24 hours
   depending on the endpoint.
+- Karabast game statistics: [SWU Stats](https://swustats.net), through the APIs its
+  [API page](https://swustats.net/TCGEngine/Stats/APIs.php) documents for free use with
+  visible credit; each Karabast tool's description and first output line credit it. Cached
+  for 3 hours.
 
 ## Known limits
 
@@ -340,5 +348,9 @@ Do not run `UPDATE_GOLDEN=1 npm test`: update mode rewrites every golden without
   meta tools show only a mirror's match count.
 - `get_mechanics` derives set mechanics from card data: it covers keywords and tokens
   only, not named abilities, traits or set themes.
+- SWU Stats records only Premier Karabast games that reached round 2 and were not draws,
+  and only when a player loaded their deck from an SWU Stats link; only that player's side
+  is counted, so recorded decks win about 55% on average. Card statistics are field-wide
+  (no per-leader split). The Karabast tools cover the latest 1 to 13 weeks.
 - SWU Meta Stats covers Premier and Eternal only. A new meta window can be days old; the
   meta tools say when a sample is thin.

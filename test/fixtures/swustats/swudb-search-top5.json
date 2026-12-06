@@ -1,0 +1,211 @@
+{
+"total_cards": 15,
+"data": [
+{
+"Set": "ASH",
+"Number": "010",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Reclaiming Mandalore",
+"Type": "Leader",
+"Aspects": [
+"Command",
+"Heroism"
+],
+"Cost": "10",
+"cid": "9315814672",
+"VariantType": "Normal"
+},
+{
+"Set": "ASH",
+"Number": "053",
+"Name": "Pre Vizsla",
+"Subtitle": "Strong-Willed Ruler",
+"Type": "Unit",
+"Aspects": [
+"Vigilance",
+"Villainy"
+],
+"Cost": "8",
+"cid": "8508289226",
+"VariantType": "Normal"
+},
+{
+"Set": "ASH",
+"Number": "105",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "For All of Mandalore",
+"Type": "Unit",
+"Aspects": [
+"Command",
+"Heroism"
+],
+"Cost": "2",
+"cid": "4358572595",
+"VariantType": "Normal"
+},
+{
+"Set": "IC27",
+"Number": "163",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Right Place, Right Time",
+"Type": "Unit",
+"Aspects": [
+"Cunning",
+"Heroism"
+],
+"Cost": "7",
+"cid": "0828881322",
+"VariantType": "Normal"
+},
+{
+"Set": "JTL",
+"Number": "043",
+"Name": "No Glory, Only Results",
+"Type": "Event",
+"Aspects": [
+"Vigilance",
+"Villainy"
+],
+"Cost": "5",
+"cid": "9810057689",
+"VariantType": "Normal"
+},
+{
+"Set": "JTL",
+"Number": "096",
+"Name": "Blue Leader",
+"Subtitle": "Scarif Air Support",
+"Type": "Unit",
+"Aspects": [
+"Command",
+"Heroism"
+],
+"Cost": "3",
+"cid": "2388374331",
+"VariantType": "Normal"
+},
+{
+"Set": "LAW",
+"Number": "133",
+"Name": "Lost and Forgotten",
+"Type": "Event",
+"Aspects": [
+"Vigilance"
+],
+"Cost": "6",
+"cid": "4922949566",
+"VariantType": "Normal"
+},
+{
+"Set": "SEC",
+"Number": "051",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Alone",
+"Type": "Unit",
+"Aspects": [
+"Vigilance",
+"Heroism"
+],
+"Cost": "9",
+"cid": "2959504320",
+"VariantType": "Normal"
+},
+{
+"Set": "SHD",
+"Number": "012",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Princess in Exile",
+"Type": "Leader",
+"Aspects": [
+"Aggression",
+"Heroism"
+],
+"Cost": "6",
+"cid": "7424360283",
+"VariantType": "Normal"
+},
+{
+"Set": "SHD",
+"Number": "142",
+"Name": "Pre Vizsla",
+"Subtitle": "Power Hungry",
+"Type": "Unit",
+"Aspects": [
+"Aggression",
+"Villainy"
+],
+"Cost": "7",
+"cid": "3086868510",
+"VariantType": "Normal"
+},
+{
+"Set": "SHD",
+"Number": "157",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Fighting For Mandalore",
+"Type": "Unit",
+"Aspects": [
+"Aggression",
+"Aggression"
+],
+"Cost": "2",
+"cid": "9637610169",
+"VariantType": "Normal"
+},
+{
+"Set": "TS26",
+"Number": "65",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "The Lawless",
+"Type": "Unit",
+"Aspects": [
+"Aggression"
+],
+"Cost": "2",
+"cid": "6239356125",
+"VariantType": "Normal"
+},
+{
+"Set": "TS26",
+"Number": "74",
+"Name": "Pre Vizsla",
+"Subtitle": "For Mandalore!",
+"Type": "Unit",
+"Aspects": [
+"Cunning",
+"Villainy"
+],
+"Cost": "3",
+"cid": "9265225215",
+"VariantType": "Normal"
+},
+{
+"Set": "TWI",
+"Number": "010",
+"Name": "Pre Vizsla",
+"Subtitle": "Pursuing the Throne",
+"Type": "Leader",
+"Aspects": [
+"Aggression",
+"Villainy"
+],
+"Cost": "5",
+"cid": "5081383630",
+"VariantType": "Normal"
+},
+{
+"Set": "TWI",
+"Number": "130",
+"Name": "Bo-Katan Kryze",
+"Subtitle": "Death Watch Lieutenant",
+"Type": "Unit",
+"Aspects": [
+"Aggression",
+"Villainy"
+],
+"Cost": "2",
+"cid": "8139901441",
+"VariantType": "Normal"
+}
+]
+}

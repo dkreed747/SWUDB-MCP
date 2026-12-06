@@ -1,0 +1,7 @@
+SWU Stats (swustats.net), Karabast Premier games 2026-11-07 to 2026-12-04: 15,174 recorded; recorded decks win 56.9% on average: judge win rates against that, not 50%.
+87 leader + base pairs; 76 with at least 50 games (min_games), most played first, showing 1-5. Hidden as too small: 11 pairs with 435 games.
+Luke Skywalker | I Can Save Him (ASH_005) / Command 30 HP | 953 games (6.3%) | WR 59.4% (56-62%)
+Mace Windu | Here With Backup (IC27_004) / Vigilance 30 HP | 861 games (5.7%) | WR 56.2% (53-59%)
+Doctor Hemlock | Emotion Has No Place Here (HMW_003) / Aggression 30 HP | 734 games (4.8%) | WR 66.8% (63-70%)
+Lando Calrissian | Full Sabacc (LAW_018) / Cunning 30 HP | 727 games (4.8%) | WR 60.8% (57-64%)
+Lando Calrissian | Full Sabacc (LAW_018) / Vigilance 30 HP | 602 games (4.0%) | WR 60.1% (56-64%)

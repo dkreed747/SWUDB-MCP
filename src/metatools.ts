@@ -83,7 +83,7 @@ export const LEADER_DESC = 'Leader card id ("HMW_010") or name ("Tarfful | Fight
 export const LEADER_SHORT = 'Leader card id ("HMW_010") or name ("Tarfful")';
 const ARCHETYPE_BASE_DESC =
   'Base card id, base name, or group label ("Vigilance 30 HP"); a plain base counts as its whole group. Default: the leader\'s most played base.';
-const ARCHETYPE_BASE_SHORT = 'Base card id, name or group label ("Vigilance 30 HP"); default: the leader\'s most played base.';
+export const ARCHETYPE_BASE_SHORT = 'Base card id, name or group label ("Vigilance 30 HP"); default: the leader\'s most played base.';
 
 export interface WindowArgs {
   format?: string;

@@ -16,3 +16,6 @@ in search_cards and check_deck, and give what each swap saves (diff_decks).
 nothing for the leader + base, lean on the principles and say the meta check is thin. You
 can still check the field (get_meta) and reason about how the deck handles the most played
 archetypes' plans, saying it is reasoning, not data.
+Karabast games (get_karabast_stats, get_karabast_cards) often cover such a leader, base or
+card, but they are casual games by self-selected players: use them as a hint where
+tournaments are silent, and let tournament data win where both speak.

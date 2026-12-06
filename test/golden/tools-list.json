@@ -811,6 +811,93 @@
     }
   },
   {
+    "name": "get_karabast_stats",
+    "description": "Win rates in Karabast (free online simulator) games recorded by SWU Stats (swustats.net), Premier only: broader than tournaments, reaching leaders and bases that rarely get to events, but casual single games (not best-of-three matches) by self-selected players; for what wins at events use get_meta and get_matchups.\nWithout leader: every leader + base by games. With leader: its bases, then one base against each opponent leader + base, and its going-first split. Common bases are grouped by aspect and HP as in get_meta; rows under min_games are hidden and counted. Only the side that loaded its deck from SWU Stats is recorded, so recorded decks win about 55%, not 50%: each output gives the average to judge against. WR x% (a-b%): a-b is the 95% range.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "leader": {
+          "description": "Leader card id (\"HMW_010\") or name (\"Tarfful\"). Leave out for the whole field.",
+          "type": "string"
+        },
+        "base": {
+          "description": "With leader: Base card id, name or group label (\"Vigilance 30 HP\"); default: the leader's most played base.",
+          "type": "string"
+        },
+        "weeks": {
+          "description": "Latest weeks to cover, the current one included; default 4.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 13
+        },
+        "min_games": {
+          "description": "Default 50 for the field, 15 for matchups.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "description": "Default 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_karabast_cards",
+    "description": "Per card, the Karabast games of get_karabast_stats (SWU Stats (swustats.net), Premier only; casual single games (not best-of-three matches) by self-selected players; for what wins at events use get_meta and get_matchups; tournament play rates: get_card_usage). Field-wide, not per leader: games whose recorded deck held the card, their win rate, and plays and resources per such game (a card played twice in a game counts twice). Give cards to look them up, or none for the top of the field (leaders, bases and tokens left out). A card's win rate is that of the decks holding it: it does not show the card causes the wins. Judge it against the average the output gives (about 55%, as only one side is recorded); (a-b%) is its 95% range.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cards": {
+          "description": "Card ids (\"HMW_117\") or names (\"Chewbacca, Resourceful Wookiee\"), up to 20.",
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "weeks": {
+          "description": "Latest weeks to cover, the current one included; default 4.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 13
+        },
+        "sort": {
+          "description": "Listing order, default \"games\".",
+          "type": "string",
+          "enum": [
+            "games",
+            "win_rate"
+          ]
+        },
+        "min_games": {
+          "description": "Listing: default 100.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "description": "Listing: default 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_mechanics",
     "description": "What a Star Wars: Unlimited main set's keywords and tokens are, or what one keyword means, in one call.\nWith set (e.g. \"HMW\"): the keywords the set introduced and the earlier ones it uses, each with a card count and its reminder text, then the set's tokens. With keyword (e.g. \"Fortify\"): the first main set with it, its reminder text and older wordings, and cards per main set.\nUse it instead of reading cards to learn what a set adds or what a keyword does; search_cards with k:<keyword> (and s:<set>) lists the cards. Keywords and tokens only, derived from swu-db card data: not named abilities, traits or set themes.",
     "inputSchema": {

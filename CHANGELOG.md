@@ -17,6 +17,14 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- `get_karabast_stats` and `get_karabast_cards`: Premier game statistics from Karabast, the
+  online simulator, via [SWU Stats](https://swustats.net) (credited in every output). The
+  first gives every leader + base by games and win rate, or one leader's bases and one base's
+  matchups with its going-first split; the second, per card, games held, the win rate of the
+  decks holding it, and plays and resources per game. Both cover the latest 4 weeks by default
+  (`weeks`, up to 13), give each win rate a 95% range, and print the recorded decks' average
+  win rate (about 55%: only the SWU Stats-linked side is recorded) to judge against. The
+  deck-building guide's `weighing-options` topic says when to use them.
 - `get_deckbuilding_guide` `topic`: the guidance is split into a core (about 10,500
   characters, down from about 17,600), enough to build a deck and ending with a list of
   topics, and topic files under `skills/swu-deckbuilding/references/` fetched on need:

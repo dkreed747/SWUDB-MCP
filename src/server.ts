@@ -24,6 +24,7 @@ import {
 import { registerCompareTool } from "./compare.ts";
 import { registerDiffTool } from "./diff.ts";
 import { mainSets, registerMechanicsTool } from "./mechanics.ts";
+import { registerKarabastTools } from "./karabast.ts";
 import { registerMetaTools } from "./metatools.ts";
 import { registerProfileTool } from "./profile.ts";
 import { formatSets, type SetInfo } from "./sets.ts";
@@ -65,9 +66,10 @@ or, -negation, parentheses: type:unit -tr:droid (c<=2 or k:ambush). Inside an or
  */
 export function instructions(plan: Plan): string {
   return [
-    "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) are shared by every tool.",
-    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets, get_mechanics explains a set's keywords and tokens, check_deck validates and analyses a deck, diff_decks diffs two decks.",
-    `Tournament meta (data from SWU Meta Stats, swumetastats.com, sourced from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists, also by card; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's tournament decks${plan === "paid" ? ", get_deck_profile its numbers against real lists' shape" : ""}. Also get_matchups (one archetype against the field)${plan === "paid" ? ", get_matchup_table (the top archetypes against each other)" : ""} and get_card_usage (how widely cards are played).`,
+    "Star Wars: Unlimited deckbuilding. Card ids (SOR_010) work in every tool.",
+    "Cards and rules (swu-db.com): search_cards finds cards, get_card reads one in full, list_sets lists sets, get_mechanics a set's keywords and tokens, check_deck validates and analyses a deck, diff_decks compares two.",
+    `Tournament meta (data from SWU Meta Stats, swumetastats.com, sourced from Melee.gg results): what is played and wins. Usual chain: get_meta (the field) -> get_archetype (one leader + base's card choices) -> search_decklists (real lists; full: true gives check_deck arguments) -> check_deck; compare_deck holds a deck against its archetype's lists${plan === "paid" ? ", get_deck_profile its numbers against real lists' shape" : ""}. Also get_matchups (one archetype vs the field)${plan === "paid" ? ", get_matchup_table (top archetypes vs each other)" : ""} and get_card_usage (how widely cards are played).`,
+    "Casual Karabast games (SWU Stats): get_karabast_stats, get_karabast_cards.",
     `Before building, tuning or judging a deck, read ${GUIDE_TOOL} once.`,
   ].join("\n");
 }
@@ -366,6 +368,7 @@ Give deck_json (a pasted SWUDB JSON export) or leader, base and deck (and sidebo
   if (plan === "paid") registerProfileTool(server, up, { plan });
   registerDiffTool(server, up);
   registerMetaTools(server, up, { plan });
+  registerKarabastTools(server, up);
   registerMechanicsTool(server, up);
   registerSkill(server);
 
