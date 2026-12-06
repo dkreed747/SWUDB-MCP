@@ -148,15 +148,16 @@ cost with one aspect penalty. A pro heuristic: usually run **two splash targets 
 of about 6 cards**, so the odds of having one to splash are good. The two targets are also
 an opportunity to complement each other across matchups, since you can only splash once per
 game: if one splash option deals with space and the opponent is playing space, that is the
-one to splash in that game.
+one to splash in that game. Only the four main aspects (Vigilance, Command, Aggression,
+Cunning) can be splashed this way: a splash base never covers a missing Heroism or
+Villainy icon, so a card off-aspect in Heroism or Villainy always pays for it.
 
 Why: the epic action is used once per game, and only on a card in hand; with few copies it
 is often not there when wanted. Two different targets also turn that one use into a choice
 fitted to the opponent.
 
 check_deck states when the base's epic action lets one card ignore an aspect penalty (one
-Vigilance, Command, Aggression or Cunning icon; a card missing two still pays for one, and
-a Heroism or Villainy icon is never covered). Its splash targets line lists the off-aspect
+icon of a main aspect; a card missing two still pays for one). Its splash targets line lists the off-aspect
 main-deck cards (copies, each penalty and what the epic action leaves of it) and the chance
 of having drawn one by round 3 and by round 5. The play-cost curve adds every penalty.
 
