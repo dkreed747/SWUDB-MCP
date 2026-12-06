@@ -67,11 +67,11 @@ export const windowFields = {
 };
 
 /** leader and base as every meta tool that looks up one archetype takes them. */
-const LEADER_DESC = 'Leader card id ("HMW_010") or name ("Tarfful | Fighting From the Shadowlands", or a unique start such as "Tarfful")';
+export const LEADER_DESC = 'Leader card id ("HMW_010") or name ("Tarfful | Fighting From the Shadowlands", or a unique start such as "Tarfful")';
 const ARCHETYPE_BASE_DESC =
   'Base card id, base name, or group label ("Vigilance 30 HP"); a plain base counts as its whole group. Default: the leader\'s most played base.';
 
-interface WindowArgs {
+export interface WindowArgs {
   format?: string;
   window?: string;
   start_date?: string;
@@ -85,7 +85,7 @@ export interface MetaToolOptions {
   plan?: "free" | "paid";
 }
 
-function metaWindow(args: WindowArgs, up: Upstream, opts: MetaToolOptions): Promise<MetaWindow> {
+export function metaWindow(args: WindowArgs, up: Upstream, opts: MetaToolOptions): Promise<MetaWindow> {
   const format = parseFormat(args.format);
   return resolveWindow(
     format,
@@ -1099,7 +1099,50 @@ export function formatListLine(l: any, i: number, idMap: Map<string, CardIdResul
   ].join(" | ");
 }
 
-const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
+export const SEARCH_PLACEMENTS = ["all", "top8", "winners"] as const;
+
+/** What /api/decklists filters by, resolved. A base group is fetched as its aspect and narrowed by inGroup. */
+export interface DecklistFilters {
+  leader?: ResolvedLeader | null;
+  base?: ResolvedBase | null;
+  leaderAspect?: string;
+  baseAspect?: string;
+  placement?: string;
+  tournamentId?: number;
+  player?: string;
+}
+
+/** The base group a base filter stands for, if any, and whether a list is in it. */
+export function baseGroupFilter(base: ResolvedBase | null | undefined) {
+  const group = base?.kind === "group" ? parseBaseGroup(base.group) : null;
+  const inGroup = (l: any) => !group || (l?.baseCard?.baseGroup === group.code && l?.baseCard?.aspect === group.aspect);
+  return { group, inGroup };
+}
+
+/** One page of /api/decklists, newest first: the lists and how many match in all. */
+export async function decklistPage(w: MetaWindow, f: DecklistFilters, skip: number, take: number, up: Upstream) {
+  const { group } = baseGroupFilter(f.base);
+  const json = await metaGet(
+    "/api/decklists",
+    {
+      format: w.format,
+      ...w.params,
+      leaderName: f.leader?.name,
+      baseName: f.base && !group ? f.base.name : undefined,
+      leaderAspects: f.leaderAspect,
+      baseAspects: group ? group.aspect : f.baseAspect,
+      placement: f.placement && f.placement !== "all" ? f.placement : undefined,
+      tournamentId: f.tournamentId,
+      search: f.player,
+      skip: skip || undefined,
+      take,
+    },
+    up,
+    { timeoutMs: SLOW_MS },
+  );
+  if (!Array.isArray(json?.decklists)) throw new Error("SWU Meta Stats returned decklists in an unexpected shape. Try again later.");
+  return { lists: json.decklists as any[], total: num(json.totalCount) };
+}
 
 // ---- search_decklists' card filter ---------------------------------------------------------
 //
@@ -1596,7 +1639,7 @@ async function cardUsage(args: UsageArgs, up: Upstream, opts: MetaToolOptions): 
 
 // ---- Registration ----------------------------------------------------------------------------
 
-const PLACEMENT_DESC =
+export const PLACEMENT_DESC =
   'Count only decks that finished: "all" (default), "top8", "top16", "top32" or "winners" (tournament winners). Win rates stay those of all the archetype\'s decks.';
 
 export function registerMetaTools(server: McpServer, up: Upstream, opts: MetaToolOptions = {}): void {
@@ -1810,32 +1853,18 @@ ${META_SOURCE}`,
         const offset = args.offset ?? 0;
         // Upstream filters exact base cards by name but not base groups: a group is fetched as
         // its aspect and narrowed here by the lists' own base group.
-        const group = base?.kind === "group" ? parseBaseGroup(base.group) : null;
-        const inGroup = (l: any) => !group || (l?.baseCard?.baseGroup === group.code && l?.baseCard?.aspect === group.aspect);
+        const { group, inGroup } = baseGroupFilter(base);
         const player = args.player?.trim() || undefined;
-        const page = async (skip: number, take: number) => {
-          const json = await metaGet(
-            "/api/decklists",
-            {
-              format: w.format,
-              ...w.params,
-              leaderName: leader?.name,
-              baseName: base && !group ? base.name : undefined,
-              leaderAspects: leaderAspect[0],
-              baseAspects: group ? group.aspect : baseAspect[0],
-              placement: args.placement && args.placement !== "all" ? args.placement : undefined,
-              tournamentId: args.tournament_id,
-              search: player,
-              skip: skip || undefined,
-              take,
-            },
-            up,
-            { timeoutMs: SLOW_MS },
-          );
-          if (!Array.isArray(json?.decklists))
-            throw new Error("SWU Meta Stats returned decklists in an unexpected shape. Try again later.");
-          return { lists: json.decklists as any[], total: num(json.totalCount) };
+        const filter: DecklistFilters = {
+          leader,
+          base,
+          leaderAspect: leaderAspect[0],
+          baseAspect: baseAspect[0],
+          placement: args.placement,
+          tournamentId: args.tournament_id,
+          player,
         };
+        const page = (skip: number, take: number) => decklistPage(w, filter, skip, take, up);
         // With cards: the first page gives the total, then the rest of the scan in parallel.
         const first = await page(offset, wanted.length ? scan.page : limit);
         const total = first.total;

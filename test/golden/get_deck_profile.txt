@@ -1,0 +1,34 @@
+Deck-shape profile of tournament lists: Premier meta window "HMW (Post Suspension)" (HMW), 2026-11-09 to 2026-11-26
+Filters: leader Tarfful | Fighting From the Shadowlands (HMW_010); every placement.
+Sample: all 8 matching lists; the profile rests on 8 lists.
+Note: only 8 lists, so a single list moves the median and range; treat them as anecdotes.
+
+Main deck: median 50.5, middle half 50 to 52, range 50 to 53
+Sideboard: 10 in every list
+Units: median 39.5, middle half 38 to 40.5, range 27 to 41
+  ground units: median 34, middle half 31 to 35, range 20 to 38
+  space units: median 6, middle half 5 to 6.5, range 3 to 8
+Events: median 8.5, middle half 7.5 to 10, range 3 to 11
+Upgrades: median 3.5, middle half 3 to 5, range 3 to 12
+Turn-1 units (play cost 2 or less): median 0, middle half 0, range 0 to 4
+  chance of one in the opening 6: median 0.0%, middle half 0.0%, range 0.0% to 41.1%
+Play-cost curve (printed cost + aspect penalty), copies per list by role, median (range):
+  cost      ground    space     events  upgrades       total
+     1           0  0 (0-1)          0   0 (0-3)     0 (0-4)
+     2     0 (0-2)  0 (0-1)    0 (0-1)   0 (0-5)     0 (0-9)
+     3  7.5 (3-10)  3 (1-3)          0   3 (0-4)   13 (9-15)
+     4    7 (5-10)  2 (1-3)    0 (0-3)         0   11 (6-12)
+     5     4 (1-5)  0 (0-2)    3 (3-5)         0  7.5 (7-10)
+     6     6 (5-9)  0 (0-1)    2 (0-3)         0     8 (8-9)
+    7+    9 (3-12)        0  1.5 (0-3)   0 (0-3)   11 (3-15)
+Top end (play cost 7 or more): median 11, middle half 8 to 12, range 3 to 15
+Units costing 4+ (printed): median 29, middle half 27 to 30.5, range 18 to 32
+Unit stats against printed cost x 2 + 2 (average per list): median -2.3, middle half -2.3 to -2.1, range -2.5 to -2
+Splash targets (off-aspect main-deck cards), copies: median 3, middle half 0 to 5.5, range 0 to 8
+  different cards: median 1.5, middle half 0 to 2, range 0 to 3
+Lists with no off-aspect main-deck card: 3 of 8 lists
+Splash base (epic action ignores one aspect penalty): 0 of 8 lists; Force base: 0 of 8 lists
+
+Key: each line is one number per list over the sample, as check_deck prints it for one deck: median, middle half (the middle 50% of lists) and range (lowest to highest). Play cost is printed cost plus the aspect penalty against each list's own leader and base, without a splash base's epic action. The numbers describe the lists' shape, not their card choices, and are not targets.
+Next: check_deck for your own deck's numbers; compare_deck for card choices against one archetype; get_deckbuilding_guide for how to read them.
+Data from SWU Meta Stats (swumetastats.com), sourced from Melee.gg tournament results.

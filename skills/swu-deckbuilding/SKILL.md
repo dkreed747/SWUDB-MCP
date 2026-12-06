@@ -81,7 +81,9 @@ number is normal: tournament-winning lists run most units below the line, their 
 cards often well below, the value being in the text. Question a clearly negative unit
 whose ability does not make up for it: "what does its ability buy?" A `stats -3` unit that
 removes an enemy unit when played may be the best card in the deck; the number ignores
-abilities, so it cannot answer that for you.
+abilities, so it cannot answer that for you. To know what is usual, hold the average against
+get_deck_profile (where the server offers it): the same number over real tournament lists
+of the same leader or similar aspects, not against zero.
 
 ### Cost 4 and up: impact on the board
 
@@ -123,6 +125,8 @@ play-cost curve split into ground units, space units, events and upgrades; and t
 end (play cost 7+), by name. Look at the play-cost curve, not only the printed one:
 aspect penalties move cards up the curve. The top end line is by play cost too, so a
 cheaper card paying an aspect penalty shows up in it ("cost 5 +2"); it is not a finisher.
+get_deck_profile shows the turn-1 units, curve and top end real lists of the same leader
+or aspects run: a deck far outside their range should have a reason in its idea.
 
 ### Resource efficiency
 
@@ -195,11 +199,12 @@ idea override them.
    player's own, a missing core card may be worth adding, or may be exactly what this
    deck chose not to be; in competition prep it needs a reason to stay out. Say why.
 6. **Reality check.** get_meta for the most played archetypes; get_matchups for how this
-   leader + base does against them. Respect the tools' sample-size warnings: a thin
-   sample or a wide 95% range is a hint, not a result. Think through what those decks
-   will try to do to this one, and whether its synergies hold up against that or answer
-   it; where they do not, look for changes that would (within the idea, for a deck of
-   the player's own).
+   leader + base does against them; get_deck_profile (where offered), given the deck, for
+   its check_deck numbers beside real lists of the same leader or similar aspects (shape,
+   not cards). Respect the tools' sample-size warnings: a thin sample or a wide 95% range
+   is a hint, not a result. Think through what those decks will try to do to this one,
+   and whether its synergies hold up against that or answer it; where they do not, look
+   for changes that would (within the idea, for a deck of the player's own).
 7. **Strategy review** (below): play the deck through in your head, turn by turn, against
    the most played opponents (in competition prep, each expected one). If it shows a plan
    that will rarely come together, go back to step 3.

@@ -14,12 +14,25 @@ All notable changes to this project are documented here. The format is based on
   off-aspect main-deck cards (different cards, copies, each penalty and what the epic action
   leaves of it) with the chance of having drawn at least one by round 3 and by round 5. With
   a splash base, the play-cost curve's label says it is the cost without the epic action.
+- `get_deck_profile` (paid mode only): the shape of real tournament lists as benchmarks for
+  `check_deck`'s numbers. Over a sample chosen with `search_decklists`' filters (top-8 lists
+  by default; at most 50 per call), the median, middle half and range of deck size, units by
+  arena, events, upgrades, turn-1 units and their opening-hand odds, the play-cost curve by
+  role, top end, units costing 4+, average unit stats against cost x 2 + 2 and splash
+  targets, and how many lists run a splash or Force base, each computed per list as
+  `check_deck` computes it. Optionally a deck of your own, its value beside each line. Lists
+  with a card that cannot be looked up are left out and counted; thin samples are flagged.
+  Cards are looked up with batched name searches, never whole sets; the guide's curve, stat
+  efficiency and reality-check notes point to it.
 - The deck-building skill: a principle on splashing (two splash targets, about six copies,
   chosen to complement each other across matchups), and a strategy review stage before the
   deck is presented, which then comes with its game plan.
 
 ### Changed
 
+- Meta card-name lookups build their batched searches in linear time (the query length was
+  re-encoded for every name added, several ms of CPU for a few hundred names).
+- The server's MCP instructions are a little shorter, to make room for `get_deck_profile` in paid mode.
 - `get_deckbuilding_guide` and the `build_deck` prompt leave out SKILL.md's owner-only
   "How to extend this guide" section, marked by an `<!-- owner-only: ... -->` line; the
   resource still serves the file whole. The guide calls itself "this guide", which reads

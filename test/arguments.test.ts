@@ -14,7 +14,7 @@ test("every tool, in both modes, rejects an unknown argument by name before any 
   // No routes: any upstream request would fail the test.
   const up = fakeUpstream(t, {}).upstream;
   const tools = await listTools(up, { plan: "paid" });
-  assert.equal(tools.length, 14);
+  assert.equal(tools.length, 15);
   for (const tool of tools) {
     assert.equal(tool.inputSchema.additionalProperties, false, tool.name);
     const res = await callTool(up, tool.name, { bogus_arg: 1 }, { plan: "paid" });

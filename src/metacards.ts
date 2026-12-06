@@ -165,11 +165,13 @@ function message(e: unknown): string {
  * Cold cost: one swu-db search per ~50 distinct names (at most `maxSearches`, default 3), plus
  * one Meta Stats search per name swu-db does not know (at most `maxFallbacks`, default 4), plus
  * the Premier meta windows (1.3 KB) when a reprint has to be ordered. Warm: no requests.
+ * With `cards`, the swu-db card each name resolved to is put there too (and memoised): names
+ * found by the Meta Stats fallback have an id but no card.
  */
 export async function resolveCardIds(
   names: Array<string | NameRef>,
   up: Upstream,
-  opts: { maxSearches?: number; maxFallbacks?: number } = {},
+  opts: { maxSearches?: number; maxFallbacks?: number; cards?: Map<string, Card> } = {},
 ): Promise<Map<string, CardIdResult>> {
   const maxSearches = opts.maxSearches ?? 3;
   const maxFallbacks = opts.maxFallbacks ?? 4;
@@ -192,20 +194,34 @@ export async function resolveCardIds(
       continue;
     }
     const hit = memoGet<CardIdResult>(`id:${nameKey(ref.name)}`);
-    if (hit) out.set(ref.name, await hit);
-    else pending.push(ref);
+    // A caller that wants the card needs it memoised too, or searches again; a miss stays a miss.
+    const card = opts.cards && memoGet<Card>(`card:${nameKey(ref.name)}`);
+    const result = hit && (await hit);
+    if (result && (!opts.cards || card || !result.id)) {
+      out.set(ref.name, result);
+      if (card) opts.cards?.set(ref.name, await card);
+    } else pending.push(ref);
   }
   if (!pending.length) return out;
 
   // 1. Batched swu-db name searches.
   const termOf = new Map<NameRef, string | null>(pending.map((r) => [r, searchTerm(r.name)]));
   const terms = [...new Set([...termOf.values()].filter((t): t is string => !!t))];
+  // The encoded query's length, kept as a sum (encoding is per character), not re-encoded per
+  // name: that was quadratic, several ms of CPU for get_deck_profile's 250+ names.
   const chunks: string[][] = [];
+  const OR = encodeURIComponent(" or ").length;
+  let used = 0;
   for (const t of terms) {
     const last = chunks[chunks.length - 1];
-    const q = (ts: string[]) => encodeURIComponent(ts.map((x) => `name:"${x}"`).join(" or ")).length;
-    if (last && q([...last, t]) <= MAX_QUERY) last.push(t);
-    else chunks.push([t]);
+    const len = encodeURIComponent(`name:"${t}"`).length;
+    if (last && used + OR + len <= MAX_QUERY) {
+      last.push(t);
+      used += OR + len;
+    } else {
+      chunks.push([t]);
+      used = len;
+    }
   }
   const searched = new Set(chunks.slice(0, maxSearches).flat());
   const pool: Card[] = [];
@@ -251,6 +267,8 @@ export async function resolveCardIds(
     const result = { id: cardId(card) };
     out.set(ref.name, result);
     memoPut(`id:${nameKey(ref.name)}`, ID_TTL, result);
+    memoPut(`card:${nameKey(ref.name)}`, ID_TTL, card);
+    opts.cards?.set(ref.name, card);
   }
 
   // 2. Meta Stats card search for names swu-db spells differently (it has set and number).
