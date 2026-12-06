@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format is based on
   round 5, and the 1-ofs and 2-ofs by play cost, cheapest first. `get_deck_profile` gives
   the different cards and the cards at 3+, 2 and 1 copies across its sample. The
   deck-building guide adds the owner's principle "Copies: commit to three".
+- `check_deck` with a splash base: the splash targets line counts, and gives the draw
+  chances of, only the off-aspect cards the epic action can cover; those it cannot help
+  (only a Heroism or Villainy icon missing) are listed apart, without chances.
+- The deck-building guide says what to do when winning lists of the same leader sit far
+  from a principle (find what explains it, say which was followed and why), and to state
+  its assumptions and proceed when the player cannot be asked.
 - `check_deck` reads splash and Force bases: a splash base (whose epic action plays a card
   ignoring one Vigilance, Command, Aggression or Cunning aspect penalty) gets a line of its
   own, and a Force base a line with the deck's FORCE units. A splash targets line lists the

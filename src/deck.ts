@@ -473,15 +473,25 @@ export interface SplashTarget {
 /**
  * The splash targets line: the off-aspect main-deck cards, how many there are, the chance of
  * having drawn at least one by the action phase of each of SPLASH_ROUNDS, and what a splash
- * base's epic action does for them (`splash`: the aspects it covers). Facts, no verdict.
+ * base's epic action does for them (`splash`: the aspects it covers). With a splash base the
+ * targets, their count and the chances are of the cards the epic action can cover; off-aspect
+ * cards it cannot help (only Heroism or Villainy missing) are listed apart, without chances.
+ * Facts, no verdict.
  */
 export function splashTargetsLine(targets: SplashTarget[], deckSize: number, splash?: string[]): string {
-  if (!targets.length) return `Splash targets (off-aspect main-deck cards): none${splash ? "; the base's epic action has nothing to cover" : ""}`;
-  const copies = targets.reduce((a, t) => a + t.copies, 0);
-  const each = targets.map((t) => {
-    const via = t.viaBase === undefined ? "" : t.viaBase < t.penalty ? ` (+${t.viaBase} through the epic action)` : " (not reduced by the epic action: no icon it covers)";
-    return `${t.copies}x ${t.name} +${t.penalty}${via}`;
-  });
+  const count = (ts: SplashTarget[]) => {
+    const copies = ts.reduce((a, t) => a + t.copies, 0);
+    return { copies, text: `${ts.length} different card${ts.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}` };
+  };
+  const covered = splash ? targets.filter((t) => t.viaBase !== undefined && t.viaBase < t.penalty) : targets;
+  const uncovered = splash ? targets.filter((t) => !covered.includes(t)) : [];
+  const label = splash ? "Splash targets (off-aspect main-deck cards the base's epic action can cover)" : "Splash targets (off-aspect main-deck cards)";
+  const apart = uncovered.length
+    ? ` Off-aspect, not helped by the epic action (no icon it covers): ${count(uncovered).text}: ${uncovered.map((t) => `${t.copies}x ${t.name} +${t.penalty}`).join("; ")}.`
+    : "";
+  if (!covered.length) return `${label}: none${splash && !targets.length ? "; the base's epic action has nothing to cover" : "."}${apart}`;
+  const { copies, text } = count(covered);
+  const each = covered.map((t) => `${t.copies}x ${t.name} +${t.penalty}${splash ? ` (+${t.viaBase} through the epic action)` : ""}`);
   const odds = SPLASH_ROUNDS.map((r, i) => {
     const n = Math.min(cardsDrawnBy(r), deckSize);
     const what = i ? `first ${n} (by round ${r}'s action phase)` : `first ${n} cards drawn (opening ${OPENING_HAND} + ${REGROUP_DRAW} per regroup phase: by round ${r}'s action phase)`;
@@ -490,7 +500,7 @@ export function splashTargetsLine(targets: SplashTarget[], deckSize: number, spl
   const cover = splash
     ? "The base's epic action plays one of them once per game, ignoring one penalty it covers; the other copies pay their penalty."
     : "Each copy pays its penalty: the base has no epic action that ignores one.";
-  return `Splash targets (off-aspect main-deck cards): ${targets.length} different card${targets.length === 1 ? "" : "s"}, ${copies} cop${copies === 1 ? "y" : "ies"}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}`;
+  return `${label}: ${text}: ${each.join("; ")}. At least one in the ${odds.join("; in the ")}. ${cover}${apart}`;
 }
 
 /** A main-deck card for the copies lines: its name, copies, and the cost to show (play cost, or printed without one). */

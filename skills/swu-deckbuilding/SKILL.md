@@ -61,6 +61,10 @@ decks will try to do to it, and how its synergies hold up against that or answer
 This section is the owner's distilled knowledge from play experience. It carries more
 weight than anything else here. Apply it with judgement: the "Why" notes suggest why each
 principle holds, so you can tell when a deck's goal or leader changes the answer.
+The principles are defaults. When real winning lists of the same leader sit far from one
+(get_deck_profile where offered, get_archetype, search_decklists), that is usually the
+leader-specific exception the principle allows for: find out what in the leader or the
+deck's plan explains it before following either, and say which you followed and why.
 
 ### Stat efficiency
 
@@ -198,7 +202,9 @@ idea override them.
 1. **Start from the player's idea.** Ask what excites them if it is unclear: the leader,
    a trait, a combo, a card. Ask the format (Premier unless they say otherwise). For
    competition prep, start from the field and the winning lists of the archetype the
-   player is considering (above), and ask about the event.
+   player is considering (above), and ask about the event. When the request is direct
+   and the player cannot be asked or has not said, state the assumptions made (the goal,
+   the format, the field assumed) and proceed, not stall.
 2. **Find candidate cards.** search_cards by aspect, trait, keyword, cost and rules text;
    get_mechanics for what a set's keywords do; get_card for a card's full text. Search
    for what the idea needs (enablers, payoffs, turn-1 units, answers, space units)
