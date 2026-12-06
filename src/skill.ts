@@ -8,10 +8,22 @@ import { SKILL_MD } from "./skill.generated.ts";
 
 export const SKILL_URI = "skill://swu-deckbuilding/SKILL.md";
 
-/** SKILL.md without its YAML frontmatter (which is for skill loaders, not the reader). */
+/**
+ * The line in SKILL.md from which the rest of the file is for the owner editing it (how to extend
+ * the guide); the tool and the prompt end before it. The resource serves the file whole.
+ */
+export const OWNER_ONLY_MARKER = "<!-- owner-only:";
+
+/**
+ * SKILL.md as the guide a model reads: without its YAML frontmatter (which is for skill loaders)
+ * and without the owner-only part from OWNER_ONLY_MARKER on. A file without the marker is kept
+ * whole; a test requires the marker.
+ */
 export function skillBody(markdown: string = SKILL_MD): string {
   const m = markdown.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/);
-  return (m ? markdown.slice(m[0].length) : markdown).trim();
+  const body = m ? markdown.slice(m[0].length) : markdown;
+  const cut = body.indexOf(`\n${OWNER_ONLY_MARKER}`);
+  return (cut < 0 ? body : body.slice(0, cut)).trim();
 }
 
 /** The build_deck prompt's text: the skill, then the player's request. */

@@ -7,10 +7,10 @@ description: "How to build, tune or judge a Star Wars: Unlimited deck with a pla
 
 The goal is to make deck building fun and to produce decks that are surprisingly good
 without playing direct meta decks. It is crushing to build a deck idea and have it
-dominated by the current meta; this skill and the tools should help level the playing
+dominated by the current meta; this guide and the tools should help level the playing
 field and find creative ways to make fun new decks work.
 
-This skill guides deck construction with a player: what to aim for, how to weigh options,
+This guide covers deck construction with a player: what to aim for, how to weigh options,
 and how to use the SWU tools to check the result. It holds principles, not card lists.
 Anything about specific cards or the current meta comes from the tools at the time of
 use, never from memory: card pools rotate, cards get suspended, and the field moves.
@@ -221,7 +221,9 @@ and change the list.
 This is judgement, not a form to fill in: spend the time where the deck's plan is most at
 risk, and keep the result short enough to present as the game plan.
 
-## How to extend this skill
+<!-- owner-only: everything below this line is for the owner editing this file. The get_deckbuilding_guide tool and the build_deck prompt leave it out. -->
+
+## How to extend this guide
 
 For the owner, adding knowledge over time:
 

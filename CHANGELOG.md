@@ -18,6 +18,13 @@ All notable changes to this project are documented here. The format is based on
   chosen to complement each other across matchups), and a strategy review stage before the
   deck is presented, which then comes with its game plan.
 
+### Changed
+
+- `get_deckbuilding_guide` and the `build_deck` prompt leave out SKILL.md's owner-only
+  "How to extend this guide" section, marked by an `<!-- owner-only: ... -->` line; the
+  resource still serves the file whole. The guide calls itself "this guide", which reads
+  the same as a skill file or a tool result.
+
 - `compare_deck`: compares a deck (given as to `check_deck`) with the card choices of
   tournament decks of its own leader + base (all, top-8 or winning decks, by meta window):
   core cards it lacks or runs fewer of, popular cards it leaves out, copy counts unlike the
